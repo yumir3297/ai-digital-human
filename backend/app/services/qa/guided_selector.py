@@ -217,7 +217,7 @@ class GuidedSelectionResolver:
             )
             return ResolvedInteraction(
                 selection=resolved,
-                scope=RetrievalScope(source_entry_id=explicit_attraction.id),
+                scope=RetrievalScope(subject_entry_id=explicit_attraction.id),
                 resolution_source="query",
                 active_subject=explicit_attraction.title,
                 warnings=tuple(warnings),
@@ -244,7 +244,7 @@ class GuidedSelectionResolver:
             )
             return ResolvedInteraction(
                 selection=resolved,
-                scope=RetrievalScope(source_entry_id=history_attraction.id),
+                scope=RetrievalScope(subject_entry_id=history_attraction.id),
                 resolution_source="history",
                 active_subject=history_attraction.title,
                 warnings=tuple(warnings),
@@ -283,7 +283,7 @@ class GuidedSelectionResolver:
             )
             return ResolvedInteraction(
                 selection=resolved,
-                scope=RetrievalScope(source_entry_id=selected_attraction.id),
+                scope=RetrievalScope(subject_entry_id=selected_attraction.id),
                 resolution_source="selection",
                 active_subject=selected_attraction.title,
                 warnings=tuple(warnings),

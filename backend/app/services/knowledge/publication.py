@@ -19,6 +19,7 @@ from app.models.knowledge_chunk import KnowledgeChunk
 from app.models.knowledge_workspace import (
     ImportConflict,
     KnowledgeRevision,
+    RevisionSubjectLink,
     KnowledgeState,
     PublicationItem,
     PublicationJob,
@@ -548,6 +549,21 @@ class KnowledgePublicationService:
             )
             if pending_conflict is not None:
                 raise AppError("Resolve pending source conflicts before publishing this entry.", error_code="pending_import_conflict", status_code=409)
+            subject_ids = list(
+                (
+                    await self.session.execute(
+                        select(RevisionSubjectLink.subject_entry_id).where(RevisionSubjectLink.revision_id == revision.id)
+                    )
+                ).scalars()
+            )
+            try:
+                revision_metadata = json.loads(revision.metadata_json or "{}")
+            except json.JSONDecodeError:
+                revision_metadata = {}
+            if not isinstance(revision_metadata, dict):
+                revision_metadata = {}
+            if subject_ids:
+                revision_metadata["subject_entry_ids"] = subject_ids
             snapshot = SimpleNamespace(
                 id=entry.id,
                 title=revision.title,
@@ -555,7 +571,7 @@ class KnowledgePublicationService:
                 content=revision.content,
                 source=revision.source,
                 aliases=revision.aliases,
-                metadata_json=revision.metadata_json,
+                metadata_json=json.dumps(revision_metadata, ensure_ascii=False),
                 published_revision_id=revision.id,
             )
             chunks.extend(chunker.build_chunks([snapshot]))

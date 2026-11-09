@@ -87,7 +87,7 @@ class DummyGuidedSelector:
         del query, context
         return ResolvedInteraction(
             selection=selection or SelectionContext(),
-            scope=RetrievalScope(source_entry_id=13) if selection and selection.attraction_id else None,
+            scope=RetrievalScope(subject_entry_id=13) if selection and selection.attraction_id else None,
             resolution_source="selection" if selection else "default",
             active_subject="灵山大佛" if selection and selection.attraction_id else None,
         )
@@ -279,7 +279,7 @@ def test_pipeline_passes_resolved_scope_and_uses_selection_cache_key() -> None:
     assert events[0].type == "context"
     assert events[0].data["selection"]["attraction_id"] == 13
     assert events[0].data["conversation_context"]["last_subject"] == "灵山大佛"
-    assert rag_service.scopes == [RetrievalScope(source_entry_id=13)]
+    assert rag_service.scopes == [RetrievalScope(subject_entry_id=13)]
     source_event = next(event for event in events if event.type == "sources")
     assert source_event.data["docs"][0]["evidence_id"] == "证据1"
     assert len(cache_repository.set_keys) == 1

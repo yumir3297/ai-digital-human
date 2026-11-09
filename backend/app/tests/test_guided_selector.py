@@ -113,7 +113,7 @@ def test_query_entity_overrides_selected_attraction() -> None:
             assert resolved.selection.attraction_id == 16
             assert resolved.selection.topic_key == "history"
             assert resolved.scope is not None
-            assert resolved.scope.source_entry_id == 16
+            assert resolved.scope.subject_entry_id == 16
             assert resolved.resolution_source == "query"
             assert resolved.active_subject == "五印坛城"
             assert "query_entity_overrode_selection" in resolved.warnings
@@ -198,7 +198,7 @@ def test_history_subject_is_used_only_without_valid_selection() -> None:
             assert resolved.selection.attraction_id == 13
             assert resolved.resolution_source == "history"
             assert resolved.scope is not None
-            assert resolved.scope.source_entry_id == 13
+            assert resolved.scope.subject_entry_id == 13
         finally:
             await session.close()
             await engine.dispose()
@@ -220,7 +220,7 @@ def test_validated_subject_is_retained_for_five_followup_turns() -> None:
             ]:
                 resolved = await resolver.resolve(query, None, context)
                 assert resolved.selection.attraction_id == 13
-                assert resolved.scope == RetrievalScope(source_entry_id=13)
+                assert resolved.scope == RetrievalScope(subject_entry_id=13)
                 assert resolved.active_subject == "灵山大佛"
                 context = ConversationContext(**resolved.to_event_data()["conversation_context"])
         finally:

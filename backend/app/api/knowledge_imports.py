@@ -9,9 +9,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import require_admin_token
 from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
-from app.models.knowledge_workspace import ImportConflict, KnowledgeRevision, SourceDocumentVersion
-from app.schemas.knowledge_workspace import ImportBatchRead, ImportConflictRead, ImportConflictResolution, ImportJobRead, KnowledgeRevisionRead
+from app.core.exceptions import AppError, NotFoundError
+from app.models.knowledge import KnowledgeEntry
+from app.models.knowledge_workspace import ImportConflict, KnowledgeRevision, RevisionSubjectLink, SourceDocumentVersion, UnderstandingRun
+from app.schemas.knowledge_workspace import (
+    ImportBatchRead,
+    ImportConflictRead,
+    ImportConflictResolution,
+    ImportJobRead,
+    KnowledgeRevisionRead,
+    RevisionSubjectLinkCreate,
+    UnderstandingRunRead,
+)
 from app.services.knowledge.imports import ImportBatchResult, KnowledgeImportService
+from app.services.knowledge.understanding import KnowledgeUnderstandingService
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
 
@@ -93,6 +104,20 @@ def _revision_read(revision: KnowledgeRevision | None) -> KnowledgeRevisionRead 
     )
 
 
+def _understanding_read(run: UnderstandingRun) -> UnderstandingRunRead:
+    return UnderstandingRunRead(
+        id=run.id,
+        document_version_id=run.document_version_id,
+        state=run.state,
+        model=run.model,
+        prompt_version=run.prompt_version,
+        output_json=run.output_json,
+        error=run.error,
+        created_at=run.created_at,
+        completed_at=run.completed_at,
+    )
+
+
 @router.post("/", response_model=ImportBatchRead, status_code=status.HTTP_202_ACCEPTED)
 async def create_import(
     files: Annotated[list[UploadFile], File()],
@@ -145,3 +170,57 @@ async def resolve_import_conflict(
 ) -> dict[str, str]:
     await KnowledgeImportService(session, settings).resolve_conflict(conflict_id, payload)
     return {"state": "resolved"}
+
+
+@router.post("/documents/{document_version_id}/understand", response_model=UnderstandingRunRead, status_code=status.HTTP_202_ACCEPTED)
+async def understand_document(
+    document_version_id: str,
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> UnderstandingRunRead:
+    run = await KnowledgeUnderstandingService(session, settings).understand_document(document_version_id)
+    return _understanding_read(run)
+
+
+@router.get("/understanding/{run_id}", response_model=UnderstandingRunRead)
+async def get_understanding_run(run_id: str, session: AsyncSession = Depends(get_db_session)) -> UnderstandingRunRead:
+    run = await session.get(UnderstandingRun, run_id)
+    if run is None:
+        raise NotFoundError("Knowledge understanding run not found.")
+    return _understanding_read(run)
+
+
+@router.post("/understanding/{run_id}/create-drafts", status_code=status.HTTP_201_CREATED)
+async def create_understanding_drafts(
+    run_id: str,
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict[str, list[int]]:
+    revisions = await KnowledgeUnderstandingService(session, settings).create_drafts(run_id)
+    return {"knowledge_entry_ids": [revision.knowledge_entry_id for revision in revisions]}
+
+
+@router.post("/revisions/{revision_id}/subjects", status_code=status.HTTP_201_CREATED)
+async def link_revision_subject(
+    revision_id: str,
+    payload: RevisionSubjectLinkCreate,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, str]:
+    revision = await session.get(KnowledgeRevision, revision_id)
+    subject = await session.get(KnowledgeEntry, payload.subject_entry_id)
+    if revision is None:
+        raise NotFoundError("Knowledge revision not found.")
+    if subject is None or subject.category != "景点信息" or subject.withdrawn_at is not None:
+        raise AppError("The selected subject must be an active attraction knowledge entry.", error_code="invalid_subject", status_code=422)
+    existing = await session.scalar(
+        select(RevisionSubjectLink.id).where(
+            RevisionSubjectLink.revision_id == revision.id,
+            RevisionSubjectLink.subject_entry_id == subject.id,
+        )
+    )
+    if existing is None:
+        from uuid import uuid4
+
+        session.add(RevisionSubjectLink(id=str(uuid4()), revision_id=revision.id, subject_entry_id=subject.id))
+        await session.commit()
+    return {"state": "linked"}
