@@ -23,7 +23,7 @@ class StoredUpload:
 
 
 class KnowledgeFileStorage:
-    ALLOWED_SUFFIXES = {".pdf", ".json"}
+    ALLOWED_SUFFIXES = {".pdf", ".json", ".docx", ".xlsx", ".png", ".jpg", ".jpeg"}
 
     def __init__(self, settings: Settings) -> None:
         self.root = settings.knowledge_upload_root
@@ -34,7 +34,7 @@ class KnowledgeFileStorage:
         original_filename = self._display_filename(upload.filename or "upload")
         suffix = Path(original_filename).suffix.lower()
         if suffix not in self.ALLOWED_SUFFIXES:
-            raise AppError("Only PDF and JSON knowledge documents are supported.", error_code="unsupported_file_type", status_code=415)
+            raise AppError("This knowledge document type is not supported.", error_code="unsupported_file_type", status_code=415)
 
         token = uuid.uuid4().hex
         self.root.mkdir(parents=True, exist_ok=True)
@@ -75,7 +75,16 @@ class KnowledgeFileStorage:
             temporary_path.unlink(missing_ok=True)
             raise
 
-        mime_type = "application/pdf" if suffix == ".pdf" else "application/json"
+        mime_types = {
+            ".pdf": "application/pdf",
+            ".json": "application/json",
+            ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+        }
+        mime_type = mime_types[suffix]
         return StoredUpload(
             path=final_path,
             sha256=digest.hexdigest(),

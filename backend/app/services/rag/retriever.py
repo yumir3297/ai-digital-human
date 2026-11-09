@@ -27,12 +27,14 @@ class RepositoryBackedRAGService(BaseRAGService):
         scope: RetrievalScope | None = None,
     ) -> list[RetrievedDocument]:
         normalized = normalized_query or self.query_rewriter.rewrite(query)
-        candidates = await self.knowledge_repository.search(
-            normalized,
-            limit=max(top_k * 4, 10),
-            knowledge_id=scope.source_entry_id if scope else None,
-            category=scope.category if scope else None,
-        )
+        search_options = {
+            "limit": max(top_k * 4, 10),
+            "knowledge_id": scope.source_entry_id if scope else None,
+            "category": scope.category if scope else None,
+        }
+        if scope is not None and scope.subject_entry_id is not None:
+            search_options["subject_entry_id"] = scope.subject_entry_id
+        candidates = await self.knowledge_repository.search(normalized, **search_options)
 
         documents: list[RetrievedDocument] = []
         query_tokens = Counter(token for token in normalized.split(" ") if token)

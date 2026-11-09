@@ -1,7 +1,7 @@
 <template>
   <article class="panel-card import-panel">
     <div class="panel-heading">
-      <div><h3>批量导入 PDF / JSON</h3><p>上传后先进入草稿区；同一来源文档可填写文档 ID 进行重导。</p></div>
+      <div><h3>批量导入知识资料</h3><p>上传后先进入草稿区；同一来源文档可填写文档 ID 进行重导。</p></div>
       <div class="panel-actions">
         <el-select v-if="batches.length" v-model="selectedBatchId" size="small" @change="loadSelectedBatch">
           <el-option v-for="item in batches" :key="item.id" :label="`${item.id.slice(0, 8)} · ${item.state}`" :value="item.id" />
@@ -10,10 +10,10 @@
       </div>
     </div>
     <div class="upload-controls">
-      <el-upload v-model:file-list="files" drag multiple :auto-upload="false" accept=".pdf,.json">
+      <el-upload v-model:file-list="files" drag multiple :auto-upload="false" accept=".pdf,.json,.docx,.xlsx,.png,.jpg,.jpeg">
         <el-icon class="upload-icon"><UploadFilled /></el-icon>
         <div class="el-upload__text">拖放文件到此处，或 <em>点击选择</em></div>
-        <template #tip><div class="el-upload__tip">支持 PDF 和 JSON，可一次选择多个文件。</div></template>
+        <template #tip><div class="el-upload__tip">支持 PDF、JSON、DOCX、XLSX 和图片；图片及扫描件需要已部署 OCR 解析服务。</div></template>
       </el-upload>
       <div class="upload-actions">
         <el-input v-model="documentId" clearable placeholder="重导时填写来源文档 ID（新文档留空）" />
@@ -33,6 +33,9 @@
         <div class="job-title"><strong>{{ job.filename }}</strong><el-tag size="small" effect="plain">{{ job.stage }}</el-tag></div>
         <p v-if="job.error" class="job-error">{{ job.error }}</p>
         <p class="job-meta">来源文档 ID：{{ job.document_id || "—" }} · 草稿条目：{{ job.knowledge_entry_ids?.length || 0 }}</p>
+        <div v-if="job.document_version_id && job.state === 'succeeded'" class="job-actions">
+          <el-button size="small" :loading="understandingId === job.document_version_id" @click="understand(job)">AI 辅助理解</el-button>
+        </div>
         <div v-for="conflict in job.conflicts || []" :key="conflict.id" class="conflict-card">
           <div class="conflict-heading"><strong>来源内容与人工草稿有冲突</strong><el-tag size="small" type="danger">{{ conflict.state }}</el-tag></div>
           <div class="conflict-columns">
@@ -54,7 +57,7 @@
 import { onMounted, ref } from "vue";
 import { UploadFilled } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { fetchKnowledgeImport, fetchRecentKnowledgeImports, resolveKnowledgeConflict, retryKnowledgeImport, uploadKnowledgeFiles } from "../../api/knowledgeImports";
+import { createUnderstandingDrafts, fetchKnowledgeImport, fetchRecentKnowledgeImports, resolveKnowledgeConflict, retryKnowledgeImport, understandKnowledgeDocument, uploadKnowledgeFiles } from "../../api/knowledgeImports";
 
 const props = defineProps({ entries: { type: Array, default: () => [] } });
 const emit = defineEmits(["changed"]);
@@ -66,6 +69,7 @@ const selectedBatchId = ref("");
 const uploading = ref(false);
 const refreshing = ref(false);
 const retrying = ref(false);
+const understandingId = ref("");
 
 async function submit() {
   uploading.value = true;
@@ -143,6 +147,35 @@ async function retry() {
   }
 }
 
+async function understand(job) {
+  if (!job.document_version_id) return;
+  understandingId.value = job.document_version_id;
+  try {
+    const run = await understandKnowledgeDocument(job.document_version_id);
+    if (run.state === "succeeded") {
+      const cardCount = JSON.parse(run.output_json || "{}").cards?.length || 0;
+      if (!cardCount) {
+        ElMessage.warning("AI 未识别出可审核的知识候选");
+        return;
+      }
+      await ElMessageBox.confirm(`已生成 ${cardCount} 条带来源引用的候选。创建草稿后仍需审核并手动发布。`, "AI 辅助理解", {
+        confirmButtonText: "创建审核草稿",
+        cancelButtonText: "仅保留候选",
+        type: "info",
+      });
+      const created = await createUnderstandingDrafts(run.id);
+      ElMessage.success(`已创建 ${created.knowledge_entry_ids.length} 条审核草稿`);
+      emit("changed");
+    } else {
+      ElMessage.warning(`AI 理解未完成：${run.error || "请检查模型配置后重试"}`);
+    }
+  } catch (error) {
+    ElMessage.error(`AI 理解失败：${error?.response?.data?.detail || error.message}`);
+  } finally {
+    understandingId.value = "";
+  }
+}
+
 async function resolve(conflict, choice, mergedPayload = null) {
   const entry = props.entries.find((item) => item.id === conflict.knowledge_entry_id);
   if (!entry) {
@@ -201,6 +234,7 @@ onMounted(loadRecent);
 .batch-result { display:grid; gap:10px; margin-top:18px; }
 .job-card,.conflict-card { display:grid; gap:8px; padding:12px; border:1px solid #d4c8b8; background:#fff; }
 .job-error { margin:0; color:#b42318; font-size:12px; }
+.job-actions { display:flex; justify-content:flex-end; }
 .conflict-card { margin-top:8px; border-color:#e6c6a8; }
 .conflict-columns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .conflict-columns > div { padding:10px; background:#faf7f2; }

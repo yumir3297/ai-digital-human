@@ -18,10 +18,12 @@ from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
 from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_workspace import (
+    DocumentBlock,
     ImportBatch,
     ImportConflict,
     ImportJob,
     KnowledgeRevision,
+    RevisionEvidence,
     SourceDocument,
     SourceDocumentVersion,
 )
@@ -324,7 +326,23 @@ class KnowledgeImportService:
             if identity and identity not in previous_by_identity:
                 previous_by_identity[identity] = previous_revision
 
-        for section in sections:
+        blocks_by_index: dict[int, DocumentBlock] = {}
+        for index, section in enumerate(sections, start=1):
+            block = DocumentBlock(
+                id=str(uuid4()),
+                document_version_id=version.id,
+                block_index=index,
+                block_type=section.content_type,
+                title=section.title,
+                content=section.content,
+                locator_json=json.dumps(section.locator, ensure_ascii=False),
+                content_hash=hashlib.sha256(section.content.encode("utf-8")).hexdigest(),
+            )
+            self.session.add(block)
+            blocks_by_index[index] = block
+        await self.session.flush()
+
+        for index, section in enumerate(sections, start=1):
             identity = self._section_identity(section)
             previous_revision = previous_by_identity.get(identity)
             entry = (
@@ -364,6 +382,8 @@ class KnowledgeImportService:
                         "sha256": version.sha256,
                         "section_identity": identity,
                         "stable_id": section.stable_id,
+                        "content_type": section.content_type,
+                        "source_locator": section.locator,
                     },
                     ensure_ascii=False,
                 ),
@@ -375,6 +395,14 @@ class KnowledgeImportService:
             )
             self.session.add(revision)
             await self.session.flush()
+            self.session.add(
+                RevisionEvidence(
+                    id=str(uuid4()),
+                    revision_id=revision.id,
+                    document_block_id=blocks_by_index[index].id,
+                    quote=section.content[:500],
+                )
+            )
             if previous_revision is not None and entry.draft_revision_id not in {
                 None,
                 previous_revision.id,

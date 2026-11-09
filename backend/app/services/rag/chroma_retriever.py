@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import json
 from time import perf_counter
 
 from app.services.rag.base import BaseRAGService, RetrievalScope, RetrievedDocument
@@ -83,6 +84,8 @@ class VectorBackedRAGService(BaseRAGService):
         documents: list[RetrievedDocument] = []
         for result in candidates:
             meta = result.metadata
+            if scope is not None and scope.subject_entry_id is not None and not self._matches_subject(meta, scope.subject_entry_id):
+                continue
             entry_id = meta.get("source_entry_id")
             revision_id = meta.get("revision_id")
             if self.visibility is not None and (
@@ -103,7 +106,11 @@ class VectorBackedRAGService(BaseRAGService):
 
         if self.visibility is not None and not documents:
             return await self._fallback_or_empty(query, normalized, top_k, scope, "no_published_vectors")
-        if self.visibility is not None and len(documents) < top_k and self.fallback is not None:
+        if (
+            self.fallback is not None
+            and len(documents) < top_k
+            and (self.visibility is not None or (scope is not None and scope.subject_entry_id is not None))
+        ):
             fallback_documents = await self.fallback.retrieve(
                 query,
                 normalized_query=normalized,
@@ -185,6 +192,24 @@ class VectorBackedRAGService(BaseRAGService):
             conditions.append({"source_entry_id": scope.source_entry_id})
         if scope.category is not None:
             conditions.append({"category": scope.category})
+        if not conditions:
+            # Subject links are JSON metadata today; retrieve candidates and apply
+            # the exact subject predicate after visibility validation below.
+            return None
         if len(conditions) == 1:
             return conditions[0]
         return {"$and": conditions}
+
+    @staticmethod
+    def _matches_subject(metadata: dict, subject_entry_id: int) -> bool:
+        if metadata.get("source_entry_id") == subject_entry_id:
+            return True
+        raw = metadata.get("subject_entry_ids")
+        if isinstance(raw, list):
+            return subject_entry_id in raw
+        if isinstance(raw, str):
+            try:
+                return subject_entry_id in json.loads(raw)
+            except (TypeError, ValueError):
+                return False
+        return False

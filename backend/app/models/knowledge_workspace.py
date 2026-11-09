@@ -62,6 +62,73 @@ class SourceDocumentVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class DocumentBlock(Base):
+    """Parser output retained independently from AI-derived draft text."""
+
+    __tablename__ = "knowledge_document_blocks"
+    __table_args__ = (UniqueConstraint("document_version_id", "block_index", name="uq_document_block_order"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    document_version_id: Mapped[str] = mapped_column(
+        ForeignKey("source_document_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_type: Mapped[str] = mapped_column(String(32), default="text", nullable=False)
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    locator_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class UnderstandingRun(Base):
+    __tablename__ = "knowledge_understanding_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    document_version_id: Mapped[str] = mapped_column(
+        ForeignKey("source_document_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    input_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    state: Mapped[str] = mapped_column(String(24), default="queued", nullable=False, index=True)
+    model: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(32), default="knowledge-card-v1", nullable=False)
+    output_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RevisionEvidence(Base):
+    __tablename__ = "knowledge_revision_evidence"
+    __table_args__ = (UniqueConstraint("revision_id", "document_block_id", name="uq_revision_evidence_block"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_revisions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    document_block_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_document_blocks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quote: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class RevisionSubjectLink(Base):
+    """Links one immutable revision to an attraction knowledge entry."""
+
+    __tablename__ = "knowledge_revision_subject_links"
+    __table_args__ = (UniqueConstraint("revision_id", "subject_entry_id", name="uq_revision_subject_link"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_revisions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    subject_entry_id: Mapped[int] = mapped_column(
+        ForeignKey("knowledge_entries.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class ImportJob(Base):
     __tablename__ = "knowledge_import_jobs"
 

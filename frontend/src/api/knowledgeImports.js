@@ -30,3 +30,13 @@ export async function resolveKnowledgeConflict(id, payload) {
   const { data } = await http.post(`/knowledge-imports/conflicts/${id}/resolve`, payload);
   return data;
 }
+
+export async function understandKnowledgeDocument(documentVersionId) {
+  const { data } = await http.post(`/knowledge-imports/documents/${documentVersionId}/understand`, null, { timeout: 90000 });
+  return data;
+}
+
+export async function createUnderstandingDrafts(runId) {
+  const { data } = await http.post(`/knowledge-imports/understanding/${runId}/create-drafts`);
+  return data;
+}

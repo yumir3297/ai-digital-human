@@ -22,6 +22,7 @@ from app.api.chat import build_pipeline
 from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
 from app.schemas.chat import ChatRequest
+from app.schemas.selection import SelectionContext
 from app.services.knowledge.visibility import VisibilityService
 
 router = APIRouter()
@@ -42,11 +43,13 @@ _LOCK_REGISTRY: dict[str, asyncio.Lock] = {}
 
 class NarrationRequest(BaseModel):
     attraction: str = Field(min_length=1, max_length=50)
+    attraction_id: int | None = Field(default=None, gt=0)
+    audience: str | None = Field(default=None, pattern="^(child|adult|expert)$")
     tts_voice: str | None = None
 
 
-def _cache_key(attraction: str, voice: str, model: str) -> str:
-    return f"{attraction}|{voice}|{model}"
+def _cache_key(attraction: str, attraction_id: int | None, audience: str | None, voice: str, model: str) -> str:
+    return f"{attraction}|{attraction_id or ''}|{audience or 'adult'}|{voice}|{model}|narration-v2"
 
 
 def _get_lock(key: str) -> asyncio.Lock:
@@ -76,6 +79,7 @@ def _degraded(attraction: str, reason: str) -> dict[str, Any]:
         "cached": False,
         "available": False,
         "reason": reason,
+        "sources": [],
     }
 
 
@@ -83,6 +87,8 @@ async def _generate(
     session: AsyncSession,
     settings: Settings,
     attraction: str,
+    attraction_id: int | None,
+    audience: str | None,
     tts_voice: str | None,
 ) -> dict[str, Any]:
     try:
@@ -92,15 +98,21 @@ async def _generate(
         return _degraded(attraction, "pipeline_unavailable")
 
     text = ""
+    sources: list[dict[str, Any]] = []
     try:
         request = ChatRequest(
             query=NARRATION_PROMPT.format(name=attraction),
             session_id=f"narration-{attraction}",
             text_only=True,
+            audience=audience,
+            selection=SelectionContext(mode="attraction", attraction_id=attraction_id) if attraction_id else None,
         )
         async for event in pipeline.stream_chat(request):
             if event.type == "text" and event.data.get("is_complete"):
                 text = event.data.get("text") or text
+            elif event.type == "sources":
+                docs = event.data.get("docs") or []
+                sources = [item for item in docs if isinstance(item, dict)]
     except Exception:
         logger.exception("Narration generation failed for %s", attraction)
 
@@ -128,6 +140,7 @@ async def _generate(
         "cached": False,
         "available": True,
         "reason": "" if base64_audio else "tts_unavailable",
+        "sources": sources,
     }
 
 
@@ -142,7 +155,13 @@ async def create_narration(
     # Unit-level callers may pass a lightweight placeholder session; production
     # requests always use AsyncSession and therefore always namespace by DB epoch.
     epoch = await VisibilityService(session).read_epoch() if hasattr(session, "execute") else 1
-    key = f"e{epoch}:" + _cache_key(attraction, voice, settings.llm_model or "stub")
+    key = f"e{epoch}:" + _cache_key(
+        attraction,
+        payload.attraction_id,
+        payload.audience,
+        voice,
+        settings.llm_model or "stub",
+    )
 
     cached = _NARRATION_CACHE.get(key)
     if cached is not None:
@@ -152,7 +171,7 @@ async def create_narration(
         cached = _NARRATION_CACHE.get(key)
         if cached is not None:
             return {**cached, "cached": True}
-        result = await _generate(session, settings, attraction, payload.tts_voice)
+        result = await _generate(session, settings, attraction, payload.attraction_id, payload.audience, payload.tts_voice)
         if hasattr(session, "execute") and await VisibilityService(session).read_epoch() != epoch:
             return _degraded(attraction, "knowledge_updated")
         if result["available"]:

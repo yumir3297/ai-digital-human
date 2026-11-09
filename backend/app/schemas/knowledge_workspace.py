@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -87,6 +88,24 @@ class ParsedSection(BaseModel):
     page_end: int | None = Field(default=None, ge=1)
     section_path: str | None = None
     stable_id: str | None = None
+    content_type: str = Field(default="text", max_length=32)
+    locator: dict[str, Any] = Field(default_factory=dict)
+
+
+class UnderstandingRunRead(BaseModel):
+    id: str
+    document_version_id: str
+    state: str
+    model: str | None = None
+    prompt_version: str
+    output_json: str | None = None
+    error: str | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
+
+
+class RevisionSubjectLinkCreate(BaseModel):
+    subject_entry_id: int = Field(gt=0)
 
 
 class PublicationRead(BaseModel):

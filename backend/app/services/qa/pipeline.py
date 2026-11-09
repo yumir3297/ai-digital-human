@@ -256,7 +256,7 @@ class QAPipeline:
             if vision_attraction is not None:
                 resolved = ResolvedInteraction(
                     selection=resolved.selection,
-                    scope=RetrievalScope(source_entry_id=vision_attraction.id),
+                    scope=RetrievalScope(subject_entry_id=vision_attraction.id),
                     resolution_source="selection",
                     active_subject=vision_attraction.title,
                     warnings=resolved.warnings,

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge import KnowledgeEntry
+from app.models.knowledge_workspace import RevisionSubjectLink
 from app.schemas.knowledge import KnowledgeCreate, KnowledgeUpdate
 
 
@@ -75,6 +76,7 @@ class KnowledgeRepository:
         limit: int = 10,
         *,
         knowledge_id: int | None = None,
+        subject_entry_id: int | None = None,
         category: str | None = None,
     ) -> list[KnowledgeEntry]:
         if knowledge_id is not None:
@@ -98,10 +100,21 @@ class KnowledgeRepository:
                 | KnowledgeEntry.content.ilike(pattern)
                 | KnowledgeEntry.aliases.ilike(pattern)
             )
-            .limit(limit)
         )
+        if subject_entry_id is not None:
+            stmt = (
+                stmt.outerjoin(
+                    RevisionSubjectLink,
+                    and_(
+                        RevisionSubjectLink.revision_id == KnowledgeEntry.published_revision_id,
+                        RevisionSubjectLink.subject_entry_id == subject_entry_id,
+                    ),
+                )
+                .where(or_(KnowledgeEntry.id == subject_entry_id, RevisionSubjectLink.id.is_not(None)))
+            )
         if category is not None:
             stmt = stmt.where(KnowledgeEntry.category == category)
+        stmt = stmt.limit(limit)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 

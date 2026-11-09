@@ -18,10 +18,11 @@ class RetrievedDocument:
 @dataclass(frozen=True, slots=True)
 class RetrievalScope:
     source_entry_id: int | None = None
+    subject_entry_id: int | None = None
     category: str | None = None
 
     def is_empty(self) -> bool:
-        return self.source_entry_id is None and self.category is None
+        return self.source_entry_id is None and self.subject_entry_id is None and self.category is None
 
 
 class BaseRAGService(ABC):

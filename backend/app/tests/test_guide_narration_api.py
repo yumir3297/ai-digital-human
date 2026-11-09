@@ -22,6 +22,7 @@ class _FakePipeline:
 
     async def stream_chat(self, _payload):
         yield StreamEvent(type="status", data={"text": "..."})
+        yield StreamEvent(type="sources", data={"docs": [{"title": "展牌", "snippet": "官方资料", "source": "sign.jpg"}]})
         yield StreamEvent(type="text", data={"text": self._text, "is_complete": True})
 
 
@@ -86,6 +87,26 @@ def test_narration_returns_text_and_audio(monkeypatch) -> None:
     assert body["duration_ms"] == 1234
     assert body["available"] is True
     assert body["cached"] is False
+    assert body["sources"] == [{"title": "展牌", "snippet": "官方资料", "source": "sign.jpg"}]
+
+
+def test_narration_forwards_stable_subject_and_audience(monkeypatch) -> None:
+    pipeline = _FakePipeline()
+    payloads = []
+    original = pipeline.stream_chat
+
+    async def capture(payload):
+        payloads.append(payload)
+        async for event in original(payload):
+            yield event
+
+    pipeline.stream_chat = capture
+    client = _build_client(monkeypatch, pipeline=pipeline)
+    response = client.post("/api/guide/narration", json={"attraction": "灵山大佛", "attraction_id": 13, "audience": "child"})
+
+    assert response.status_code == 200
+    assert payloads[0].audience == "child"
+    assert payloads[0].selection.attraction_id == 13
 
 
 def test_narration_second_call_is_cached(monkeypatch) -> None:
