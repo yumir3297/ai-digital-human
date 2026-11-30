@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import re
 import threading
 import time
 import wave
@@ -36,6 +37,13 @@ class LocalSenseVoiceASRService(BaseASRService):
         if isinstance(content, str) or not content:
             return self._unavailable("本地 SenseVoice 需要 WAV 音频字节。", started_at)
         try:
+            import numpy as np
+
+            samples, sample_rate = await asyncio.to_thread(self._decode_wav, content)
+            duration_ms = samples.size * 1000 / sample_rate
+            rms = float(np.sqrt(np.mean(samples ** 2))) if samples.size else 0.0
+            if duration_ms < self.settings.asr_min_audio_ms or rms < self.settings.asr_min_rms:
+                return self._unavailable("未检测到有效语音，请重新录音。", started_at)
             result = await asyncio.to_thread(self._transcribe_wav, content)
         except Exception as exc:
             return self._unavailable(
@@ -44,6 +52,9 @@ class LocalSenseVoiceASRService(BaseASRService):
             )
 
         text = str(result.get("text", "")).strip()
+        cleaned_text = re.sub(r"<\|[^>]*\|>", "", text)
+        if not any(character.isalnum() for character in cleaned_text):
+            text = ""
         raw_emotion = self._strip_tag(result.get("emotion", "NEUTRAL"))
         emotion = _EMOTION_MAP.get(raw_emotion, "neutral")
         audio_event = self._strip_tag(result.get("event", "Speech")).lower() or "speech"

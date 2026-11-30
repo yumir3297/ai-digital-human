@@ -8,6 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    asr_min_audio_ms: int = Field(default=300, ge=0)
+    asr_min_rms: float = Field(default=0.001, ge=0.0, le=1.0)
     app_name: str = Field(default="A5 Scenic Guide AI")
     scenic_name: str = Field(default="景区")
     site_id: str = Field(default="default", min_length=1, max_length=64)
