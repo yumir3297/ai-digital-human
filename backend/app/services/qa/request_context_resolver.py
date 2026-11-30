@@ -68,6 +68,8 @@ class RequestContextResolver:
 
     async def resolve(self, request: ChatRequest) -> RequestContextResolution:
         text_emotion = self.text_emotion_analyzer.analyze(request.query)
+        if hasattr(text_emotion, "__await__"):
+            text_emotion = await text_emotion
         audio_emotion = None
         if request.emotion_context is not None:
             audio_emotion = audio_emotion_signal(

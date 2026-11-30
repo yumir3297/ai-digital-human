@@ -203,6 +203,14 @@ async def build_pipeline(
         )
         faq_matcher = await get_runtime_faq_matcher(session)
 
+    emotion_classifier = None
+    if settings.emotion_semantic_enabled and embedder is not None:
+        from app.services.emotion.runtime import get_emotion_semantic_classifier
+        emotion_classifier = await asyncio.to_thread(
+            get_emotion_semantic_classifier, embedder,
+            threshold=settings.emotion_semantic_threshold,
+        )
+
     try:
         if embedder is None:
             raise RuntimeError("Local embedding model is unavailable.")
@@ -283,6 +291,7 @@ async def build_pipeline(
         guide_loop_session=session if (settings.guide_loop_pilot_enabled or settings.guide_loop_visitor_enabled) and settings.app_env.strip().lower() in {"development", "test"} else None,
         guide_loop_visitor_enabled=settings.guide_loop_visitor_enabled and settings.app_env.strip().lower() in {"development", "test"},
         guidematch_gate=guidematch_gate,
+        emotion_semantic_classifier=emotion_classifier,
     )
 
 

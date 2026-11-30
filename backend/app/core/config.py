@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     rag_collection_name: str = Field(default="scenic_knowledge_chunks")
     embedding_model_name: str = Field(default="BAAI/bge-small-zh-v1.5")
     faq_semantic_threshold: float = Field(default=0.60, ge=0.0, le=1.0)
+    emotion_semantic_enabled: bool = False
+    emotion_semantic_threshold: float = Field(default=0.60, ge=0.0, le=1.0)
     guidematch_enabled: bool = False
     guidematch_model_dir: str = ""
     guidematch_device: str = Field(default="cuda", pattern="^(cuda|cpu)$")

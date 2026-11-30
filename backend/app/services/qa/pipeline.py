@@ -114,6 +114,7 @@ class QAPipeline:
         guide_loop_session=None,
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
+        emotion_semantic_classifier=None,
     ) -> None:
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
@@ -155,7 +156,10 @@ class QAPipeline:
         )
         self.vision_catalog = vision_catalog
         self.vision_site_id = vision_site_id
-        self.text_emotion_analyzer = TextEmotionAnalyzer()
+        from app.services.emotion.hybrid import HybridEmotionAnalyzer
+        self.text_emotion_analyzer = HybridEmotionAnalyzer(
+            rules=TextEmotionAnalyzer(), semantic=emotion_semantic_classifier
+        ) if emotion_semantic_classifier is not None else TextEmotionAnalyzer()
         self.emotion_fusion = MultimodalEmotionFusion()
         self.request_context_resolver = RequestContextResolver(
             guided_selector=self.guided_selector,
