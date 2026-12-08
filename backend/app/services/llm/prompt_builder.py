@@ -6,6 +6,7 @@ from app.services.rag.base import RetrievedDocument
 
 
 SYSTEM_PROMPT_VERSION = "scenic-evidence-v6"
+CONVERSATION_PROMPT_VERSION = "scenic-evidence-conversation-v2-pilot-1"
 
 # ── 角色人设 ──
 
@@ -71,6 +72,23 @@ EVIDENCE_RULES = (
 )
 
 
+# Opt-in presentation policy only; the original scenic evidence contract remains.
+CONVERSATION_EVIDENCE_RULES = (
+    EVIDENCE_RULES.split("【输出格式——非常重要】", 1)[0].rstrip()
+    + "\n\n【自然交流】\n"
+    "根据游客刚刚说的话决定是否简短接话；具体回应而非空洞赞美。"
+    "事实问题先给清楚的核心答案，再按需展开；不强制两段或固定20字首句。"
+    "游客表达兴趣或感受时，可以自然回应后回到问题，不必每轮闲聊、反问或使用固定口头禅。"
+    "不要假装亲眼看见现场、拥有亲身经历或知道游客未明确表达的情绪。"
+    "未证实的景区事实仍不得陈述；关键事实仍须标注证据。"
+    "避免为追求趣味而编造细节；优先简洁口语和自然停顿。"
+)
+CONVERSATION_STYLES = {
+    "hanfu": "语气温润清雅，尊重游客，表达自然，不刻意堆砌语气词。",
+    "monk": "语气沉稳慈和，讲清核心内容，避免说教和玄虚表达。",
+    "modern": "语气轻快干练，直接自然，避免机械开场和强行幽默。",
+}
+
 # ── 讲解受众（分众化）──
 # 注意：child/expert 只改变表达方式与信息密度，不得改变事实。
 
@@ -131,7 +149,9 @@ class EvidencePromptBuilder:
         max_documents: int = 5,
         max_chars_per_document: int = 1800,
         persona: str | None = None,
+        conversation_v2_enabled: bool = False,
     ) -> None:
+        self.conversation_v2_enabled = conversation_v2_enabled
         self.max_documents = max_documents
         self.max_chars_per_document = max_chars_per_document
         self.persona_key = persona
@@ -148,13 +168,17 @@ class EvidencePromptBuilder:
         effective_persona = persona or self.persona_key
         p = get_persona(effective_persona)
 
-        blocks: list[str] = [p["intro"], p["style"]]
+        style = (
+            CONVERSATION_STYLES.get(effective_persona or "", CONVERSATION_STYLES["hanfu"])
+            if self.conversation_v2_enabled else p["style"]
+        )
+        blocks: list[str] = [p["intro"], style]
         audience_block = get_audience_style(audience)
         if audience_block:
             blocks.append(audience_block)
         if memory and memory.strip():
             blocks.append(memory.strip())
-        blocks.append(EVIDENCE_RULES)
+        blocks.append(CONVERSATION_EVIDENCE_RULES if self.conversation_v2_enabled else EVIDENCE_RULES)
         system_prompt = "\n\n".join(blocks)
 
         evidence = [
@@ -177,6 +201,7 @@ class EvidencePromptBuilder:
                 {"role": "user", "content": user_message},
             ],
             evidence=evidence,
+            version=CONVERSATION_PROMPT_VERSION if self.conversation_v2_enabled else SYSTEM_PROMPT_VERSION,
         )
 
     @staticmethod

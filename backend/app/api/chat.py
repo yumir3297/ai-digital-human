@@ -27,7 +27,7 @@ from app.repositories.route import RouteRepository
 from app.repositories.visitor import VisitorRepository
 from app.repositories.visitor_memory import VisitorMemoryRepository
 from app.schemas.chat import ChatReplayRequest, ChatReplayResponse, ChatRequest
-from app.services.llm.prompt_builder import SYSTEM_PROMPT_VERSION
+from app.services.llm.prompt_builder import CONVERSATION_PROMPT_VERSION, SYSTEM_PROMPT_VERSION
 from app.services.avatar.stub import StubAvatarService
 from app.services.llm.openai_compatible import OpenAICompatibleLLMService
 from app.services.qa.cache import QACache
@@ -130,6 +130,7 @@ def get_cached_llm_service(settings: Settings) -> OpenAICompatibleLLMService:
         settings.llm_max_concurrency,
         settings.llm_max_evidence_documents,
         settings.llm_max_evidence_chars_per_document,
+        settings.guide_conversation_v2_enabled,
     )
     if _cached_llm_service is None or signature != _cached_llm_signature:
         _cached_llm_service = OpenAICompatibleLLMService(settings)
@@ -151,7 +152,7 @@ def build_answer_cache_namespace(settings: Settings) -> str:
             "answer:v1",
             f"provider={settings.llm_provider}",
             f"model={settings.llm_model or 'stub'}",
-            f"prompt={SYSTEM_PROMPT_VERSION}",
+            f"prompt={CONVERSATION_PROMPT_VERSION if settings.guide_conversation_v2_enabled else SYSTEM_PROMPT_VERSION}",
             f"temperature={settings.llm_temperature}",
             f"max_tokens={settings.llm_max_tokens}",
             f"max_docs={settings.llm_max_evidence_documents}",
@@ -282,6 +283,7 @@ async def build_pipeline(
         vision_site_id=settings.site_id,
         guide_loop_session=session if (settings.guide_loop_pilot_enabled or settings.guide_loop_visitor_enabled) and settings.app_env.strip().lower() in {"development", "test"} else None,
         guide_loop_visitor_enabled=settings.guide_loop_visitor_enabled and settings.app_env.strip().lower() in {"development", "test"},
+        conversation_v2_enabled=settings.guide_conversation_v2_enabled,
         guidematch_gate=guidematch_gate,
     )
 

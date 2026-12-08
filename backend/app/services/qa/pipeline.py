@@ -38,6 +38,7 @@ from app.services.qa.guided_selector import (
     build_selection_cache_key,
 )
 from app.services.qa.intent_router import IntentRouter
+from app.services.qa.social_ack import social_acknowledgement
 from app.services.qa.route_constraints import explicit_route_hours as _explicit_route_hours
 from app.services.qa.request_profile import resolve_narration_audience as _resolve_narration_audience
 from app.services.qa.request_context_resolver import RequestContextResolver
@@ -114,7 +115,9 @@ class QAPipeline:
         guide_loop_session=None,
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
+        conversation_v2_enabled: bool = False,
     ) -> None:
+        self.conversation_v2_enabled = conversation_v2_enabled
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
         self.guide_loop_visitor_enabled = guide_loop_visitor_enabled
@@ -382,6 +385,29 @@ class QAPipeline:
                 async for event in answer_events:
                     yield event
             return
+        # Only unambiguous, fact-free social turns can bypass knowledge retrieval.
+        # Keep the existing reviewed and deterministic branches above this gate.
+        if (
+            self.conversation_v2_enabled
+            and request.guide_loop is None
+            and guide_loop_result is None
+            and vision is None
+            and intent_decision.intent == "static_qa"
+            and self._active_emotion.label in {EmotionLabel.NEUTRAL, EmotionLabel.POSITIVE}
+        ):
+            social_answer = social_acknowledgement(request.query)
+            if social_answer is not None:
+                async with aclosing(self.fast_path_answer_factory.events(
+                    request=request, normalized_query=normalized_query,
+                    answer=social_answer, sources=[], hit_level="social_ack",
+                    start=start, resolved=resolved,
+                    response_policy=self._active_response_policy,
+                    expected_epoch=request_epoch,
+                )) as answer_events:
+                    async for event in answer_events:
+                        yield event
+                return
+
         cache_key = build_selection_cache_key(
             normalized_query,
             resolved.selection,

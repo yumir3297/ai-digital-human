@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     app_env: str = Field(default="development")
     guide_loop_pilot_enabled: bool = Field(default=False)
     guide_loop_visitor_enabled: bool = Field(default=False)
+    guide_conversation_v2_enabled: bool = Field(default=False)
     knowledge_understanding_enabled: bool = Field(default=False)
     app_host: str = Field(default="0.0.0.0")
     app_port: int = Field(default=8000)

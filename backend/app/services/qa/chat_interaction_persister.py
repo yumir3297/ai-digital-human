@@ -80,6 +80,9 @@ class ChatInteractionPersister:
                 response_strategy=response_policy.label.value,
             )
         log = await self.chat_log_repository.create(**create_kwargs)
+        # A greeting or thanks is not evidence of a visit, interest or understanding.
+        if hit_level == "social_ack":
+            return log.id
         if self.visitor_repository is not None:
             try:
                 await self.visitor_repository.upsert(
