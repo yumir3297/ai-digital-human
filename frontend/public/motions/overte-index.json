@@ -1,0 +1,128 @@
+{
+  "description": "Pinned index of the Apache-2.0 Overte-derived VRMA motions vendored for manual preview. Each file is a derivative work: a conversion of the listed Overte FBX animation (retarget onto the VRM 1.0 normalized humanoid skeleton, trimmed to the listed window, resampled at 30 fps) made by the Hanami project and redistributed under the Apache-2.0 notice in Hanami's vrma/NOTICE.md. No Hanami AGPL code or Rocketbox/CMU/Quaternius files are vendored.",
+  "pins": {
+    "source": "Undi95/Hanami (redistributor of the Overte-derived VRMA conversions)",
+    "sourceCommit": "5cf4afaac1ad8499d0890101a7c93762bf1dc8b0",
+    "sourceCommitUrl": "https://github.com/Undi95/Hanami/tree/5cf4afaac1ad8499d0890101a7c93762bf1dc8b0",
+    "sourceNoticeUrl": "https://raw.githubusercontent.com/Undi95/Hanami/5cf4afaac1ad8499d0890101a7c93762bf1dc8b0/vrma/NOTICE.md",
+    "overte": "overte-org/overte",
+    "overteCommit": "c06508dfa2adb1db9e52350247e1a1177df3d0fe",
+    "overteAnimationsDir": "interface/resources/avatar/animations"
+  },
+  "license": {
+    "spdx": "Apache-2.0",
+    "textFile": "LICENSE-Overte.txt",
+    "copyright": [
+      "Copyright (c) 2013-2019, High Fidelity, Inc.",
+      "Copyright (c) 2019-2021, Vircadia contributors.",
+      "Copyright (c) 2022-2026, Overte e.V."
+    ],
+    "acknowledgement": "The source FBX animations were produced in-house at High Fidelity and are licensed Apache-2.0 by the Overte project. The VRMA conversions are redistributed with the same notice."
+  },
+  "coverage": "Overte ships no wave animation; wave gestures keep using the existing project-approved keyframe/MIT gestures. The clips below cover idle / talk / nod / think / point / neutral only.",
+  "sync": "node scripts/sync-overte-vrma.mjs (from frontend/); --check verifies without network.",
+  "entries": [
+    {
+      "local": "overte_idle.vrma",
+      "upstreamPath": "vrma/idle.vrma",
+      "sha256": "9563c582418bd5b51da473ea85b41722cb5304f84128935c3b570c72316c444a",
+      "bytes": 193244,
+      "sourceFbx": "idle.fbx",
+      "sourceWindow": "integrality (10.000 s)",
+      "durationSeconds": 10.0,
+      "frameCount": 301,
+      "fps": 30,
+      "animatedBones": 20,
+      "role": "idle",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    },
+    {
+      "local": "overte_talk.vrma",
+      "upstreamPath": "vrma/idle-talking.vrma",
+      "sha256": "74f50c1b63bb8c2b19276dd7db26c9e8096da72acb521d4e635b059730e78bd8",
+      "bytes": 268464,
+      "sourceFbx": "talk_armsdown.fbx",
+      "sourceWindow": "0.033 s -> 7.133 s",
+      "durationSeconds": 7.1,
+      "frameCount": 214,
+      "fps": 30,
+      "animatedBones": 43,
+      "role": "talk",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    },
+    {
+      "local": "overte_nod.vrma",
+      "upstreamPath": "vrma/nod.vrma",
+      "sha256": "c5f715092eacacc827b52c984ebd5c8b8d991b2e34102fbc03235b01c6bcbbe8",
+      "bytes": 137860,
+      "sourceFbx": "emote_agree_headnod.fbx",
+      "sourceWindow": "integrality (1.77 s)",
+      "durationSeconds": 1.7666666507720947,
+      "frameCount": 54,
+      "fps": 30,
+      "animatedBones": 49,
+      "role": "nod",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    },
+    {
+      "local": "overte_think.vrma",
+      "upstreamPath": "vrma/think.vrma",
+      "sha256": "e28485c2606b4b27869dee84d0a4be7cff9d6eb1a573cf1ea33b3d5a4b5aa3f9",
+      "bytes": 142404,
+      "sourceFbx": "idle_once_lookaround.fbx",
+      "sourceWindow": "first look-around (3.37 s)",
+      "durationSeconds": 3.366666555404663,
+      "frameCount": 102,
+      "fps": 30,
+      "animatedBones": 35,
+      "role": "think",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    },
+    {
+      "local": "overte_point.vrma",
+      "upstreamPath": "vrma/extra/point.vrma",
+      "sha256": "ea5c30adaa5d3bec3b796ca46ee22677061908965e8fd20c5f414fe4c8068965",
+      "bytes": 168320,
+      "sourceFbx": "emote_point01_all.fbx",
+      "sourceWindow": "frames 1 -> 134, intro + loop + outro (4.43 s)",
+      "durationSeconds": 4.433333396911621,
+      "frameCount": 134,
+      "fps": 30,
+      "animatedBones": 34,
+      "role": "point",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    },
+    {
+      "local": "overte_neutral.vrma",
+      "upstreamPath": "vrma/neutral.vrma",
+      "sha256": "91642c3593383d6b8e3d7ae2e5e408abac89a2baa31d2c1a3b625a46b0ab92b6",
+      "bytes": 237868,
+      "sourceFbx": "idle_once_headtilt.fbx",
+      "sourceWindow": "integrality (5.07 s)",
+      "durationSeconds": 5.066666603088379,
+      "frameCount": 153,
+      "fps": 30,
+      "animatedBones": 50,
+      "role": "neutral",
+      "verification": {
+        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
+        "visual": "pending manual review via the admin avatar workbench preview row"
+      }
+    }
+  ]
+}

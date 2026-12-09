@@ -110,7 +110,6 @@
                   :preset="selectedPreset"
                   :emotion="previewEmotion"
                   :is-speaking="previewSpeaking"
-                  :reaction-token="previewReactionToken"
                   :action="previewAction"
                   :action-key="previewActionKey"
                   @loaded="handlePreviewLoaded"
@@ -131,8 +130,7 @@
                   <el-button-group>
                     <el-button @click="playPreviewAction('think')">思考</el-button>
                     <el-button @click="playPreviewAction('narrate_emphasis')">讲解强调</el-button>
-                    <el-button @click="playPreviewAction('greet_wave_soft')">轻挥手</el-button>
-                    <el-button @click="playPreviewAction('greet_bow')">微鞠躬</el-button>
+                    <el-button @click="playPreviewAction('vrma_standard_greet')">标准问候</el-button>
                     <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('ningling_cupped_greeting')">宁灵拱手</el-button>
                     <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('ningling_wave_draft')">宁灵问候</el-button>
                     <el-button v-if="selectedPreset === 'hanfu'" @click="playPreviewAction('qinglan_cupped_greeting')">清岚拱手</el-button>
@@ -140,7 +138,6 @@
                     <el-button v-if="selectedPreset === 'hanfu'" @click="playPreviewAction('qinglan_bow_farewell')">清岚告别</el-button>
                     <el-button v-if="selectedPreset === 'hanfu'" @click="playPreviewAction('qinglan_exhibit_draft')">清岚单手引景</el-button>
                     <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('ningling_farewell_wave_candidate')">告别</el-button>
-                    <el-button @click="playPreviewAction('applaud')">热烈鼓掌</el-button>
                     <template v-if="selectedPreset === 'modern' || selectedPreset === 'monk'">
                       <el-button @click="playPreviewAction((selectedPreset === 'modern' ? 'jingxing_' : 'ningling_') + 'exhibit_draft')">单手引景</el-button>
                       <el-button @click="playPreviewAction((selectedPreset === 'modern' ? 'jingxing_' : 'ningling_') + 'remind_draft')">温和提醒</el-button>
@@ -157,6 +154,46 @@
                     </template>
                   </el-button-group>
                 </div>
+                <div class="preview-control-row wide-label">
+                  <span>全身动作</span>
+                  <el-button-group>
+                    <el-button @click="playPreviewAction('greet_wave_soft')">轻挥手</el-button>
+                    <el-button @click="playPreviewAction('greet_bow')">微鞠躬</el-button>
+                    <el-button @click="playPreviewAction('speaking_point')">指引方向</el-button>
+                    <el-button @click="playPreviewAction('speaking_observe')">观察景点</el-button>
+                    <el-button @click="playPreviewAction('speaking_disagree')">提示否定</el-button>
+                    <el-button v-if="selectedPreset === 'hanfu'" @click="playPreviewAction('applaud_hanfu')">热烈鼓掌（清岚）</el-button>
+                    <el-button v-if="selectedPreset === 'modern'" @click="playPreviewAction('applaud_modern')">热烈鼓掌（景行）</el-button>
+                    <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('applaud_monk')">热烈鼓掌（宁灵）</el-button>
+                  </el-button-group>
+                </div>
+                <div class="preview-control-row">
+                  <span>开源</span>
+                  <el-button-group>
+                    <el-button @click="playPreviewAction('open_clapping')">鼓掌</el-button>
+                    <el-button @click="playPreviewAction('open_goodbye')">挥手告别</el-button>
+                    <el-button @click="playPreviewAction('overte_idle')">待机</el-button>
+                    <el-button @click="playPreviewAction('overte_talk')">讲解</el-button>
+                    <el-button @click="playPreviewAction('overte_nod')">点头</el-button>
+                    <el-button @click="playPreviewAction('overte_think')">思考</el-button>
+                    <el-button @click="playPreviewAction('overte_point')">指引</el-button>
+                    <el-button @click="playPreviewAction('overte_neutral')">侧首</el-button>
+                  </el-button-group>
+                </div>
+                <div class="preview-control-row">
+                  <span>导游候选（实验）</span>
+                  <el-button-group>
+                    <el-button @click="playPreviewAction('guide_listen')">倾听</el-button>
+                    <el-button @click="playPreviewAction('guide_shrug')">摊手不知</el-button>
+                    <el-button @click="playPreviewAction('guide_applaud')">欢迎鼓掌</el-button>
+                    <el-button @click="playPreviewAction('guide_raisehand')">举手示意</el-button>
+                    <el-button @click="playPreviewAction('explain_present')">讲解手势</el-button>
+                    <el-button @click="playPreviewAction('guide_talk2')">轻松讲解</el-button>
+                    <el-button @click="playPreviewAction('guide_deny')">摆手否定</el-button>
+                    <el-button @click="playPreviewAction('guide_clap2')">鼓掌·变体</el-button>
+                    <el-button @click="playPreviewAction('guide_raisehand2')">举手·变体</el-button>
+                  </el-button-group>
+                </div>
                 <el-button-group v-if="false">
                   <el-button
                     @click="previewEmotion = 'neutral'; previewSpeaking = false"
@@ -165,13 +202,13 @@
                     空闲
                   </el-button>
                   <el-button
-                    @click="previewEmotion = 'happy'; previewSpeaking = true; previewReactionToken += 1"
+                    @click="previewEmotion = 'happy'; previewSpeaking = true"
                     :type="previewEmotion === 'happy' ? 'primary' : 'default'"
                   >
                     微笑
                   </el-button>
                   <el-button
-                    @click="previewEmotion = 'apology'; previewSpeaking = false; previewReactionToken += 1"
+                    @click="previewEmotion = 'apology'; previewSpeaking = false"
                     :type="previewEmotion === 'apology' ? 'primary' : 'default'"
                   >
                     致歉
@@ -255,7 +292,6 @@ const lastUpdatedAt = ref("");
 const presetToConfigId = ref({});
 const previewEmotion = ref("neutral");
 const previewSpeaking = ref(false);
-const previewReactionToken = ref(0);
 const previewAction = ref("");
 const previewActionKey = ref(0);
 const previewError = ref(false);
@@ -331,7 +367,6 @@ function handlePreviewLoaded() {
 function setPreviewExpression(emotion) {
   previewEmotion.value = emotion;
   previewSpeaking.value = false;
-  previewReactionToken.value += 1;
 }
 
 function playPreviewAction(action) {
@@ -733,6 +768,10 @@ onBeforeUnmount(() => {
   color: #64748b;
   font-size: 12px;
   font-weight: 700;
+}
+
+.preview-control-row.wide-label > span {
+  width: 58px;
 }
 
 .workbench-actions {

@@ -1,0 +1,39 @@
+# Microsoft Rocketbox — Animation assets license
+
+The `rb-*` animation assets (here vendored as VRMA conversions made by the
+Hanami project, see `guide-vrma-index.json`) derive from the Microsoft
+Rocketbox avatar animations:
+
+- Repository: https://github.com/microsoft/Microsoft-Rocketbox
+- Pinned commit: `0943055db6ec570bcef9f2c8b41c9e5467c808f9`
+- Source folder: `Assets/Animations/all_animations_max_motextr_static/`
+
+The Rocketbox repository ships its avatars and animations under the MIT
+License below (root `LICENSE.md`). This text is reproduced verbatim from that
+file at the pinned commit; the same notice accompanies the Hanami VRMA
+redistribution (Hanami `vrma/NOTICE.md`, section 4, commit
+`5cf4afaac1ad8499d0890101a7c93762bf1dc8b0`).
+
+------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -11,10 +11,13 @@
     "build:tourist": "node scripts/prepare-public.mjs tourist && vite build --config vite.tourist.config.js",
     "build:admin": "node scripts/prepare-public.mjs admin && vite build --config vite.admin.config.js",
     "build:legacy": "vite build --config vite.config.js",
+    "test": "node --test \"tests/*.test.mjs\"",
     "preview": "npm run preview:legacy",
     "preview:legacy": "vite preview --config vite.config.js",
     "preview:tourist": "vite preview --config vite.tourist.config.js",
-    "preview:admin": "vite preview --config vite.admin.config.js"
+    "preview:admin": "vite preview --config vite.admin.config.js",
+    "sync:overte": "node scripts/sync-overte-vrma.mjs",
+    "check:motions": "node scripts/sync-overte-vrma.mjs --check"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.5.4",

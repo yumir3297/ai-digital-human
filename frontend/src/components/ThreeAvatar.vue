@@ -34,6 +34,11 @@ import {
   getStateAction,
 } from "./avatar-actions.js";
 import {
+  createVrmaExpressionSamples,
+  createVrmaSamples,
+  sampleExpressionWeights,
+} from "./vrma-samples.js";
+import {
   getAvatarActionExpressionTargets,
   getAvatarExpressionProfile,
   getAvatarExpressionTargets,
@@ -625,23 +630,6 @@ function createMixamoSamples(parts, clip) {
   return samples;
 }
 
-// .vrma：官方加载器已把轨道按 VRM 骨骼名整理成 Map，直接采样后与 Mixamo 共用回放管线。
-// 与官方 createVRMAnimationHumanoidTracks 保持一致：VRM 0.x 归一化 T-pose 与 1.0 存在朝向差异，
-// 需对四元数扁平数组的偶数位（x/z 分量）取反，等价于绕 Y 轴旋转 180°。
-function createVrmaSamples(parts, vrma) {
-  const isVrm0 = parts?.__vrm?.meta?.metaVersion === "0";
-  const samples = [];
-  vrma.humanoidTracks?.rotation?.forEach((track, boneName) => {
-    const bone = getActionBone(parts, boneName);
-    if (!bone) return;
-    const values = isVrm0
-      ? track.values.map((value, index) => (index % 2 === 0 ? -value : value))
-      : track.values;
-    samples.push({ bone, times: track.times, values });
-  });
-  return samples;
-}
-
 function restoreAvatarActionPose(action = activeAvatarAction) {
   if (!action) return;
   action.restBones.forEach((rest, bone) => bone.quaternion.copy(rest.quaternion));
@@ -760,7 +748,18 @@ function startAvatarAction(definition, clip = null, stateKey = "") {
     startedAt: performance.now(),
     durationMs: Math.max(durationMs, 500),
     clipDurationSeconds: clip?.duration || 0,
+    // Optional amplitude scale for retargeted VRMA clips: 1 keeps the source
+    // motion, lower values blend every sampled bone toward the action's rest
+    // pose. Used to turn a full greeting wave into a smaller guide gesture
+    // without editing or duplicating the vendored clip.
+    poseScale: THREE.MathUtils.clamp(Number(definition.poseScale ?? 1), 0, 1),
     stateKey,
+    // Mood-only VRMA preset expression tracks (happy/angry/...). Mouth,
+    // blink and gaze channels are filtered out in createVrmaExpressionSamples
+    // so live lip-sync, blinking and lookAt keep running during playback.
+    expressionSamples: definition.kind === "vrma"
+      ? createVrmaExpressionSamples(clip)
+      : [],
   };
   activeActionName.value = definition.name;
   avatarActionCooldowns.set(definition.name, performance.now());
@@ -816,13 +815,15 @@ function findTrackFrame(times, timeSeconds) {
   return low;
 }
 
+// 源动画时间重映射：与骨骼回放共用，保证 VRMA 表情轨道和身体动作同步。
+function getAvatarActionClipTime(action, elapsedMs) {
+  const seconds = (elapsedMs / action.durationMs) * action.clipDurationSeconds;
+  return THREE.MathUtils.clamp(seconds, 0, action.clipDurationSeconds);
+}
+
 function applyMixamoAvatarAction(action, elapsedMs, blend) {
   // 将源动画完整重映射到配置时长：短动作可放慢，过长动作可压缩但不会被截断。
-  const timeSeconds = THREE.MathUtils.clamp(
-    (elapsedMs / action.durationMs) * action.clipDurationSeconds,
-    0,
-    action.clipDurationSeconds,
-  );
+  const timeSeconds = getAvatarActionClipTime(action, elapsedMs);
   const fromQuaternion = new THREE.Quaternion();
   const toQuaternion = new THREE.Quaternion();
   const targetQuaternion = new THREE.Quaternion();
@@ -837,6 +838,10 @@ function applyMixamoAvatarAction(action, elapsedMs, blend) {
       ? 0
       : THREE.MathUtils.clamp((timeSeconds - sample.times[frame]) / (segmentDuration || 1), 0, 1);
     targetQuaternion.slerpQuaternions(fromQuaternion, toQuaternion, local);
+    const restQuaternion = action.restBones.get(sample.bone)?.quaternion;
+    if (action.poseScale < 1 && restQuaternion) {
+      targetQuaternion.slerp(restQuaternion, 1 - action.poseScale);
+    }
     sample.bone.quaternion.slerpQuaternions(
       action.restBones.get(sample.bone).quaternion,
       targetQuaternion,
@@ -920,6 +925,20 @@ const PRESET_APPLAUD_ACTIONS = {
 function resolveAvatarActionName(name) {
   if (name === "applaud") {
     return PRESET_APPLAUD_ACTIONS[props.preset] || PRESET_APPLAUD_ACTIONS.hanfu;
+  }
+  // The natural 82%-amplitude wave is validated on Ningling's short sleeves.
+  // Jingxing's long robe cuffs and Qinglan's wide hanfu sleeves collapse into
+  // rigid rings when the arm is raised, so keep their authored low-arm
+  // greetings instead of showing a visibly broken sleeve.
+  if (name === "greet_wave_soft") {
+    if (props.preset === "hanfu") return "qinglan_salute_greeting";
+    if (props.preset === "modern") return "jingxing_wave_draft";
+  }
+  // Same rule for the manual "讲解手势" preview: long/wide sleeves use the
+  // character's low exhibit gesture; Ningling previews the adapted present.
+  if (name === "explain_present") {
+    if (props.preset === "hanfu") return "qinglan_exhibit_draft";
+    if (props.preset === "modern") return "jingxing_exhibit_draft";
   }
   if (props.preset === "hanfu" && name === "open_thinking") return "think";
   if (props.preset === "hanfu" && name === "open_lookaround") return "look_around";
@@ -1171,7 +1190,23 @@ function updateEmotionExpressions(parts, deltaSeconds) {
     ? getAvatarActionExpressionTargets(activeAvatarAction.definition.name, actionProgress)
     : null;
   const actionInfluence = actionTargets?.influence || 0;
-  const response = actionTargets ? profile.actionResponse : profile.transitionSpeed;
+  // VRMA 预设表情轨道按动作已播放时间采样（与骨骼回放同一时间轴）。
+  // 仅 mood 通道（happy/angry/sad/relaxed/surprised/neutral）参与；
+  // 口型、眨眼与 lookAt 通道在 createVrmaExpressionSamples 中已被过滤。
+  const trackWeights = activeAvatarAction?.expressionSamples?.length
+    ? sampleExpressionWeights(
+      activeAvatarAction.expressionSamples,
+      getAvatarActionClipTime(activeAvatarAction, actionElapsedMs),
+    )
+    : null;
+  // 轨道权重与骨骼回放共用同一个 blend 包络（起手淡入、收尾淡出）；
+  // 动作结束后 activeAvatarAction 置空，轨道权重随之清零，表情自然回落。
+  const actionBlend = activeAvatarAction
+    ? getAvatarActionBlend(activeAvatarAction, actionElapsedMs)
+    : 0;
+  const response = actionTargets || trackWeights
+    ? profile.actionResponse
+    : profile.transitionSpeed;
   const state = parts.__expressionState || Object.fromEntries(
     VRM_EMOTION_EXPRESSIONS.map((name) => [name, 0]),
   );
@@ -1179,7 +1214,12 @@ function updateEmotionExpressions(parts, deltaSeconds) {
   VRM_EMOTION_EXPRESSIONS.forEach((name) => {
     const stateTarget = (targets[name] || 0) * profile.expressionScale * speakingScale;
     const actionTarget = (actionTargets?.[name] || 0) * profile.actionScale;
-    const target = THREE.MathUtils.lerp(stateTarget, actionTarget, actionInfluence);
+    const trackTarget = (trackWeights?.[name] || 0) * profile.actionScale * actionBlend;
+    // 轨道权重只抬高、不压低既有状态目标；轨道自身的包络负责回落。
+    const target = Math.max(
+      THREE.MathUtils.lerp(stateTarget, actionTarget, actionInfluence),
+      trackTarget,
+    );
     state[name] = dampValue(state[name] || 0, target, response, deltaSeconds);
     if (parts.__avatarKind === "vrm") {
       setVrmExpression(parts, name, getCompatibleVrmExpressionWeight(parts, name, state[name]));
