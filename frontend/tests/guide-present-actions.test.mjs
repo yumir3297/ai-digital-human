@@ -3,9 +3,9 @@
 // - `greet_wave_soft` is no longer the old Euler keyframe wave whose arm stayed
 //   horizontal at the side. It now replays `ningling_wave_draft.vrma` at 0.82
 //   amplitude, keeping the authored elbow bend, palm orientation and fingers.
-// - `explain_present` is the manual "讲解手势" preview. It reuses Ningling's
-//   low hand-position `ningling_exhibit_draft.vrma`, slowed to 3.6 s so the
-//   hand stays inside the preview frame instead of pointing off-canvas.
+// - `explain_present` is the expanded manual `讲解手势` preview. It reuses
+//   `ningling_wave_draft.vrma` at 76% amplitude over 4 s, keeping the hand at
+//   shoulder/chest height inside the preview frame.
 //
 // These are catalog invariants only. Per-model sleeve remapping lives in
 // ThreeAvatar.vue and is verified by browser visual review, not by this test.
@@ -31,12 +31,13 @@ test("greet_wave_soft uses the natural VRMA wave, not the old keyframes", () => 
   assert.ok(GREETING_ACTIONS.includes("greet_wave_soft"));
 });
 
-test("explain_present is a slow low-hand exhibit preview, manual only", () => {
+test("explain_present is an expanded VRMA guide gesture, manual only", () => {
   const action = AVATAR_ACTIONS.explain_present;
   assert.ok(action, "explain_present registered");
   assert.equal(action.kind, "vrma");
-  assert.equal(action.file, "ningling_exhibit_draft.vrma");
-  assert.equal(action.durationMs, 3600);
+  assert.equal(action.file, "ningling_wave_draft.vrma");
+  assert.equal(action.poseScale, 0.76);
+  assert.equal(action.durationMs, 4000);
   assert.ok(ACTIVE_AVATAR_ACTION_NAMES.includes("explain_present"),
     "admin preview must expose the corrected action");
 
@@ -50,13 +51,15 @@ test("explain_present is a slow low-hand exhibit preview, manual only", () => {
   }
 });
 
-test("the nine pinned guide candidates remain registered for comparison", () => {
-  for (const name of [
-    "guide_listen", "guide_shrug", "guide_applaud", "guide_raisehand",
-    "guide_talk", "guide_talk2", "guide_deny", "guide_clap2",
-    "guide_raisehand2",
-  ]) {
+test("only the two checked guide candidates remain registered", () => {
+  for (const name of ["guide_listen", "guide_raisehand2"]) {
     assert.ok(AVATAR_ACTIONS[name], `${name} must remain registered`);
     assert.equal(AVATAR_ACTIONS[name].kind, "vrma", `${name} uses the VRMA loader`);
+  }
+  for (const name of [
+    "guide_shrug", "guide_applaud", "guide_raisehand", "guide_talk",
+    "guide_talk2", "guide_deny", "guide_clap2",
+  ]) {
+    assert.equal(AVATAR_ACTIONS[name], undefined, `${name} must be removed`);
   }
 });

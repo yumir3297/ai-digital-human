@@ -327,16 +327,16 @@ const VRMA_ACTIONS = {
     priority: 40,
     cooldownMs: 6000,
   },
-  // 讲解手势：复用宁灵已人工筛选的低手位“单手引景”VRMA，放慢到 3.6 秒。
-  // 手停在腰胸之间、掌心向上并朝游客方向展开，适合“请看这边”的讲解引导；
-  // 不再使用原 Rocketbox idle-talking 中双手在腹前交握的观感，也避免
-  // 侧向直臂挥手在预览画幅里被裁掉。
+  // 讲解手势（展开版）：复用同一条自然抬臂 VRMA，幅度 76%、放慢到 4 秒。
+  // 手抬到肩/胸高度，掌心朝游客、手指张开，比“单手引景”更展开；
+  // 手仍在画幅内，不会像 65% 直臂版那样被裁掉。
   explain_present: {
-    label: "讲解手势（改编·实验）",
-    file: "ningling_exhibit_draft.vrma",
-    durationMs: 3600,
+    label: "讲解手势（展开·实验）",
+    file: "ningling_wave_draft.vrma",
+    durationMs: 4000,
     blendInMs: 600,
     blendOutMs: 800,
+    poseScale: 0.76,
     priority: 38,
     cooldownMs: 8000,
   },
@@ -412,12 +412,6 @@ const VRMA_ACTIONS = {
     priority: 38,
     cooldownMs: 7000,
   },
-  vrma_standard_greet: {
-    label: "标准问候（VRMA）",
-    file: "标准问候.vrma",
-    priority: 84,
-    cooldownMs: 2500,
-  },
   applaud_hanfu: {
     label: "热烈鼓掌（清岚）",
     file: "applaud_qinglan_adjusted.vrma",
@@ -466,15 +460,6 @@ const VRMA_ACTIONS = {
     priority: 84,
     cooldownMs: 12000,
   },
-  open_goodbye: {
-    label: "开源挥手告别（MIT）",
-    file: "open_goodbye.vrma",
-    durationMs: 3933,
-    blendInMs: 300,
-    blendOutMs: 420,
-    priority: 82,
-    cooldownMs: 12000,
-  },
   open_thinking: {
     label: "开源思考（MIT）",
     file: "open_thinking.vrma",
@@ -506,24 +491,6 @@ const VRMA_ACTIONS = {
   // Apache-2.0 Overte conversions（来源与校验见 public/motions/overte-index.json
   // 和 LICENSE-Overte.txt，由 scripts/sync-overte-vrma.mjs 同步）。
   // 仅手动预览：不接入状态自动调度，也不进入意图映射。
-  overte_idle: {
-    label: "开源待机（Overte）",
-    file: "overte_idle.vrma",
-    durationMs: 6000,
-    blendInMs: 600,
-    blendOutMs: 800,
-    priority: 30,
-    cooldownMs: 6000,
-  },
-  overte_talk: {
-    label: "开源讲解（Overte）",
-    file: "overte_talk.vrma",
-    durationMs: 6500,
-    blendInMs: 500,
-    blendOutMs: 700,
-    priority: 38,
-    cooldownMs: 7000,
-  },
   overte_nod: {
     label: "开源点头（Overte）",
     file: "overte_nod.vrma",
@@ -561,18 +528,14 @@ const VRMA_ACTIONS = {
     cooldownMs: 7000,
   },
 
-  // 导游动作候选（batch 2+3，实验·未验收）：Rocketbox MIT / Overte Apache-2.0
-  // 转换，均由 Hanami（固定 commit 5cf4afa）重分发，来源、固定版本、sha256 与
-  // hips 位移包络见 public/motions/guide-vrma-index.json，由
-  // scripts/sync-guide-vrma.mjs 同步。九个候选均标注“实验”，未通过视觉验收。
+  // 导游动作候选（保留用户已勾选的倾听与举手·变体）：Rocketbox MIT /
+  // Overte Apache-2.0 转换，均由 Hanami（固定 commit 5cf4afa）重分发，
+  // 来源、固定版本、sha256 与 hips 位移包络见
+  // public/motions/guide-vrma-index.json，由 scripts/sync-guide-vrma.mjs 同步。
   // 仅手动预览：不接入状态自动调度，也不进入意图映射。运行时不回放
-  // humanoid translation，hips 位移会在播放时被丢弃，具体数值已固定在索引中。
-  // 源时长超过 6500 ms 的片段（guide_listen 7.9 s、guide_raisehand 9.97 s、
-  // guide_talk 7.93 s、guide_raisehand2 13.27 s）通过时间重映射压缩进
+  // humanoid translation，hips 位移会在播放时被丢弃。
+  // guide_listen 7.9 s、guide_raisehand2 13.27 s 通过时间重映射压缩进
   // 6500 ms 播放窗口，不截断、不丢尾帧。
-  // 已排除：rb-wave（11 cm 横向 hips 漂移）、rb-wave-2（9.0/4.2/9.8 cm 包络，
-  // 37.6° 下肢）、rb-nod-3（3.24/3.02 cm 超 3 cm 上限）与 KayKit Cheering
-  // （16.2 cm 垂直跳跃）——运行时不回放 translation，这些位移会被静默丢弃。
   guide_listen: {
     label: "开源倾听（实验·Rocketbox·MIT）",
     file: "guide_listen.vrma",
@@ -581,69 +544,6 @@ const VRMA_ACTIONS = {
     blendOutMs: 700,
     priority: 30,
     cooldownMs: 8000,
-  },
-  guide_shrug: {
-    label: "开源摊手（实验·Rocketbox·MIT）",
-    file: "guide_shrug.vrma",
-    durationMs: 1833,
-    blendInMs: 380,
-    blendOutMs: 500,
-    priority: 40,
-    cooldownMs: 6000,
-  },
-  guide_applaud: {
-    label: "开源欢迎鼓掌（实验·Overte）",
-    file: "guide_applaud.vrma",
-    durationMs: 5300,
-    blendInMs: 450,
-    blendOutMs: 650,
-    priority: 44,
-    cooldownMs: 10000,
-  },
-  guide_raisehand: {
-    label: "开源举手示意（实验·Overte）",
-    file: "guide_raisehand.vrma",
-    durationMs: 6500,
-    blendInMs: 450,
-    blendOutMs: 650,
-    priority: 42,
-    cooldownMs: 8000,
-  },
-  guide_talk: {
-    label: "开源讲解手势（实验·Rocketbox·MIT）",
-    file: "guide_talk.vrma",
-    durationMs: 6500,
-    blendInMs: 500,
-    blendOutMs: 700,
-    priority: 38,
-    cooldownMs: 8000,
-  },
-  guide_talk2: {
-    label: "开源轻松讲解（实验·Rocketbox·MIT）",
-    file: "guide_talk2.vrma",
-    durationMs: 6500,
-    blendInMs: 500,
-    blendOutMs: 700,
-    priority: 38,
-    cooldownMs: 8000,
-  },
-  guide_deny: {
-    label: "开源摆手否定（实验·Rocketbox·MIT）",
-    file: "guide_deny.vrma",
-    durationMs: 3500,
-    blendInMs: 400,
-    blendOutMs: 550,
-    priority: 40,
-    cooldownMs: 6000,
-  },
-  guide_clap2: {
-    label: "开源鼓掌·变体（实验·Overte）",
-    file: "guide_clap2.vrma",
-    durationMs: 3767,
-    blendInMs: 450,
-    blendOutMs: 650,
-    priority: 44,
-    cooldownMs: 10000,
   },
   guide_raisehand2: {
     label: "开源举手·变体（实验·Overte）",
@@ -740,22 +640,14 @@ export const ACTIVE_AVATAR_ACTION_NAMES = Object.freeze([
   "ningling_cupped_greeting",
   "ningling_farewell_wave_candidate",
   "ningling_wave_draft",
-  "overte_idle", "overte_talk", "overte_nod",
-  "overte_think", "overte_point", "overte_neutral",
-  // 导游动作候选（batch 2+3，实验·未验收）：仅管理员手动预览，不参与自动调度。
-  // explain_present 是“讲解手势”的人工改编版：复用宁灵单手引景 VRMA，放慢到 3.6 秒，
-  // 原 guide_talk（Rocketbox 腹前交握）保留定义供对照，管理端不再提供入口。
-  "guide_listen", "guide_shrug",
-  "guide_applaud", "guide_raisehand",
-  "explain_present", "guide_talk", "guide_talk2", "guide_deny",
-  "guide_clap2", "guide_raisehand2",
+  "overte_nod", "overte_think", "overte_point", "overte_neutral",
+  // 导游动作候选（只保留用户勾选的倾听与举手·变体）：仅管理员手动预览。
+  // explain_present 是“讲解手势”的展开版：同一段自然抬臂 VRMA，幅度 76%、4 秒。
+  "guide_listen", "explain_present", "guide_raisehand2",
   // 全身动作 GLB 资产（讲解别名）：仅管理员手动预览，不参与自动调度。
   "speaking_point", "speaking_observe", "speaking_disagree",
-  // MIT 开源动作与 VRMA 标准问候：仅管理员手动预览。
-  // open_* 不进入状态/意图自动调度；vrma_standard_greet 的表情轨道
-  // （happy preset track）由运行时按播放时间采样，见 vrma-samples.js。
-  "open_clapping", "open_goodbye",
-  "vrma_standard_greet",
+  // MIT 开源动作：仅管理员手动预览，不进入状态/意图自动调度。
+  "open_clapping",
   ...Object.keys(CHARACTER_DRAFT_ACTIONS),
 ]);
 const ACTIVE_ACTION_SET = new Set(ACTIVE_AVATAR_ACTION_NAMES);

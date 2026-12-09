@@ -88,7 +88,6 @@ const ACTION_EXPRESSION_TIMELINES = Object.freeze({
   greet_both_low: timeline({ happy: 0.26, relaxed: 0.08 }, 0.2, 0.8),
   greet_nod: timeline({ happy: 0.2, relaxed: 0.08 }, 0.18, 0.78),
   greet_hands_together: timeline({ happy: 0.16, relaxed: 0.06 }, 0.22, 0.8),
-  open_goodbye: timeline({ happy: 0.25, sad: 0.03, relaxed: 0.05 }, 0.18, 0.82),
   ningling_farewell: timeline({ happy: 0.18, relaxed: 0.08 }, 0.18, 0.82),
   qinglan_farewell: timeline({ happy: 0.16, relaxed: 0.06 }, 0.18, 0.82),
   qinglan_farewell_wave_candidate: timeline({ happy: 0.18, relaxed: 0.05 }, 0.2, 0.8),

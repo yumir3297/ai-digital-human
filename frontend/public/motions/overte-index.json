@@ -19,43 +19,9 @@
     ],
     "acknowledgement": "The source FBX animations were produced in-house at High Fidelity and are licensed Apache-2.0 by the Overte project. The VRMA conversions are redistributed with the same notice."
   },
-  "coverage": "Overte ships no wave animation; wave gestures keep using the existing project-approved keyframe/MIT gestures. The clips below cover idle / talk / nod / think / point / neutral only.",
+  "coverage": "Overte ships no wave animation; wave gestures keep using the existing project-approved keyframe/MIT gestures. The clips below cover nod / think / point / neutral only.",
   "sync": "node scripts/sync-overte-vrma.mjs (from frontend/); --check verifies without network.",
   "entries": [
-    {
-      "local": "overte_idle.vrma",
-      "upstreamPath": "vrma/idle.vrma",
-      "sha256": "9563c582418bd5b51da473ea85b41722cb5304f84128935c3b570c72316c444a",
-      "bytes": 193244,
-      "sourceFbx": "idle.fbx",
-      "sourceWindow": "integrality (10.000 s)",
-      "durationSeconds": 10.0,
-      "frameCount": 301,
-      "fps": 30,
-      "animatedBones": 20,
-      "role": "idle",
-      "verification": {
-        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
-        "visual": "pending manual review via the admin avatar workbench preview row"
-      }
-    },
-    {
-      "local": "overte_talk.vrma",
-      "upstreamPath": "vrma/idle-talking.vrma",
-      "sha256": "74f50c1b63bb8c2b19276dd7db26c9e8096da72acb521d4e635b059730e78bd8",
-      "bytes": 268464,
-      "sourceFbx": "talk_armsdown.fbx",
-      "sourceWindow": "0.033 s -> 7.133 s",
-      "durationSeconds": 7.1,
-      "frameCount": 214,
-      "fps": 30,
-      "animatedBones": 43,
-      "role": "talk",
-      "verification": {
-        "automated": "sampled bone motion + facial/gaze isolation on the tracked VRMs via node --test (tests/vrma-runtime.test.mjs)",
-        "visual": "pending manual review via the admin avatar workbench preview row"
-      }
-    },
     {
       "local": "overte_nod.vrma",
       "upstreamPath": "vrma/nod.vrma",

@@ -1,13 +1,12 @@
 // Focused Node tests for the manual-preview VRMA motions and the VRMA preset
 // expression-track support.
 //
-// Part 1: open_clapping/open_goodbye and the VRMA standard greeting are
-// registered, listed for admin manual preview, backed by a real local asset,
-// and unreachable from every automatic scheduling surface (state actions,
-// greeting rotation, intent mapping, speaking gestures). open_jump stays
-// unexposed: the runtime replays rotations only, so the clip's ~19 cm hips
-// translation would be silently dropped. The character exhibit gestures are
-// only kept because definitions and assets already exist.
+// Part 1: open_clapping (the only checked manual open motion) is registered,
+// listed for admin manual preview, backed by a real local asset, and unreachable
+// from every automatic scheduling surface. open_jump stays unexposed: the
+// runtime replays rotations only, so the clip's ~19 cm hips translation would be
+// silently dropped. The standard greeting asset is kept as an expression-track
+// fixture even though its unchecked action was removed from the catalog.
 //
 // Part 2: the runtime replays mood-only VRMA preset expression tracks by
 // sampling them over action time (standard greeting carries a happy track);
@@ -72,8 +71,6 @@ async function loadVrma(filePath) {
 // ---------------------------------------------------------------------------
 const MANUAL_PREVIEW_ACTIONS = [
   { name: "open_clapping", label: "开源鼓掌（MIT）" },
-  { name: "open_goodbye", label: "开源挥手告别（MIT）" },
-  { name: "vrma_standard_greet", label: "标准问候（VRMA）" },
 ];
 
 for (const { name, label } of MANUAL_PREVIEW_ACTIONS) {
@@ -91,6 +88,15 @@ for (const { name, label } of MANUAL_PREVIEW_ACTIONS) {
     }
   });
 }
+
+test("unchecked manual actions are removed from the catalog", () => {
+  assert.equal(AVATAR_ACTIONS.open_goodbye, undefined,
+    "open_goodbye was not checked and must leave the action catalog");
+  assert.equal(AVATAR_ACTIONS.vrma_standard_greet, undefined,
+    "标准问候 was not checked and must leave the action catalog");
+  assert.ok(!ACTIVE_AVATAR_ACTION_NAMES.includes("open_goodbye"));
+  assert.ok(!ACTIVE_AVATAR_ACTION_NAMES.includes("vrma_standard_greet"));
+});
 
 test("open_jump stays unexposed: the runtime drops its hips translation", () => {
   assert.ok(!("open_jump" in AVATAR_ACTIONS),

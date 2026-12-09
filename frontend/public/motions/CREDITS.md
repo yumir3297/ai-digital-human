@@ -66,12 +66,10 @@
   `qinglan_salute_greeting`) because raised arms fold their cuffs into rigid
   rings.
 
-- `explain_present` is not a separate file: the `讲解手势` preview reuses
-  Ningling's authored `ningling_exhibit_draft.vrma` at a slower 3.6 s playback.
-  The hand stays at waist/chest height and remains inside the preview frame.
-  `guide_talk.vrma` (Rocketbox idle-talking) remains vendored as a pinned
-  candidate for comparison; its hands-clasped-in-front read is no longer the
-  preview.
+- `explain_present` is the expanded manual `讲解手势` preview: it reuses
+  `ningling_wave_draft.vrma` at 76% amplitude over 4 s, so the hand rises to
+  shoulder/chest height and stays inside the preview frame. The earlier
+  Rocketbox `guide_talk.vrma` candidate was removed after user selection.
 
 - `ningling_farewell.vrma`: Ningling-specific adaptation of TK256's MIT
   `Goodbye.vrma`, using `Clapping.vrma` frame 1 as a relaxed pose reference.
@@ -98,7 +96,6 @@
 - `applaud_modern.vrma`
 - `applaud_monk.vrma`
 - `open_clapping.vrma`
-- `open_goodbye.vrma`
 - `open_thinking.vrma`
 - `open_relax.vrma`
 - `open_lookaround.vrma`
@@ -142,8 +139,8 @@
 
 ## Overte converted preview motions (Apache-2.0)
 
-- `overte_idle.vrma`, `overte_talk.vrma`, `overte_nod.vrma`, `overte_think.vrma`,
-  `overte_point.vrma`, `overte_neutral.vrma`.
+- `overte_nod.vrma`, `overte_think.vrma`, `overte_point.vrma`,
+  `overte_neutral.vrma`.
 - Source: Overte project animations (`overte-org/overte`, folder
   `interface/resources/avatar/animations/`, commit
   `c06508dfa2adb1db9e52350247e1a1177df3d0fe`), licensed Apache-2.0:
@@ -162,65 +159,35 @@
   cancellation/rest, expression/gaze isolation) is covered by
   `frontend/tests/vrma-runtime.test.mjs` (`npm test`).
 
-## Guide-use full-body candidates (batches 2+3, experimental, manual preview only)
+## Guide-use full-body candidates (approved subset, manual preview only)
 
-- `guide_listen.vrma` (`vrma/rb-listen.vrma`) and `guide_shrug.vrma`
-  (`vrma/rb-shrug.vrma`): VRMA conversions of Microsoft Rocketbox animations
-  (`microsoft/Microsoft-Rocketbox`, commit
+- `guide_listen.vrma` (`vrma/rb-listen.vrma`): VRMA conversion of a Microsoft
+  Rocketbox animation (`microsoft/Microsoft-Rocketbox`, commit
   `0943055db6ec570bcef9f2c8b41c9e5467c808f9`, folder
   `Assets/Animations/all_animations_max_motextr_static/`), redistributed by the
   Hanami project under its `vrma/NOTICE.md` §4 (commit
   `5cf4afaac1ad8499d0890101a7c93762bf1dc8b0`). License: MIT, full text in
   `LICENSE-Rocketbox.txt`.
-- `guide_applaud.vrma` (`vrma/happy.vrma`, Overte `emote_clap01_all.fbx`) and
-  `guide_raisehand.vrma` (`vrma/raise-hand.vrma`, Overte
-  `emote_raisehand03_all.fbx`): Overte Apache-2.0 conversions by the same
-  Hanami redistribution (NOTICE §1, same commit); see `LICENSE-Overte.txt`.
-  Named with the `guide_` prefix because the six earlier Overte clips keep
-  their own strict `overte_*` pin (see `overte-index.json`).
-- Batch 3 (same pinned Hanami commit, same notices):
-  - `guide_talk.vrma` (`vrma/rb-idle-talking.vrma`, Rocketbox
-    `f_gestic_talk_neutral_01.max.fbx` 10.700–18.633 s loop) and
-    `guide_talk2.vrma` (`vrma/rb-idle-talking-2.vrma`, Rocketbox
-    `f_gestic_talk_relaxed_02.max.fbx` 17.967–24.467 s loop): gestic talking
-    loops, MIT via `LICENSE-Rocketbox.txt`.
-  - `guide_deny.vrma` (`vrma/rb-shake-2.vrma`, Rocketbox
-    `f_gestic_listen_deny_04.max.fbx`, integrality): hand denial "no", MIT.
-  - `guide_clap2.vrma` (`vrma/happy-2.vrma`, Overte `emote_clap02_all.fbx`,
-    frames 1 → 114) and `guide_raisehand2.vrma` (`vrma/raise-hand-2.vrma`,
-    Overte `emote_raisehand04_all.fbx`, intro + loop + outro, frames
-    1 → 400): clap/raise-hand variants, Apache-2.0.
-- All nine are marked **experimental (not approved)**: visual review on the
-  tracked models is still pending. Per-file source window, hashes, sizes,
-  durations and the measured hips translation envelope (dropped by the
-  rotation-only runtime replay) are pinned in `guide-vrma-index.json`.
-  Reproduce with `node scripts/sync-guide-vrma.mjs` (`--check` verifies
-  without network).
-- Roles: listening base, don't-know shrug, welcome applause, raised-hand
-  present/announce, gestic talking (two variants), hand denial, and
-  clap/raise-hand variants. No bow and no two-hand present exist in any
-  clearly redistributable source reviewed here (Overte/Rocketbox/KayKit/
-  Quaternius); the CMU subset of Open-VRMA is excluded (LicenseRef-CMU-Mocap
-  forbids commercial redistribution), and locomotion-bearing clips are
-  excluded until root motion is supported.
-- Rejected candidates (not vendored): Hanami `rb-wave.vrma` (its 11 cm
-  lateral hip drift lives in the hips translation track, which the runtime
-  drops), Hanami `rb-wave-2.vrma` (measured 9.0 / 4.2 / 9.8 cm hips envelope
-  plus 37.6 deg lower-body motion, dropped the same way), Hanami
-  `rb-nod-3.vrma` (3.24 / 3.02 cm envelope components above the 3 cm batch-3
-  bound) and the Open-VRMA KayKit Cheering conversion (`kaykit/medium/
-  Cheering.vrma`, `Sanami/open-vrma` revision
-  `9c72828e908cc314200a9abff7e2dffcc7a47208`; its 16.2 cm vertical hop is
-  dropped the same way).
-- Manual previews only (admin avatar workbench "导游候选（实验）" row): no
+- `guide_raisehand2.vrma` (`vrma/raise-hand-2.vrma`, Overte
+  `emote_raisehand04_all.fbx`): Overte Apache-2.0 conversion by the same Hanami
+  redistribution (NOTICE §1, same commit); see `LICENSE-Overte.txt`.
+- Both are checked by the user and kept as **manual previews only**: no
   automatic triggers, no intent mapping, no default scheduling changes.
-  Clips longer than the 6500 ms playback window (listen 7.9 s, raise-hand
-  9.97 s, talk 7.93 s, raise-hand-2 13.27 s) are time-compressed by the
-  shared source-time remap and play to their end; they are never truncated.
+  Per-file source window, hashes, sizes, durations and the measured hips
+  translation envelope (dropped by the rotation-only runtime replay) are pinned
+  in `guide-vrma-index.json`. Reproduce with
+  `node scripts/sync-guide-vrma.mjs` (`--check` verifies without network).
+- The other seven batch-2+3 candidates (`guide_shrug`, `guide_applaud`,
+  `guide_raisehand`, `guide_talk`, `guide_talk2`, `guide_deny`, `guide_clap2`)
+  were removed after user selection; their files, index entries and catalog
+  definitions are gone.
+- `guide_listen` (7.9 s) and `guide_raisehand2` (13.27 s) are longer than the
+  6500 ms playback window and are time-compressed by the shared source-time
+  remap, never truncated.
 - Automated integrity (sha256 pins, parse shape, expression/gaze isolation,
-  hips envelope, full-body skeleton, manual-only registration, skip-residue
-  and no-truncation contract) is covered by
-  `frontend/tests/guide-vrma-candidates.test.mjs` (`npm test`).
+  hips envelope, full-body skeleton, manual-only registration and no-truncation
+  contract) is covered by `frontend/tests/guide-vrma-candidates.test.mjs`
+  (`npm test`).
 
 ## Note
 

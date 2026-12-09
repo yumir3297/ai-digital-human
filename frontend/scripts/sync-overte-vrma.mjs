@@ -2,9 +2,9 @@
 //
 // Source: Overte project animations (Apache-2.0), converted to VRMA 1.0 by the
 // Hanami project and redistributed under the Apache-2.0 notice in its
-// vrma/NOTICE.md. We only vendor the six Overte-derived clips (no AGPL code,
-// no Rocketbox/CMU/other files). See public/motions/overte-index.json and
-// public/motions/LICENSE-Overte.txt for the full provenance.
+// vrma/NOTICE.md. We only vendor the four approved Overte-derived clips (no
+// AGPL code, no Rocketbox/CMU/other files). See public/motions/overte-index.json
+// and public/motions/LICENSE-Overte.txt for the full provenance.
 //
 // Usage (from frontend/):
 //   node scripts/sync-overte-vrma.mjs           # download missing/mismatched files
@@ -23,8 +23,6 @@ const destDir = path.join(root, "public", "motions");
 // Pinned upstream path -> local name -> upstream SHA-256. Any change here is a
 // licensing decision: update overte-index.json and the license notice together.
 const PINNED = [
-  { upstream: "idle.vrma", local: "overte_idle.vrma", sha256: "9563c582418bd5b51da473ea85b41722cb5304f84128935c3b570c72316c444a" },
-  { upstream: "idle-talking.vrma", local: "overte_talk.vrma", sha256: "74f50c1b63bb8c2b19276dd7db26c9e8096da72acb521d4e635b059730e78bd8" },
   { upstream: "nod.vrma", local: "overte_nod.vrma", sha256: "c5f715092eacacc827b52c984ebd5c8b8d991b2e34102fbc03235b01c6bcbbe8" },
   { upstream: "think.vrma", local: "overte_think.vrma", sha256: "e28485c2606b4b27869dee84d0a4be7cff9d6eb1a573cf1ea33b3d5a4b5aa3f9" },
   { upstream: "extra/point.vrma", local: "overte_point.vrma", sha256: "ea5c30adaa5d3bec3b796ca46ee22677061908965e8fd20c5f414fe4c8068965" },

@@ -1,6 +1,6 @@
 // Automated runtime tests for the vendored Overte VRMA motions.
 //
-// Loads the real tracked project VRM models and the six pinned Apache-2.0
+// Loads the real tracked project VRM models and the four approved Apache-2.0
 // Overte-derived .vrma clips in Node (no browser, no WebGL rendering) and
 // exercises the exact `createVrmaSamples` code path that ThreeAvatar.vue runs
 // in the browser, plus the integrity/pinning and manual-only scheduling
@@ -61,7 +61,7 @@ function sha256(bytes) {
 }
 
 // ---------------------------------------------------------------------------
-// Load the real project VRMs and the six pinned VRMAs once for all tests.
+// Load the real project VRMs and the four pinned VRMAs once for all tests.
 // ---------------------------------------------------------------------------
 async function loadVrm(filePath) {
   const loader = new GLTFLoader();
@@ -295,7 +295,7 @@ test("createVrmaSamples: VRM 0.x negates x/z, VRM 1.x keeps values, missing bone
 });
 
 // ---------------------------------------------------------------------------
-// 6. The six clips are registered for manual preview only: never selected by
+// 6. The four clips are registered for manual preview only: never selected by
 //    the automatic state/greeting/speaking/intent scheduling surfaces.
 // ---------------------------------------------------------------------------
 test("overte clips are manual-preview only in the action registry", () => {
@@ -311,7 +311,7 @@ test("overte clips are manual-preview only in the action registry", () => {
     assert.ok(ACTIVE_AVATAR_ACTION_NAMES.includes(name), `${name} listed for admin preview`);
   }
   assert.equal(ACTIVE_AVATAR_ACTION_NAMES.filter((n) => overteSet.has(n)).length, entries.length,
-    "exactly the six pinned clips are previewable");
+    "exactly the four pinned clips are previewable");
 
   // No automatic scheduling surface may produce an overte clip.
   const stateActions = Object.values(AVATAR_STATE_ACTIONS).flatMap((s) => s.actions.map((a) => a.action));

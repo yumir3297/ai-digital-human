@@ -1,6 +1,6 @@
 {
-  "description": "Pinned index of the nine guide-use VRMA candidates vendored for manual preview (batches 2+3, experimental — not approved). Six files are Rocketbox-derived MIT conversions and three are Overte-derived Apache-2.0 conversions, all redistributed by the Hanami project with the notices in its vrma/NOTICE.md at the pinned commit. Every file is a derivative work (retarget onto the VRM 1.0 normalized humanoid skeleton, trimmed, resampled at 30 fps) made by the upstream project named in its entry. No AGPL code is vendored. The runtime replays humanoid rotation tracks only: the measured hips translation envelope per file is pinned below because it is dropped at playback. Further candidates were measured and rejected for this reason and are not vendored: Hanami rb-wave (11 cm lateral hip drift), Hanami rb-wave-2 (9.0 / 4.2 / 9.8 cm hips envelope and 37.6 deg lower-body motion), Hanami rb-nod-3 (3.24 / 3.02 cm envelope components above the 3 cm batch-3 bound) and Open-VRMA KayKit Cheering (16.2 cm vertical hop). Bow and two-hand present gestures are not available from any clearly redistributable source covered here and remain project-authored.",
-  "status": "experimental — visual review on the tracked models pending; no automatic scheduling.",
+  "description": "Pinned index of the two approved guide-use VRMA candidates. guide_listen is a Rocketbox-derived MIT conversion and guide_raisehand2 is an Overte-derived Apache-2.0 conversion, both redistributed by the Hanami project with the notices in its vrma/NOTICE.md at the pinned commit. Every file is a derivative work (retarget onto the VRM 1.0 normalized humanoid skeleton, trimmed, resampled at 30 fps) made by the upstream project named in its entry. No AGPL code is vendored. The runtime replays humanoid rotation tracks only: the measured hips translation envelope per file is pinned below because it is dropped at playback. The other seven batch-2+3 candidates were removed after user selection.",
+  "status": "approved for manual preview after user selection; not part of automatic scheduling.",
   "pins": {
     "hanami": {
       "repo": "Undi95/Hanami",
@@ -21,10 +21,16 @@
     }
   },
   "licenses": {
-    "Rocketbox": { "spdx": "MIT", "textFile": "LICENSE-Rocketbox.txt" },
-    "Overte": { "spdx": "Apache-2.0", "textFile": "LICENSE-Overte.txt" }
+    "Rocketbox": {
+      "spdx": "MIT",
+      "textFile": "LICENSE-Rocketbox.txt"
+    },
+    "Overte": {
+      "spdx": "Apache-2.0",
+      "textFile": "LICENSE-Overte.txt"
+    }
   },
-  "coverage": "Listening base, welcome applause, raised-hand present/announce, don't-know shrug, gestic talking (two variants), hand denial 'no', and clap/raise-hand variants from Overte's clap02/raiseHand04 sources. No wave and no full-body cheer: rb-wave drops its 11 cm lateral hip drift, rb-wave-2 its 9.0 / 4.2 / 9.8 cm envelope with 37.6 deg lower-body motion, and the KayKit Cheering its 16.2 cm vertical hop under the rotation-only replay, so all three were rejected; rb-nod-3 was rejected for 3.24 / 3.02 cm envelope components above the 3 cm bound. No bow, no two-hand present and no locomotion clips: Overte ships no wave/bow, Rocketbox has no bow/present, and locomotion requires root-motion support the runtime does not have. The nine clips replay via the shared source-time remap: clips longer than the 6500 ms playback window are time-compressed, never truncated.",
+  "coverage": "Listening base and raised-hand variant, both checked by the user in the admin review. No wave, applause, shrug, gestic talking, denial or clap variant is kept from the experimental batch. guide_listen (7.9 s) and guide_raisehand2 (13.27 s) are longer than the 6500 ms playback window and are time-compressed by the shared source-time remap, never truncated.",
   "sync": "node scripts/sync-guide-vrma.mjs (from frontend/); --check verifies without network.",
   "entries": [
     {
@@ -42,150 +48,17 @@
       "animatedBones": 52,
       "lowerBodyMaxDeg": 1.7,
       "role": "listening base",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 1.6, "y": 0.4, "z": 0.9 },
+      "status": "approved for manual preview",
+      "hipsMaxCm": {
+        "x": 1.6,
+        "y": 0.4,
+        "z": 0.9
+      },
       "limitations": "Hanami's chosen listening base for its Rocketbox family; the whole skeleton is keyed but the legs barely move (1.7 deg) - the gesture lives in arms, hands and head. Playback window is 6500 ms while the file lasts 7.9 s: the source time is remapped (compressed ~1.22x) into the window, so the clip plays to its end and is not truncated. Visual review pending.",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_shrug.vrma",
-      "upstreamPath": "vrma/rb-shrug.vrma",
-      "sha256": "40db0f7c6d61200136c3a48f77d8cede1557cc62e468f5aca46cbd80e1da5f47",
-      "bytes": 101228,
-      "sourceFamily": "Rocketbox",
-      "license": "MIT",
-      "sourceFile": "f_gestic_shrug_01.max.fbx",
-      "sourceWindow": "integrality (1.833 s)",
-      "durationSeconds": 1.8333333730697632,
-      "frameCount": 56,
-      "fps": 30,
-      "animatedBones": 52,
-      "lowerBodyMaxDeg": 8.8,
-      "role": "don't-know shrug",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 1.1, "y": 0.3, "z": 1.0 },
-      "limitations": "Visual review pending (hanfu/monk sleeve clearance unverified).",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_applaud.vrma",
-      "upstreamPath": "vrma/happy.vrma",
-      "sha256": "55b69cf6ed4213adeba1279cb85015c136cbaa5ecefc5211f4f595fc454d6b39",
-      "bytes": 207564,
-      "sourceFamily": "Overte",
-      "license": "Apache-2.0",
-      "sourceFile": "emote_clap01_all.fbx",
-      "sourceWindow": "integrality, frames 1 -> 160 (5.30 s, pass-v6 reconversion)",
-      "durationSeconds": 5.300000190734863,
-      "frameCount": 160,
-      "fps": 30,
-      "animatedBones": 51,
-      "lowerBodyMaxDeg": 13.4,
-      "role": "welcome applause",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 2.5, "y": 0.8, "z": 2.8 },
-      "limitations": "Welcome clapping; hanfu wide sleeves are expected to overlap across the chest (existing known issue for clap gestures). Visual review pending.",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_raisehand.vrma",
-      "upstreamPath": "vrma/raise-hand.vrma",
-      "sha256": "5ff6ce4aaf5bbf0afa93efbb5bbf31cff39e9a844378ac723feaefcc05235a97",
-      "bytes": 198948,
-      "sourceFamily": "Overte",
-      "license": "Apache-2.0",
-      "sourceFile": "emote_raisehand03_all.fbx",
-      "sourceWindow": "raiseHand03 intro + loop + outro, frames 1 -> 300 (9.97 s)",
-      "durationSeconds": 9.966666221618652,
-      "frameCount": 300,
-      "fps": 30,
-      "animatedBones": 37,
-      "lowerBodyMaxDeg": 9.7,
-      "role": "raised-hand present / announce",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 3.0, "y": 0.5, "z": 0.1 },
-      "limitations": "Nearest clearly redistributable stand-in for a 'present' gesture (Overte has no two-hand present). Playback window is 6500 ms while the file lasts 9.97 s: the source time is remapped (compressed ~1.53x) into the window, so the clip plays to its end and is not truncated. Visual review pending.",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_talk.vrma",
-      "upstreamPath": "vrma/rb-idle-talking.vrma",
-      "sha256": "3b1c1155dfac93d4d4d3a44deecc17420cd191cbec9b68e795f19bc6d05e0e6e",
-      "bytes": 294652,
-      "sourceFamily": "Rocketbox",
-      "license": "MIT",
-      "sourceFile": "f_gestic_talk_neutral_01.max.fbx",
-      "sourceWindow": "10.700 s -> 18.633 s (loop, 7.933 s)",
-      "durationSeconds": 7.933333396911621,
-      "frameCount": 239,
-      "fps": 30,
-      "animatedBones": 52,
-      "lowerBodyMaxDeg": 2.1,
-      "role": "gestic talking (neutral loop)",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 0.47, "y": 0.17, "z": 0.45 },
-      "limitations": "Hanami's gestic talking loop for its Rocketbox family: the gesture lives in arms, hands and head while the legs barely move (2.1 deg) and the hips stay within 0.5 cm. Playback window is 6500 ms while the file lasts 7.93 s: the source time is remapped (compressed ~1.22x) into the window, so the clip plays to its end and is not truncated. Visual review pending (sleeve clearance unverified).",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_talk2.vrma",
-      "upstreamPath": "vrma/rb-idle-talking-2.vrma",
-      "sha256": "ae3e14b916060653c00a7938a69a7578c9dcaafb88bbb725d5d697a16542f0a6",
-      "bytes": 248492,
-      "sourceFamily": "Rocketbox",
-      "license": "MIT",
-      "sourceFile": "f_gestic_talk_relaxed_02.max.fbx",
-      "sourceWindow": "17.967 s -> 24.467 s (loop, 6.500 s)",
-      "durationSeconds": 6.5,
-      "frameCount": 196,
-      "fps": 30,
-      "animatedBones": 52,
-      "lowerBodyMaxDeg": 3.5,
-      "role": "relaxed gestic talking (loop)",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 1.77, "y": 0.09, "z": 1.51 },
-      "limitations": "Relaxed gesticulation loop, larger arm amplitude than guide_talk (upstream measures 44.5 cm source amplitude) with hips staying under 1.8 cm per component. Fits the 6500 ms window without compression (6.500 s source). Visual review pending (sleeve clearance unverified).",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_deny.vrma",
-      "upstreamPath": "vrma/rb-shake-2.vrma",
-      "sha256": "381ad245f7d86b209f1d66a40c1466c7b360d213b4e371a509002c1493357b09",
-      "bytes": 153400,
-      "sourceFamily": "Rocketbox",
-      "license": "MIT",
-      "sourceFile": "f_gestic_listen_deny_04.max.fbx",
-      "sourceWindow": "integrality (3.500 s)",
-      "durationSeconds": 3.5,
-      "frameCount": 106,
-      "fps": 30,
-      "animatedBones": 52,
-      "lowerBodyMaxDeg": 5.4,
-      "role": "hand denial / 'no'",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 1.21, "y": 0.23, "z": 0.78 },
-      "limitations": "Denial gesture with the hand (source amplitude 32.2 cm in the arm); hips stay under 1.3 cm per component. Visual review pending (hanfu/monk sleeve clearance unverified).",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
-    },
-    {
-      "local": "guide_clap2.vrma",
-      "upstreamPath": "vrma/happy-2.vrma",
-      "sha256": "7bc4b0a91cd1feb0afee4600d5f8d800ba3bc64c07b96ca0faf637ed6da6f9e1",
-      "bytes": 197524,
-      "sourceFamily": "Overte",
-      "license": "Apache-2.0",
-      "sourceFile": "emote_clap02_all.fbx",
-      "sourceWindow": "frames 1 -> 114 (3.77 s; upstream smoothed the two wrist jolts in a biomechanical pass)",
-      "durationSeconds": 3.7666666507720947,
-      "frameCount": 114,
-      "fps": 30,
-      "animatedBones": 52,
-      "lowerBodyMaxDeg": 6.3,
-      "role": "clap variant (Overte clap02)",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 0.89, "y": 0.57, "z": 0.92 },
-      "limitations": "Second Overte clap source (emote_clap02_all vs guide_applaud's emote_clap01_all); every hips component stays under 1 cm. Hanfu wide sleeves are expected to overlap across the chest (existing known issue for clap gestures). Visual review pending.",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
+      "verification": {
+        "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)",
+        "visual": "reviewed in the admin avatar workbench on Ningling; per-model sleeve limits documented in CREDITS.md"
+      }
     },
     {
       "local": "guide_raisehand2.vrma",
@@ -202,10 +75,17 @@
       "animatedBones": 34,
       "lowerBodyMaxDeg": 6.9,
       "role": "raised-hand variant (Overte raiseHand04)",
-      "status": "experimental (not approved)",
-      "hipsMaxCm": { "x": 2.97, "y": 0.73, "z": 0.04 },
+      "status": "approved for manual preview",
+      "hipsMaxCm": {
+        "x": 2.97,
+        "y": 0.73,
+        "z": 0.04
+      },
       "limitations": "Overte's raiseHand04 source, distinct from guide_raisehand (raiseHand03). Playback window is 6500 ms while the file lasts 13.27 s: the source time is remapped (compressed ~2.04x) into the window, so the clip plays to its end and is not truncated, but the speedup is noticeable. Visual review pending.",
-      "verification": { "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)", "visual": "pending manual review via the admin avatar workbench preview row" }
+      "verification": {
+        "automated": "pinned sha256 + parse shape + hips diagnostic via node --test (tests/guide-vrma-candidates.test.mjs)",
+        "visual": "reviewed in the admin avatar workbench on Ningling; per-model sleeve limits documented in CREDITS.md"
+      }
     }
   ]
 }

@@ -130,7 +130,6 @@
                   <el-button-group>
                     <el-button @click="playPreviewAction('think')">思考</el-button>
                     <el-button @click="playPreviewAction('narrate_emphasis')">讲解强调</el-button>
-                    <el-button @click="playPreviewAction('vrma_standard_greet')">标准问候</el-button>
                     <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('ningling_cupped_greeting')">宁灵拱手</el-button>
                     <el-button v-if="selectedPreset === 'monk'" @click="playPreviewAction('ningling_wave_draft')">宁灵问候</el-button>
                     <el-button v-if="selectedPreset === 'hanfu'" @click="playPreviewAction('qinglan_cupped_greeting')">清岚拱手</el-button>
@@ -171,9 +170,6 @@
                   <span>开源</span>
                   <el-button-group>
                     <el-button @click="playPreviewAction('open_clapping')">鼓掌</el-button>
-                    <el-button @click="playPreviewAction('open_goodbye')">挥手告别</el-button>
-                    <el-button @click="playPreviewAction('overte_idle')">待机</el-button>
-                    <el-button @click="playPreviewAction('overte_talk')">讲解</el-button>
                     <el-button @click="playPreviewAction('overte_nod')">点头</el-button>
                     <el-button @click="playPreviewAction('overte_think')">思考</el-button>
                     <el-button @click="playPreviewAction('overte_point')">指引</el-button>
@@ -184,13 +180,7 @@
                   <span>导游候选（实验）</span>
                   <el-button-group>
                     <el-button @click="playPreviewAction('guide_listen')">倾听</el-button>
-                    <el-button @click="playPreviewAction('guide_shrug')">摊手不知</el-button>
-                    <el-button @click="playPreviewAction('guide_applaud')">欢迎鼓掌</el-button>
-                    <el-button @click="playPreviewAction('guide_raisehand')">举手示意</el-button>
                     <el-button @click="playPreviewAction('explain_present')">讲解手势</el-button>
-                    <el-button @click="playPreviewAction('guide_talk2')">轻松讲解</el-button>
-                    <el-button @click="playPreviewAction('guide_deny')">摆手否定</el-button>
-                    <el-button @click="playPreviewAction('guide_clap2')">鼓掌·变体</el-button>
                     <el-button @click="playPreviewAction('guide_raisehand2')">举手·变体</el-button>
                   </el-button-group>
                 </div>
