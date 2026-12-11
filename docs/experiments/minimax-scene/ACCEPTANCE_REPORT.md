@@ -1,5 +1,22 @@
 # 晨雾庭院验收
 
+## 实拍庭院版
+
+Chrome headless / Apple M5 / ANGLE Metal；前台可见画布，VRM ready 后预热 1.7 秒。Playwright 以实际连续渲染时间结束采样，游客 API 用固定响应，关闭开发热更新连接。移动仅是同一台 Mac 的 390×844 触控模拟（设备 DPR 3、渲染 DPR 1.25 上限）。
+
+| 视口 | 连续采样 | FPS | 帧间隔 P50 / P95 | CPU 提交 P50 / P95 | 画布缓冲 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1440×900 桌面 | 60.57 s | 60.00 | 16.7 / 17.6 ms | 1.9 / 2.6 ms | 876×804 |
+| 390×844 移动模拟 | 60.60 s | 60.00 | 16.7 / 17.5 ms | 2.4 / 3.5 ms | 457×671 |
+
+[原始逐帧 CSV 和 JSON](measurements/)：`garden-v2-*`。CPU 提交时间不等于 GPU 帧时间。两组每帧主通道 40 draw calls，首版分别为 93 和 62；该计数不含 ShadowMap pass。每端首屏各请求一张 WebP：桌面 136,030 B、竖屏 99,874 B，无 HDR 请求。游客端和后台端 `npm run build` 通过（仍有大 chunk 提示），`git diff --check` 通过。
+
+- Playwright 验证文本提问、SSE 音频播放与停止、VRM 口型、`ningling_exhibit_draft` 资源请求、文字记录与景点探索。验证 Legacy 往返五轮复用同一画布，发材质原值恢复；管理员背景不请求庭院图；Canvas 2D 与 WebP 的失败降级、卸载后调试引用清理通过。
+- 未联通真实后端语音/识别，未进行手机实机性能测试。
+- Go Luna 完成场景与材质实现，Astra 用实际截图盲审，Sol 做只读结构审查。美术资产费用 0 元，无购买或充值；本轮未调 Claude/xiaoni，模型实际结算账单不可见。
+
+## 首版归档
+
 ## 60 秒实测
 
 Apple M5 MacBook Air，Chrome headless，ANGLE/Apple Metal。桌面为 1440×900、DPR 1；竖屏为同一台 Mac 上的 390×844、DPR 3、触控模拟，庭院实际渲染 DPR 上限为 1.25。两组均等待 VRM 加载和 1.7 秒预热后测量，使用相同的空游客 API fixture 和 reduced-motion 设置。最终两次各记录 60.48 秒。

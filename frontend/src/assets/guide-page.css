@@ -754,12 +754,17 @@
 }
 .tourist-page.courtyard-stage :is(.feature-rail,.narration-rail) { color: #26332f; }
 .tourist-page.courtyard-stage .guide-scene {
-  background:
-    radial-gradient(ellipse at 50% 46%, #e5e2d8 0%, #d2d1c7 55%, #c1c2b9 100%);
+  background-color: #c1c9bf;
+  background-image: url("./courtyard/garden-wide.webp");
+  background-size: cover;
+  background-position: center;
 }
 .tourist-page.courtyard-stage .avatar-stage {
   mask-image: none;
   -webkit-mask-image: none;
+}
+.tourist-page.courtyard-stage .text-panel-trigger {
+  background: #edf1eddf;
 }
 .tourist-page.courtyard-stage .scene-heading {
   padding: 5px 10px;
@@ -818,6 +823,11 @@
     transform: none;
   }
   .tourist-page.courtyard-stage .avatar-stage { inset: 64px 0 71px; }
+}
+@media (orientation: portrait) {
+  .tourist-page.courtyard-stage .guide-scene {
+    background-image: url("./courtyard/garden-portrait.webp");
+  }
 }
 @media (min-width: 768px) and (max-width: 999px) {
   .tourist-page.courtyard-stage .avatar-stage { inset: 66px 0 71px; }

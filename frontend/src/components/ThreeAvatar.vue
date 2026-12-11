@@ -303,6 +303,11 @@ function clearOwnedAvatarDebug(vrm) {
 
 function tuneVrmForCourtyard(vrm, enabled) {
   if (!vrm) return;
+  // The avatar casts onto the paving; its MToon face keeps its softer shading.
+  vrm.scene.traverse((object) => {
+    if (!object.isMesh) return;
+    object.castShadow = enabled;
+  });
   tuneCourtyardMaterials(vrm, enabled);
 }
 
@@ -1091,10 +1096,15 @@ function ensureCourtyardStage() {
     group = new THREE.Group();
     group.name = "courtyard-stage";
     const courtyard = createCourtyard(group);
-    addCourtyardLights(group);
+    const disposeLights = addCourtyardLights(group);
     scene.add(group);
     courtyardStageGroup = group;
-    disposeCourtyardScene = courtyard?.dispose || (() => {});
+    disposeCourtyardScene = () => {
+      disposeLights();
+      courtyard.dispose();
+      group.removeFromParent();
+      group.clear();
+    };
     return true;
   } catch (courtyardError) {
     courtyardStageFailed = true;
@@ -1519,10 +1529,8 @@ function resizeRenderer() {
   renderer.setSize(width, height, false);
   if (courtyardStageGroup?.visible) {
     const desktop = window.innerWidth > 767;
-    camera.position.set(0, 1.15 + props.cameraOffsetY, desktop ? 9.45 : 8.6);
+    camera.position.set(0, 1.15 + props.cameraOffsetY, desktop ? 9.85 : 8.75);
     camera.lookAt(0, (desktop ? 0.11 : 0.16) + props.cameraOffsetY, 0);
-    const pavilion = courtyardStageGroup?.getObjectByName("courtyard-pavilion");
-    if (pavilion) pavilion.visible = desktop;
   }
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
@@ -1547,8 +1555,6 @@ function applyStageMode() {
   if (courtyard) {
     camera.near = 0.1;
     camera.far = 80;
-    camera.position.set(0, 1.15 + props.cameraOffsetY, 9.45);
-    camera.lookAt(0, 0.11 + props.cameraOffsetY, 0);
   } else {
     camera.near = 0.8;
     camera.far = 20;
@@ -1615,6 +1621,7 @@ onBeforeUnmount(() => {
   particles?.geometry?.dispose();
   particles?.material?.dispose();
   disposeCourtyardScene();
+  courtyardStageGroup = undefined;
   clearOwnedAvatarDebug();
   renderer?.dispose();
 });
