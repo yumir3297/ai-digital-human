@@ -35,7 +35,7 @@
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
           </div>
         </div>
-        <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold }">
+        <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map' }">
           <section class="assist-area" aria-label="讲解辅助">
             <div class="assist-actions">
               <button id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="assistExpanded = !assistExpanded"><GuideIcon name="settings" />讲解辅助</button>
@@ -48,7 +48,7 @@
               <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
               <div v-if="guidePlayback.completedDemoSpots.length" class="narration-note"><h3>演示景点完整播放</h3><p>{{ guidePlayback.completedDemoSpots.join('、') }}</p><small>仅记录本次页面中的演示音频，不代表实际到访或行程完成。</small></div>
               <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }} <button v-if="chatStore.retryAvailable" type="button" class="retry-btn" @click="retryLastAnswer">重新尝试</button></p>
-              <div v-if="!activeTool && touristSettings.quick_questions.length" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
+              <div v-if="!activeTool && touristSettings.quick_questions.length" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy || guideSafety.hold" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
             </div>
           </section>
           <nav class="tool-dock" aria-label="导览工具"><button v-for="tool in tools" :id="'tool-trigger-' + tool.id" :key="tool.id" type="button" :class="{ active: activeTool === tool.id }" :aria-expanded="activeTool === tool.id" aria-controls="guide-tools" :disabled="guideSafety.hold" @click="setTool(tool.id)"><GuideIcon :name="tool.icon" /><span>{{ tool.title }}</span></button></nav>
@@ -100,7 +100,7 @@
           <div class="composer-actions">
             <button type="button" class="image-btn" :disabled="inputBusy || guideSafety.hold" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
             <button v-if="chatStore.streaming || audioPlayer.isPlaying.value" type="button" class="voice-primary stop-primary" @click="stopAudioOutput"><span class="stop-square"></span><span>停止讲解</span></button>
-            <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || !voiceSupported || guideSafety.hold" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
+            <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || voiceCaptureStarting || !voiceSupported || guideSafety.hold" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceCaptureStarting ? '正在开启麦克风…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
             <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" :disabled="guideSafety.hold" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
           </div>
           <p v-if="voiceStageStatus" class="voice-caption" aria-live="polite">{{ voiceStageStatus }}</p>
@@ -721,9 +721,12 @@ function highlightSource(evidenceId) {
 }
 
 
-function toggleVisionPanel() {
+async function toggleVisionPanel() {
   if (visionPanelOpen.value) closeVisionPanel();
-  else visionPanelOpen.value = true;
+  else {
+    if (activeTool.value) await setTool(null);
+    if (!activeTool.value && !guideSafety.hold) visionPanelOpen.value = true;
+  }
 }
 
 function scrollToBottom() {
@@ -804,6 +807,8 @@ watch(speechListening, (listening, wasListening) => {
 
 onMounted(() => {
   syncToolDialog();
+  desktopToolMedia.addEventListener("change", syncToolDialog);
+  window.addEventListener("keydown", handleToolEscape);
   interactionStore.initialize();
 
   startWeather();
@@ -857,6 +862,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   pageActive = false;
+  desktopToolMedia.removeEventListener("change", syncToolDialog);
+  window.removeEventListener("keydown", handleToolEscape);
   visionRequests.cancel()
   visionCaptureGuard.cancel();
   transcriptionRequests.cancel();
@@ -1050,7 +1057,7 @@ function retryItineraryProposal() {
   if (!guideSafety.hold) tourStore.retryProposal(true);
 }
 async function toggleRecording() {
-  if (chatStore.streaming || transcribing.value) {
+  if (guideSafety.hold || chatStore.streaming || transcribing.value || voiceCaptureStarting.value) {
     return;
   }
 
@@ -1078,8 +1085,9 @@ async function toggleRecording() {
 
   // 正在录音 → 停止并转文字
   if (isRecording.value) {
+    const generation = voiceCaptureGeneration;
     const audioBlob = await stopRecording();
-    if (!audioBlob) {
+    if (!audioBlob || generation !== voiceCaptureGeneration) {
       avatar.setState("idle");
       return;
     }
@@ -1165,7 +1173,7 @@ async function toggleRecording() {
   if (recorderSupported.value) {
     pendingVoiceContext.value = null;
     avatar.setState("listening");
-    await startRecording();
+    if (!await startVoiceCapture()) return;
     if (!isRecording.value) {
       recorderError.value = "当前浏览器无法使用麦克风，请改用文字输入。";
       voiceMode.value = false;
@@ -1189,12 +1197,41 @@ async function toggleRecording() {
   }
 
   avatar.setState("listening");
-  await startRecording();
+  if (!await startVoiceCapture()) return;
   if (!isRecording.value) {
     recorderError.value = "当前浏览器无法使用麦克风，请改用文字输入。";
     voiceMode.value = false;
     avatar.setState("idle");
   }
+}
+
+let voiceCaptureGeneration = 0;
+const voiceCaptureStarting = ref(false);
+async function startVoiceCapture() {
+  const generation = voiceCaptureGeneration;
+  voiceCaptureStarting.value = true;
+  try {
+    await startRecording();
+    // Permission and AudioWorklet setup can finish after a safety interruption.
+    if (generation !== voiceCaptureGeneration && isRecording.value) await stopRecording();
+  } finally {
+    voiceCaptureStarting.value = false;
+  }
+  return generation === voiceCaptureGeneration;
+}
+
+function interruptVoiceCapture() {
+  voiceCaptureGeneration += 1;
+  if (speechSessionActive.value) query.value = speechBaseQuery.value;
+  speechSessionActive.value = false;
+  voiceMode.value = false;
+  abortSpeechRecognition();
+  if (isRecording.value) void stopRecording();
+  transcriptionRequests.cancel();
+  transcribing.value = false;
+  pendingVoiceContext.value = null;
+  showConfirmBar.value = false;
+  transcriptionCandidates.value = [];
 }
 
 function cancelTranscription() {
@@ -1226,13 +1263,14 @@ function confirmAndSubmit() {
 }
 
 function retryRecording() {
+  if (guideSafety.hold || voiceCaptureStarting.value) return;
   showConfirmBar.value = false;
   recorderError.value = "";
   transcriptionCandidates.value = [];
   query.value = confirmedTranscript.value;
   pendingVoiceContext.value = null;
   avatar.setState("listening");
-  startRecording();
+  void startVoiceCapture();
 }
 
 function selectCandidate(candidateText) {
@@ -1450,10 +1488,11 @@ const tools = computed(() => {
     .filter((tool) => tool.enabled !== false)
     .sort((a, b) => a.order - b.order || a.fallbackOrder - b.fallbackOrder);
 });
-const activeTool = computed(() => tools.value.some(tool => tool.id === route.query.tool) ? route.query.tool : "");
+const activeTool = computed(() => !guideSafety.hold && tools.value.some(tool => tool.id === route.query.tool) ? route.query.tool : "");
 const selectedTool = computed(() => tools.value.find(tool => tool.id === activeTool.value));
 const toolDialogRef = ref(null);
 const toolHeadingRef = ref(null);
+const desktopToolMedia = window.matchMedia("(min-width: 1000px) and (min-height: 650px)");
 const visionDialogRef = ref(null);
 const queryInputRef = ref(null);
 const textExpanded = ref(false);
@@ -1479,7 +1518,10 @@ function toggleTextInput() {
   textInputExpanded.value = !textInputExpanded.value;
   if (textInputExpanded.value) nextTick(() => queryInputRef.value?.focus());
 }
-function toggleTextPanel() { textExpanded.value = !textExpanded.value; }
+function toggleTextPanel() {
+  if (activeTool.value) setTool(null);
+  textExpanded.value = !textExpanded.value;
+}
 function closeTextPanel() {
   textExpanded.value = false;
   textDialogRef.value?.close();
@@ -1528,7 +1570,7 @@ function setTool(id) {
   delete query.selector;
   if (id && id !== activeTool.value) query.tool = id;
   else delete query.tool;
-  router.replace({ path: "/tourist", query }).catch(() => {});
+  return router.replace({ path: "/tourist", query }).catch(() => {});
 }
 function handleTabKey(event) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -1545,18 +1587,31 @@ function closeTool() {
     document.getElementById("tool-trigger-" + previous)?.focus({ preventScroll: true });
   }).catch(() => {});
 }
-function syncToolDialog() {
+function handleToolEscape(event) {
+  const dialog = toolDialogRef.value;
+  if (event.key !== "Escape" || event.defaultPrevented || !dialog?.open || dialog.matches(":modal")) return;
+  event.preventDefault();
+  closeTool();
+}
+function syncToolDialog(event) {
   const dialog = toolDialogRef.value;
   if (!dialog) return;
   if (guideSafety.hold) {
     dialog.close();
+    if (route.query.tool !== undefined) setTool(null);
     return;
   }
   if (activeTool.value) {
+    if (event && activeTool.value !== "map") return;
     textExpanded.value = false;
     textDialogRef.value?.close();
     if (visionPanelOpen.value) closeVisionPanel();
-    if (!dialog.open) dialog.showModal();
+    const modal = activeTool.value !== "map" || !desktopToolMedia.matches;
+    if (dialog.open && dialog.matches(":modal") !== modal) dialog.close();
+    if (!dialog.open) {
+      if (modal) dialog.showModal();
+      else dialog.show();
+    }
     nextTick(() => toolHeadingRef.value?.focus({ preventScroll: true }));
   } else {
     dialog.close();
@@ -1594,11 +1649,12 @@ async function handleToolQuestion(payload) {
   closeTool();
 }
 watch(activeTool, () => nextTick(syncToolDialog));
+watch(() => route.query.tool, () => {
+  if (guideSafety.hold) syncToolDialog();
+});
 watch(() => guideSafety.hold, (hold) => {
-  if (!hold) {
-    syncToolDialog();
-    return;
-  }
+  if (!hold) return;
+  interruptVoiceCapture();
   textExpanded.value = false;
   textInputExpanded.value = false;
   textDialogRef.value?.close();
