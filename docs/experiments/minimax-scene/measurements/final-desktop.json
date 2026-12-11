@@ -1,0 +1,72 @@
+{
+  "elapsedMs": 60483.39999999944,
+  "gpuDriver": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "screen": [
+    1440,
+    900,
+    1
+  ],
+  "buffer": [
+    876,
+    804
+  ],
+  "frames": 3552,
+  "fps": 58.71032382438872,
+  "frameMs": {
+    "p50": 16.700000000186265,
+    "p95": 19
+  },
+  "submitMs": {
+    "p50": 1.800000000745058,
+    "p95": 3
+  },
+  "startInfo": {
+    "frame": {
+      "frame": 121,
+      "calls": 93,
+      "triangles": 61872,
+      "points": 0,
+      "lines": 0
+    },
+    "gpu": {
+      "geometries": 82,
+      "textures": 47
+    },
+    "programs": 16,
+    "rendererMs": 0.2999999998137355
+  },
+  "endInfo": {
+    "frame": {
+      "frame": 3673,
+      "calls": 93,
+      "triangles": 61872,
+      "points": 0,
+      "lines": 0
+    },
+    "gpu": {
+      "geometries": 82,
+      "textures": 47
+    },
+    "programs": 16,
+    "rendererMs": 1.8999999994412065
+  },
+  "resources": [
+    {
+      "name": "/frontend/src/assets/courtyard/paving.webp",
+      "transfer": 1005,
+      "ms": 6.5
+    },
+    {
+      "name": "/models/林二女.vrm",
+      "transfer": 1693712,
+      "ms": 21.40000000037253
+    },
+    {
+      "name": "/frontend/src/assets/courtyard/paving.webp",
+      "transfer": 40328,
+      "ms": 3.6000000005587935
+    }
+  ],
+  "vrmReadyMs": 764,
+  "errors": []
+}

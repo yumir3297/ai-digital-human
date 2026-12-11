@@ -1,0 +1,65 @@
+{
+  "gpuDriver": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "screen": [
+    1440,
+    900,
+    1
+  ],
+  "buffer": [
+    876,
+    728
+  ],
+  "frames": 3529,
+  "fps": 58.79745211040846,
+  "frameMs": {
+    "p50": 16.700000000186265,
+    "p95": 18.600000000093132
+  },
+  "submitMs": {
+    "p50": 1.5,
+    "p95": 2.3000000002793968
+  },
+  "startInfo": {
+    "frame": {
+      "frame": 131,
+      "calls": 30,
+      "triangles": 56990,
+      "points": 100,
+      "lines": 0
+    },
+    "gpu": {
+      "geometries": 20,
+      "textures": 41
+    },
+    "programs": 10,
+    "rendererMs": 0.6000000000931323
+  },
+  "endInfo": {
+    "frame": {
+      "frame": 3660,
+      "calls": 30,
+      "triangles": 56990,
+      "points": 100,
+      "lines": 0
+    },
+    "gpu": {
+      "geometries": 20,
+      "textures": 41
+    },
+    "programs": 10,
+    "rendererMs": 2
+  },
+  "resources": [
+    {
+      "name": "/assets/bg-scenic.png",
+      "transfer": 448145,
+      "ms": 290.3000000002794
+    },
+    {
+      "name": "/models/林二女.vrm",
+      "transfer": 1693712,
+      "ms": 26
+    }
+  ],
+  "errors": []
+}

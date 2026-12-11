@@ -37,15 +37,32 @@ export function useVisitorConfig({
   });
   let removeVisibilityListener = null;
   if (typeof document !== "undefined") {
-    const onVisibilityChange = () => refresher.setVisible(!document.hidden);
+    const onVisibilityChange = () => {
+      const request = refresher.setVisible(!document.hidden);
+      if (!document.hidden) {
+        request.then((config) => {
+          if (!config) loading.value = false;
+        });
+      }
+    };
     document.addEventListener("visibilitychange", onVisibilityChange);
     removeVisibilityListener = () => document.removeEventListener("visibilitychange", onVisibilityChange);
   }
 
   const initialRefresh = refresher.start();
-  initialRefresh.finally(() => { loading.value = false; });
+  initialRefresh.then((config) => {
+    if (!config && isVisible()) {
+      loading.value = false;
+    }
+  }, () => { loading.value = false; });
   function refresh() {
-    return refresher.refresh().finally(() => { loading.value = false; });
+    return refresher.refresh().then((config) => {
+      if (!config) loading.value = false;
+      return config;
+    }, () => {
+      loading.value = false;
+      return null;
+    });
   }
 
   onBeforeUnmount(() => {

@@ -39,6 +39,8 @@ import {
   getAvatarExpressionTargets,
 } from "./avatar-expression.js";
 import { useAudioPlayer } from "../composables/useAudioPlayer";
+import { createCourtyard } from "./courtyardScene.js";
+import { addCourtyardLights, tuneCourtyardMaterials } from "./courtyardLighting.js";
 
 const props = defineProps({
   preset: { type: String, default: "monk" },
@@ -56,8 +58,9 @@ const props = defineProps({
   actionKey: { type: Number, default: 0 },
   cameraOffsetY: { type: Number, default: 0 },
   avatarState: { type: String, default: "idle" },
+  courtyard: { type: Boolean, default: false },
 });
-const emit = defineEmits(["loaded", "error", "action-start", "action-end", "action-error"]);
+const emit = defineEmits(["loaded", "error", "action-start", "action-end", "action-error", "courtyard-error"]);
 
 const audioPlayer = useAudioPlayer();
 
@@ -70,6 +73,12 @@ const activeActionName = ref("");
 let renderer, scene, camera;
 let avatarParts = null;
 let particles;
+let originalStageGroup;
+let courtyardStageGroup;
+let disposeCourtyardScene = () => {};
+let courtyardStageFailed = false;
+let originalSceneFog;
+let ownedAvatarDebug = null;
 let lookAtTarget;
 let animId;
 let timer = new THREE.Timer();
@@ -232,7 +241,10 @@ function tuneSpringBones(vrm) {
 
 function exposeAvatarDebug(vrm) {
   if (typeof window === "undefined" || !import.meta.env.DEV) return;
-  window.__avatarDebug = {
+  if (ownedAvatarDebug && window.__avatarDebug === ownedAvatarDebug) {
+    delete window.__avatarDebug;
+  }
+  ownedAvatarDebug = {
     vrm,
     get joints() {
       return [...(vrm?.springBoneManager?.joints || [])];
@@ -278,6 +290,20 @@ function exposeAvatarDebug(vrm) {
       tuneSpringBones(vrm);
     },
   };
+  window.__avatarDebug = ownedAvatarDebug;
+}
+
+function clearOwnedAvatarDebug(vrm) {
+  if (!ownedAvatarDebug || (vrm && ownedAvatarDebug.vrm !== vrm)) return;
+  if (typeof window !== "undefined" && window.__avatarDebug === ownedAvatarDebug) {
+    delete window.__avatarDebug;
+  }
+  ownedAvatarDebug = null;
+}
+
+function tuneVrmForCourtyard(vrm, enabled) {
+  if (!vrm) return;
+  tuneCourtyardMaterials(vrm, enabled);
 }
 
 function enhanceVrmMouthMaterial(vrm, preset) {  const profile = getAvatarMouthProfile(preset);
@@ -368,8 +394,13 @@ async function tryUpgradeAvatarToVrm(preset) {
     // 中文文件名在部分内嵌浏览器里不会被 GLTFLoader 自动编码，显式编码
     // 后仍保持同一个资源路径，避免宁灵模型只在特定浏览器加载失败。
     const gltf = await loader.loadAsync(encodeURI(vrmUrl));
+    if (!scene || currentToken !== avatarLoadToken) {
+      disposeObject(gltf.scene);
+      return false;
+    }
     const vrm = gltf.userData.vrm;
     if (!vrm) {
+      disposeObject(gltf.scene);
       throw new Error("文件中没有可用的 VRM 数据");
     }
 
@@ -380,11 +411,6 @@ async function tryUpgradeAvatarToVrm(preset) {
     tuneSpringBones(vrm);
     exposeAvatarDebug(vrm);
 
-    if (!scene || currentToken !== avatarLoadToken) {
-      disposeObject(vrm.scene);
-      return false;
-    }
-
     const vrmParts = createVrmAvatarParts(vrm);
     cacheAvatarDefaults(vrmParts);
 
@@ -394,6 +420,7 @@ async function tryUpgradeAvatarToVrm(preset) {
     }
 
     avatarParts = vrmParts;
+    if (courtyardStageGroup?.visible) tuneVrmForCourtyard(vrm, true);
     resetNaturalMotion();
     scene.add(avatarParts.group);
     vrm.scene.updateMatrixWorld(true);
@@ -443,17 +470,7 @@ function scheduleVrmUpgrade(preset) {
 }
 
 function disposeObject(root) {
-  root?.traverse((node) => {
-    if (!node.isMesh) return;
-    node.geometry?.dispose?.();
-    const materials = Array.isArray(node.material) ? node.material : [node.material];
-    materials.filter(Boolean).forEach((material) => {
-      Object.values(material).forEach((value) => {
-        if (value?.isTexture) value.dispose();
-      });
-      material.dispose?.();
-    });
-  });
+  if (root) VRMUtils.deepDispose(root);
 }
 
 function disposeAvatarParts(parts) {
@@ -1009,19 +1026,24 @@ function selectStateAvatarAction(state, trigger) {
 function buildScene() {
   scene = new THREE.Scene();
   scene.background = null;
-  scene.fog = new THREE.FogExp2(0x0f172a, 0.00015);
+  originalSceneFog = new THREE.FogExp2(0x0f172a, 0.00015);
+  scene.fog = originalSceneFog;
 
-  // Lighting
-  scene.add(new THREE.AmbientLight(0x404060, 0.6));
+  originalStageGroup = new THREE.Group();
+  originalStageGroup.name = "original-stage";
+  scene.add(originalStageGroup);
+  // Keep the original stage effects isolated so switching stages does not
+  // remount the avatar or interrupt its animation state.
+  originalStageGroup.add(new THREE.AmbientLight(0x404060, 0.6));
   const key = new THREE.DirectionalLight(0xffeedd, 2.0);
   key.position.set(3, 2, 5);
-  scene.add(key);
+  originalStageGroup.add(key);
   const fill = new THREE.DirectionalLight(0x8899cc, 0.7);
   fill.position.set(-2, 0.5, 2);
-  scene.add(fill);
+  originalStageGroup.add(fill);
   const rim = new THREE.PointLight(0xff9966, 1.5, 8);
   rim.position.set(0, 2.5, -2);
-  scene.add(rim);
+  originalStageGroup.add(rim);
 
   lookAtTarget = new THREE.Object3D();
   lookAtTarget.position.set(0, 0.9, 5.5);
@@ -1058,7 +1080,30 @@ function buildScene() {
     depthWrite: false,
   });
   particles = new THREE.Points(particleGeo, particleMat);
-  scene.add(particles);
+  originalStageGroup.add(particles);
+}
+
+function ensureCourtyardStage() {
+  if (courtyardStageGroup) return true;
+  if (!scene || courtyardStageFailed) return false;
+  let group;
+  try {
+    group = new THREE.Group();
+    group.name = "courtyard-stage";
+    const courtyard = createCourtyard(group);
+    addCourtyardLights(group);
+    scene.add(group);
+    courtyardStageGroup = group;
+    disposeCourtyardScene = courtyard?.dispose || (() => {});
+    return true;
+  } catch (courtyardError) {
+    courtyardStageFailed = true;
+    try {
+      if (group) VRMUtils.deepDispose(group);
+    } catch {}
+    emit("courtyard-error", courtyardError);
+    return false;
+  }
 }
 
 function blendTimelineWithAudio(timelineOpen, form, audioEnergy, analysisActive) {
@@ -1449,7 +1494,7 @@ function animate() {
   updateNaturalBlink(avatarParts, dt);
 
   // Particles
-  if (particles) {
+  if (particles && originalStageGroup?.visible) {
     const pos = particles.geometry.attributes.position.array;
     for (let i = 0; i < pos.length / 3; i++) {
       pos[i * 3 + 1] += (Math.sin(t * 2 + i) * 0.002) * dt * 10;
@@ -1470,10 +1515,48 @@ function resizeRenderer() {
   if (!renderer || !camera || !wrapper) return;
   const width = Math.max(wrapper.clientWidth, 1);
   const height = Math.max(wrapper.clientHeight, 1);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
   renderer.setSize(width, height, false);
+  if (courtyardStageGroup?.visible) {
+    const desktop = window.innerWidth > 767;
+    camera.position.set(0, 1.15 + props.cameraOffsetY, desktop ? 9.45 : 8.6);
+    camera.lookAt(0, (desktop ? 0.11 : 0.16) + props.cameraOffsetY, 0);
+    const pavilion = courtyardStageGroup?.getObjectByName("courtyard-pavilion");
+    if (pavilion) pavilion.visible = desktop;
+  }
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+}
+
+function getMaxPixelRatio() {
+  return courtyardStageGroup?.visible && window.innerWidth <= 767 ? 1.25 : MAX_PIXEL_RATIO;
+}
+
+function applyStageMode() {
+  if (!camera || !renderer) return;
+  const courtyard = props.courtyard;
+  if (courtyard && !ensureCourtyardStage()) return;
+  if (avatarParts?.__vrm) tuneVrmForCourtyard(avatarParts.__vrm, courtyard);
+  if (originalStageGroup) originalStageGroup.visible = !courtyard;
+  if (courtyardStageGroup) courtyardStageGroup.visible = courtyard;
+  if (scene) scene.fog = courtyard ? null : originalSceneFog;
+
+  renderer.toneMapping = courtyard ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = courtyard ? 1 : 1.05;
+  camera.fov = 28;
+  if (courtyard) {
+    camera.near = 0.1;
+    camera.far = 80;
+    camera.position.set(0, 1.15 + props.cameraOffsetY, 9.45);
+    camera.lookAt(0, 0.11 + props.cameraOffsetY, 0);
+  } else {
+    camera.near = 0.8;
+    camera.far = 20;
+    camera.position.set(0, 1.0 + props.cameraOffsetY, 4.8);
+    camera.lookAt(0, 1.0 + props.cameraOffsetY, 0);
+  }
+  camera.updateProjectionMatrix();
+  resizeRenderer();
 }
 
 onMounted(() => {
@@ -1486,18 +1569,19 @@ onMounted(() => {
       alpha: true,
       antialias: true,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
 
     camera = new THREE.PerspectiveCamera(28, width / height, 0.8, 20);
     camera.position.set(0, 1.0 + props.cameraOffsetY, 4.8);
     camera.lookAt(0, 1.0 + props.cameraOffsetY, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
 
     buildScene();
+    applyStageMode();
     pageVisible = !document.hidden;
     document.addEventListener("visibilitychange", handleVisibilityChange);
     if ("IntersectionObserver" in window) {
@@ -1530,14 +1614,19 @@ onBeforeUnmount(() => {
   disposeAvatarParts(avatarParts);
   particles?.geometry?.dispose();
   particles?.material?.dispose();
+  disposeCourtyardScene();
+  clearOwnedAvatarDebug();
   renderer?.dispose();
 });
+
+watch(() => props.courtyard, applyStageMode);
 
 watch(() => props.preset, () => {
   avatarLoadToken += 1;
   cancelAvatarActions();
   cancelScheduledVrmUpgrade();
   if (scene && avatarParts) {
+    clearOwnedAvatarDebug(avatarParts.__vrm);
     scene.remove(avatarParts.group);
     disposeAvatarParts(avatarParts);
     avatarParts = buildFallbackAvatar(props.preset);

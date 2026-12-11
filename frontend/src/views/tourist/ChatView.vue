@@ -1,6 +1,6 @@
 <template>
-  <section class="tourist-page" :class="{ 'has-scenic-background': hasScenicBackground }" :style="touristPageStyle">
-    <div class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: scenicBgUrl }"></div></div>
+  <section class="tourist-page" :class="{ 'has-scenic-background': hasScenicBackground, 'courtyard-stage': useCourtyardStage }" :style="touristPageStyle">
+    <div v-if="!useCourtyardStage && (!visitorConfig.loading.value || forceLegacyStage)" class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: scenicBgUrl }"></div></div>
     <header class="guide-header">
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
       <div class="header-actions">
@@ -21,7 +21,7 @@
       <section class="guide-scene" aria-label="数字人导游">
         <div class="scene-heading"><h1>{{ avatarDisplayName }}</h1><span>{{ touristSettings.guide_subtitle }}</span></div>
         <div class="avatar-stage">
-          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" />
+          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :courtyard="useCourtyardStage" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
           <AvatarDisplay v-else :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
           <div v-if="activeSubtitle" class="avatar-subtitle" aria-hidden="true">
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
@@ -892,6 +892,10 @@ function handleAvatarLoaded() {
   avatarError.value = false;
 }
 
+function handleCourtyardError() {
+  courtyardStageFailed.value = true;
+}
+
 function handleFollowup(followupQuery) {
   submitQuery(followupQuery);
 }
@@ -1497,15 +1501,21 @@ const visitorConfig = useVisitorConfig({
     && activeAudioSegments.value === 0
     && !mapNarrationActive.value,
 });
+const courtyardStageFailed = ref(false);
 const stopVisitorAvatarWatch = watch(visitorConfig.avatar, (config) => {
   if (avatarConfig.value.modelKey === config.model_key && avatarConfig.value.voiceType === config.voice_type) return;
   avatarConfig.value = { modelKey: config.model_key, voiceType: config.voice_type };
 }, { immediate: true });
 onBeforeUnmount(stopVisitorAvatarWatch);
+const forceLegacyStage = computed(() => route.query.stage === "legacy");
 const { scenicBgUrl, hasScenicBackground, welcomeText, touristSettings } = useScenicBackground({
   display: visitorConfig.display,
   refresh: visitorConfig.refresh,
 });
+const useCourtyardStage = computed(() => !visitorConfig.loading.value
+  && !visitorConfig.display.value?.tourist_background?.asset_url
+  && !forceLegacyStage.value
+  && !courtyardStageFailed.value);
 
 let toolQuestionGeneration = 0;
 function setTool(id) {

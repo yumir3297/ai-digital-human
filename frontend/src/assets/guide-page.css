@@ -709,3 +709,127 @@
     padding: env(safe-area-inset-top) 0 0; border-radius: 0;
   }
 }
+
+/* Courtyard stage: a quiet jade-gray frame keeps the full figure clear without
+   the legacy image treatment or a masked, box-like canvas edge. */
+.tourist-page.courtyard-stage {
+  --guide-ink: #26332f;
+  --guide-muted: #52615a;
+  --guide-line: #bac6bd;
+  --guide-green: #315d50;
+  --guide-gold: #315d50;
+  --guide-surface: #e7ece6;
+  --guide-paper: #dce3dc;
+  --guide-stage: #bfc9c1;
+  --guide-selected: #d0ddd2;
+  --guide-hover: #eaf0e9;
+  --guide-panel: #edf1ecf5;
+  color-scheme: light;
+  color: var(--guide-ink);
+  text-shadow: none;
+  background: linear-gradient(145deg, #e4e2d9 0%, #d2d2c8 56%, #c1c3ba 100%);
+}
+.tourist-page.courtyard-stage .scenic-bg { display: none; }
+.tourist-page.courtyard-stage .guide-header {
+  background: linear-gradient(180deg, #edf1ed 0%, #e5ebe5 100%);
+  border-bottom: 1px solid #c5cec6;
+  box-shadow: 0 3px 14px #26332f0d;
+}
+.tourist-page.courtyard-stage .guide-header :is(.guide-brand,.header-actions,.service-menu summary) {
+  color: #26332f;
+}
+.tourist-page.courtyard-stage :is(.tool-sheet[open],.conversation-panel[open]) {
+  color: #26332f;
+  background: #edf1ecf5;
+  border-color: #bac6bd;
+}
+.tourist-page.courtyard-stage .tool-sheet-header { border-color: #bac6bd; }
+.tourist-page.courtyard-stage .service-menu summary:hover,
+.tourist-page.courtyard-stage .tool-dock button:hover:not(:disabled) {
+  color: #203d32;
+}
+.tourist-page.courtyard-stage .rail-discovery > button:hover:not(:disabled),
+.tourist-page.courtyard-stage .text-panel-trigger:hover {
+  color: #315d50;
+}
+.tourist-page.courtyard-stage :is(.feature-rail,.narration-rail) { color: #26332f; }
+.tourist-page.courtyard-stage .guide-scene {
+  background:
+    radial-gradient(ellipse at 50% 46%, #e5e2d8 0%, #d2d1c7 55%, #c1c2b9 100%);
+}
+.tourist-page.courtyard-stage .avatar-stage {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.tourist-page.courtyard-stage .scene-heading {
+  padding: 5px 10px;
+  border: 1px solid #c2ccc3;
+  border-radius: 999px;
+  background: #edf1eddf;
+  color: #26332f;
+  text-shadow: none;
+}
+.tourist-page.courtyard-stage .scene-heading > span,
+.tourist-page.courtyard-stage .guide-presence {
+  color: #43524b;
+  text-shadow: none;
+}
+.tourist-page.courtyard-stage .guide-presence {
+  padding: 4px 9px;
+  border: 1px solid #c2ccc3;
+  border-radius: 999px;
+  background: #edf1eddf;
+}
+.tourist-page.courtyard-stage .presence-dot.ready { background: #315d50; box-shadow: none; }
+.tourist-page.courtyard-stage .icon-button:hover {
+  color: #203d32;
+  background: #d3ddd4;
+}
+.tourist-page.courtyard-stage .composer {
+  background: linear-gradient(180deg, #cbd4cc00 0%, #c1cbc2a8 100%);
+}
+.tourist-page.courtyard-stage .voice-primary {
+  background: #315d50;
+  color: #fff;
+  box-shadow: 0 5px 16px #26332f24;
+}
+.tourist-page.courtyard-stage .voice-primary.recording,
+.tourist-page.courtyard-stage .stop-primary { background: #8d493f; color: #fff; }
+.tourist-page.courtyard-stage :is(.image-btn,.keyboard-btn) {
+  color: #26332f;
+  background: #e8ede8d9;
+  border: 1px solid #b7c3ba;
+}
+.tourist-page.courtyard-stage .keyboard-btn[aria-expanded="true"] {
+  color: #26332f;
+  background: #d3ddd4;
+}
+.tourist-page.courtyard-stage .query-form { background: #edf1ed; }
+.tourist-page.courtyard-stage .send-btn { background: #315d50; color: #fff; }
+.tourist-page.courtyard-stage .send-btn.stop-btn { background: #8d493f; }
+.tourist-page.courtyard-stage .avatar-subtitle {
+  background: #26332fe8;
+  color: #f3f5f2;
+}
+@media (max-width: 767px) {
+  .tourist-page.courtyard-stage .scene-heading {
+    left: 12px;
+    top: 12px;
+    transform: none;
+  }
+  .tourist-page.courtyard-stage .avatar-stage { inset: 64px 0 71px; }
+}
+@media (min-width: 768px) and (max-width: 999px) {
+  .tourist-page.courtyard-stage .avatar-stage { inset: 66px 0 71px; }
+}
+@media (min-width: 1000px) {
+  .tourist-page.courtyard-stage .guide-presence { top: 82px; }
+  .tourist-page.courtyard-stage .avatar-stage {
+    inset: 0;
+    height: 100%;
+    margin-block: 0;
+  }
+}
+@media (min-width: 600px) and (max-width: 999px) and (max-height: 480px) and (orientation: landscape) {
+  .tourist-page.courtyard-stage .avatar-stage { inset: 0 0 0 38%; }
+}
