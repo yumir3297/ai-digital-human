@@ -1,0 +1,61 @@
+{
+  "endInfo": {
+    "frame": 3752,
+    "calls": 40,
+    "triangles": 58656,
+    "points": 0,
+    "lines": 0,
+    "geometries": 26,
+    "textures": 46,
+    "programs": 20
+  },
+  "buffer": [
+    487,
+    760
+  ],
+  "gpuDriver": "ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Unspecified Version)",
+  "resources": [
+    {
+      "url": "/models/%E6%9E%97%E4%BA%8C%E5%A5%B3.vrm",
+      "bytes": 1693412,
+      "durationMs": 17.700000000186265
+    },
+    {
+      "url": "/@fs/Users/yumir/dev/git/ai-digital-human-minimax-scene/frontend/src/assets/courtyard/garden-portrait.webp",
+      "bytes": 99874,
+      "durationMs": 1.7000000001862645
+    }
+  ],
+  "screen": {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "deviceScaleFactor": 3,
+    "isMobile": true,
+    "hasTouch": true
+  },
+  "startInfo": {
+    "frame": 110,
+    "calls": 40,
+    "triangles": 58656,
+    "points": 0,
+    "lines": 0,
+    "geometries": 26,
+    "textures": 46,
+    "programs": 20
+  },
+  "vrmReadyMs": 408.3000000002794,
+  "errors": [],
+  "elapsedMs": 60680.80000000028,
+  "frames": 3642,
+  "fps": 60,
+  "frameMs": {
+    "p50": 16.7,
+    "p95": 18.5
+  },
+  "submitMs": {
+    "p50": 2.1,
+    "p95": 2.8
+  }
+}

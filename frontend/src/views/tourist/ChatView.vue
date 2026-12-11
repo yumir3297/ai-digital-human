@@ -5,21 +5,29 @@
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
       <div class="header-actions">
         <span v-if="weatherCaption" class="header-weather" :title="weatherColorLabel || undefined"><i class="weather-color-dot" :style="{ background: scenicColor.hex }" aria-hidden="true"></i>{{ weatherCaption }}<template v-if="weatherColorLabel">&nbsp;·&nbsp;{{ weatherColorLabel }}</template></span>
-        <details class="service-menu"><summary><GuideIcon name="headphones" /><span>景区服务</span></summary><div class="service-popover"><button v-for="service in touristSettings.hotlines.filter(item => item.enabled)" :key="service.id" type="button" :disabled="inputBusy" @click="handleHotline(service.id); $event.currentTarget.closest('details').open = false"><strong>{{ service.label }}</strong><small>{{ service.number }}</small></button><p v-if="!touristSettings.hotlines.some(item => item.enabled)">暂无已配置的服务电话，请咨询景区工作人员。</p></div></details>
+        <details class="service-menu">
+          <summary aria-label="景区服务"><GuideIcon name="headphones" /><span>景区服务</span></summary>
+          <div class="service-popover">
+            <template v-for="service in touristSettings.hotlines.filter(item => item.enabled)" :key="service.id">
+              <p v-if="guideSafety.hold"><strong>{{ service.label }}</strong>：{{ service.number }}</p>
+              <button v-else type="button" :disabled="inputBusy" @click="handleHotline(service.id); $event.currentTarget.closest('details').open = false"><strong>{{ service.label }}</strong><small>{{ service.number }}</small></button>
+            </template>
+            <p v-if="!touristSettings.hotlines.some(item => item.enabled)">暂无已配置的服务电话，请咨询景区工作人员。</p>
+          </div>
+        </details>
       </div>
     </header>
-    <main class="guide-layout" :class="{ 'tool-open': activeTool, 'route-tool-open': activeTool === 'route', 'map-open': activeTool === 'map', 'text-open': textExpanded }">
-      <aside class="feature-rail" aria-label="导览功能">
-        <div class="rail-heading"><h2>导览</h2><p>选择内容，听导游讲解</p></div>
-        <nav class="tool-dock" aria-label="导览工具"><button v-for="tool in tools" :id="'tool-trigger-' + tool.id" :key="tool.id" type="button" :class="{ active: activeTool === tool.id }" :aria-expanded="activeTool === tool.id" aria-controls="guide-tools" @click="setTool(tool.id)"><GuideIcon :name="tool.icon" /><span>{{ tool.title }}</span><GuideIcon name="chevron" class="dock-chevron" /></button></nav>
+    <main class="guide-layout">
       <dialog ref="toolDialogRef" id="guide-tools" class="tool-sheet" :class="{ 'map-task': activeTool === 'map' }" aria-labelledby="tool-title" @cancel.prevent="closeTool" @click="handleDialogBackdrop($event, closeTool)">
         <header class="tool-sheet-header"><h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3><button type="button" class="icon-button" aria-label="收起导览工具" @click="closeTool"><GuideIcon name="close" /></button></header>
         <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
-        <div v-if="!activeTool" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
-      </aside>
       <section class="guide-scene" aria-label="数字人导游">
-        <div class="scene-heading"><h1>{{ avatarDisplayName }}</h1><span>{{ touristSettings.guide_subtitle }}</span></div>
+        <div class="scene-heading">
+          <h1>{{ avatarDisplayName }}</h1>
+          <span>{{ avatarDisplaySubtitle }}</span>
+          <div class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
+        </div>
         <div class="avatar-stage">
           <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :courtyard="useCourtyardStage" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
           <AvatarDisplay v-else :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
@@ -27,8 +35,24 @@
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
           </div>
         </div>
-        <div class="guide-presence" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span><span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</span></div>
-        <div class="composer">
+        <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold }">
+          <section class="assist-area" aria-label="讲解辅助">
+            <div class="assist-actions">
+              <button id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="assistExpanded = !assistExpanded"><GuideIcon name="settings" />讲解辅助</button>
+              <button id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
+            </div>
+            <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
+              <p v-if="guideSafety.hold" class="safety-hold" role="status">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
+              <button v-else class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded"><GuideIcon name="settings" /><span>情境导览</span></button>
+              <GuideContextStatus v-show="cassExpanded || guideSafety.hold" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
+              <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
+              <div v-if="guidePlayback.completedDemoSpots.length" class="narration-note"><h3>演示景点完整播放</h3><p>{{ guidePlayback.completedDemoSpots.join('、') }}</p><small>仅记录本次页面中的演示音频，不代表实际到访或行程完成。</small></div>
+              <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }} <button v-if="chatStore.retryAvailable" type="button" class="retry-btn" @click="retryLastAnswer">重新尝试</button></p>
+              <div v-if="!activeTool && touristSettings.quick_questions.length" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
+            </div>
+          </section>
+          <nav class="tool-dock" aria-label="导览工具"><button v-for="tool in tools" :id="'tool-trigger-' + tool.id" :key="tool.id" type="button" :class="{ active: activeTool === tool.id }" :aria-expanded="activeTool === tool.id" aria-controls="guide-tools" :disabled="guideSafety.hold" @click="setTool(tool.id)"><GuideIcon :name="tool.icon" /><span>{{ tool.title }}</span></button></nav>
+          <div class="composer">
     <!-- 语音状态条 -->
     <div v-if="transcribing" class="speech-bar" aria-live="polite">
       <span class="speech-pulse" aria-hidden="true"></span>
@@ -74,28 +98,16 @@
             <button v-else type="submit" class="send-btn" :disabled="!query.trim() || voiceMode || transcribing || speechListening || isRecording" aria-label="发送问题"><GuideIcon name="send" /></button>
           </form>
           <div class="composer-actions">
-            <button type="button" class="image-btn" :disabled="inputBusy" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
+            <button type="button" class="image-btn" :disabled="inputBusy || guideSafety.hold" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
             <button v-if="chatStore.streaming || audioPlayer.isPlaying.value" type="button" class="voice-primary stop-primary" @click="stopAudioOutput"><span class="stop-square"></span><span>停止讲解</span></button>
-            <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || !voiceSupported" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
-            <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
+            <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || !voiceSupported || guideSafety.hold" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
+            <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" :disabled="guideSafety.hold" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
           </div>
           <p v-if="voiceStageStatus" class="voice-caption" aria-live="polite">{{ voiceStageStatus }}</p>
         </div>
+        </div>
       </section>
-      <aside class="narration-rail" aria-label="讲解辅助">
-        <div class="rail-heading"><h2>讲解</h2><p>按你的需要调整讲解方式</p></div>
-        <button class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded">
-          <GuideIcon name="settings" /><span>情境导览</span><small>{{ cassExpanded ? '收起' : '按需查看' }}</small>
-        </button>
-        <GuideContextStatus v-show="cassExpanded" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
-        <p v-if="guideSafety.hold" role="status">安全提醒期间，普通讲解已暂停；请先处理上方提示。</p>
-        <label class="explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
-        <label class="explanation-select speech-rate-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
-        <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
-        <div v-if="guidePlayback.completedDemoSpots.length" class="narration-note"><h3>演示景点完整播放</h3><p>{{ guidePlayback.completedDemoSpots.join('、') }}</p><small>仅记录本次页面中的演示音频，不代表实际到访或行程完成。</small></div>
-        <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }} <button v-if="chatStore.retryAvailable" type="button" class="retry-btn" @click="retryLastAnswer">重新尝试</button></p>
-        <button id="text-panel-trigger" type="button" class="text-panel-trigger" :aria-expanded="textExpanded" @click="toggleTextPanel"><GuideIcon name="book" />文字记录与资料<span>{{ chatStore.messages.length > 1 ? chatStore.messages.length - 1 : '' }}</span><GuideIcon name="chevron" /></button>
-      <dialog ref="textDialogRef" class="conversation-panel" aria-label="文字记录与参考资料" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
+      <dialog ref="textDialogRef" id="guide-transcript" class="conversation-panel" aria-label="文字记录与参考资料" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
         <header class="conversation-header"><div><h2>文字记录</h2><p>需要时，回看讲解和参考资料。</p></div><button type="button" class="icon-button" aria-label="收起文字记录" @click="closeTextPanel"><GuideIcon name="close" /></button></header>
         <label class="compact-explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
         <label class="compact-explanation-select compact-speech-rate-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
@@ -226,7 +238,6 @@
 
 
       </dialog>
-      </aside>
     </main>
     <!-- Vision panel (hidden file input) -->
     <input ref="visionFileInputRef" type="file" accept="image/png,image/jpeg,image/webp" hidden @change="handleVisionFileChange" />
@@ -365,14 +376,12 @@ function rgbaHex(hex, alpha) {
 const touristPageStyle = computed(() => {
   const settings = touristSettings.value;
   const width = settings.edge_fade_width || 36;
-  const fontFamily = settings.font_style === "system"
-    ? '"PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif'
-    : '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
+  const systemFont = '"PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
+  const serifFont = '"Guide Name Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif';
   return {
     "--guide-green": settings.primary_color,
-    "--guide-font-family": fontFamily,
-    "--guide-display-font": fontFamily,
-    "--scenic-tint-color": settings.background_tint,
+    "--guide-font-family": systemFont,
+    "--guide-display-font": settings.font_style === "system" ? systemFont : serifFont,
     "--scenic-edge-strong": rgbaHex(settings.background_tint, settings.background_tint_opacity),
     "--scenic-edge-medium": rgbaHex(settings.background_tint, settings.background_tint_opacity * 0.68),
     "--scenic-edge-soft": rgbaHex(settings.background_tint, settings.background_tint_opacity * 0.3),
@@ -536,7 +545,7 @@ let pageActive = true;
 
 
 function handleHotline(type) {
-  if (chatStore.streaming) return
+  if (chatStore.streaming || guideSafety.hold) return
   textExpanded.value = true
   activeTab.value = "chat"
   const h = touristSettings.value.hotlines.find((hotline) => hotline.id === type && hotline.enabled)
@@ -794,7 +803,6 @@ watch(speechListening, (listening, wasListening) => {
 });
 
 onMounted(() => {
-  toolMedia.addEventListener("change", syncPanels);
   syncToolDialog();
   interactionStore.initialize();
 
@@ -852,7 +860,6 @@ onBeforeUnmount(() => {
   visionRequests.cancel()
   visionCaptureGuard.cancel();
   transcriptionRequests.cancel();
-  toolMedia.removeEventListener("change", syncPanels);
   stopCamera();
   if (greetingTimer) {
     window.clearTimeout(greetingTimer);
@@ -1449,9 +1456,9 @@ const toolDialogRef = ref(null);
 const toolHeadingRef = ref(null);
 const visionDialogRef = ref(null);
 const queryInputRef = ref(null);
-const toolMedia = window.matchMedia("(min-width: 1000px)");
 const textExpanded = ref(false);
 const cassExpanded = ref(false);
+const assistExpanded = ref(false);
 const textInputExpanded = ref(false);
 const textDialogRef = ref(null);
 const voiceStageStatus = computed(() => {
@@ -1475,24 +1482,21 @@ function toggleTextInput() {
 function toggleTextPanel() { textExpanded.value = !textExpanded.value; }
 function closeTextPanel() {
   textExpanded.value = false;
+  textDialogRef.value?.close();
   nextTick(() => document.getElementById("text-panel-trigger")?.focus({ preventScroll: true }));
 }
 function syncTextDialog() {
   const dialog = textDialogRef.value;
   if (!dialog) return;
-  if (dialog.open) dialog.close();
-  if (textExpanded.value) {
-    if (toolMedia.matches) dialog.show();
-    else dialog.showModal();
+  if (!textExpanded.value) dialog.close();
+  else if (!dialog.open && !activeTool.value && !visionPanelOpen.value && !guideSafety.hold) {
+    dialog.showModal();
     nextTick(() => document.getElementById(activeTab.value + "-tab")?.focus({ preventScroll: true }));
   }
 }
 watch(textExpanded, () => nextTick(syncTextDialog));
-watch(() => guideSafety.hold, (hold) => {
-  if (hold) cassExpanded.value = true;
-});
 watch(() => [chatStore.voiceFallback, chatStore.streaming, chatStore.errorMessage], ([fallback, streaming, error]) => {
-  if (!streaming && (fallback || error)) textExpanded.value = true;
+  if (!streaming && (fallback || error) && !guideSafety.hold) textExpanded.value = true;
 });
 const inputBusy = computed(() => chatStore.streaming || speechListening.value || isRecording.value || transcribing.value);
 const visitorConfig = useVisitorConfig({
@@ -1541,15 +1545,22 @@ function closeTool() {
     document.getElementById("tool-trigger-" + previous)?.focus({ preventScroll: true });
   }).catch(() => {});
 }
-function syncPanels() { syncToolDialog(); syncTextDialog(); }
 function syncToolDialog() {
   const dialog = toolDialogRef.value;
   if (!dialog) return;
-  if (dialog.open) dialog.close();
+  if (guideSafety.hold) {
+    dialog.close();
+    return;
+  }
   if (activeTool.value) {
-    if (toolMedia.matches) dialog.show();
-    else dialog.showModal();
+    textExpanded.value = false;
+    textDialogRef.value?.close();
+    if (visionPanelOpen.value) closeVisionPanel();
+    if (!dialog.open) dialog.showModal();
     nextTick(() => toolHeadingRef.value?.focus({ preventScroll: true }));
+  } else {
+    dialog.close();
+    syncTextDialog();
   }
 }
 function handleDialogBackdrop(event, close) {
@@ -1583,10 +1594,22 @@ async function handleToolQuestion(payload) {
   closeTool();
 }
 watch(activeTool, () => nextTick(syncToolDialog));
+watch(() => guideSafety.hold, (hold) => {
+  if (!hold) {
+    syncToolDialog();
+    return;
+  }
+  textExpanded.value = false;
+  textInputExpanded.value = false;
+  textDialogRef.value?.close();
+  if (visionPanelOpen.value) closeVisionPanel();
+  syncToolDialog();
+});
 watch(visionPanelOpen, async (open) => {
   await nextTick();
   if (open !== visionPanelOpen.value) return;
   const dialog = visionDialogRef.value;
+  if (!dialog) return;
   if (open && !dialog.open) {
     dialog.showModal();
     if (visionResult.value && !visionCatalog.value.items?.length) {
@@ -1603,7 +1626,10 @@ watch(visionPanelOpen, async (open) => {
       }
     }
   }
-  else if (!open && dialog.open) dialog.close();
+  else if (!open) {
+    dialog.close();
+    syncTextDialog();
+  }
 });
 
 </script>
