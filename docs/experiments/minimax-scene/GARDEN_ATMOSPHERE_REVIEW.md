@@ -89,3 +89,25 @@ Chrome 四视口检查通过；浏览器固定响应验证了后台配置顺序�
 独立 DSF 代码盲审后补验：80 字问题在 320px 触屏完整换行，发送前可读全文；焦点停在标签时，如遇安全暂停则移到安全提示，切换出园林舞台时回到「文字记录」。两项修复及首访回归已用 Chrome 验证。
 
 同一台 M5 Mac、Chrome Headless，开启音乐与动画：桌面 60.57 秒、移动模拟 60.67 秒，平均均为 60.00 FPS，帧间隔 P95 分别为 17.4 和 18.3 ms。[桌面 CSV](measurements/starter-active-desktop.csv) · [移动模拟 CSV](measurements/starter-active-mobile.csv)。
+
+## 渐变卡片与折叠
+
+[竖屏](screenshots/fold-mobile.jpg) · [桌面](screenshots/fold-desktop.jpg) · [短横屏](screenshots/fold-landscape.jpg) · [窄屏](screenshots/fold-narrow.jpg) · [讲解辅助](screenshots/fold-mobile-assist.jpg) · [景点探索](screenshots/fold-mobile-tool.jpg) · [文字记录](screenshots/fold-mobile-transcript.jpg) · [拍照识景](screenshots/fold-mobile-vision.jpg)
+
+- 「数字人导览」改为浅色字、亭阁线条图标和局部渐隐底衬；「宁灵」继续作为舞台主标题。底部按钮共用向实景渐隐的墨绿底衬，四个导览入口仍带文字，浅色语音键保持最高操作层级。
+- 展开态使用同系浅青渐变，保留足够的内容对比度。讲解辅助在原位展开；手机上的景点探索等使用底部面板，短横屏留出左侧舞台空间。地图保留现有视口策略，桌面可以同时打开地图和情境导览。
+- 模态面板打开时收起辅助、服务菜单与键盘面板；文字草稿保留。面板内提供「收起」，支持 Escape 和原生模态背景点击退出，关闭时将键盘焦点交回入口。安全暂停继续显示安全内容。系统减少动态效果时跳过淡入，减少透明度时改用实底。
+- Chrome 四视口通过。覆盖面板切换、Escape、背景点击、焦点、草稿、减少动态和透明度、首访提问、音乐、管理员背景、Legacy 与虚拟麦克风安全暂停。游客端和管理员端构建通过。测试使用固定 API 响应；真实后端与手机实机未验收。
+
+渐变与折叠版第一次复测（末轮微调字号和面板底色前），M5 Mac、Chrome Headless 开启音乐与动画：桌面 60.55 秒、移动模拟 60.62 秒，平均均为 60.00 FPS，帧间隔 P95 分别为 17.5 和 18.1 ms。[桌面 CSV](measurements/fold-active-desktop.csv) · [移动模拟 CSV](measurements/fold-active-mobile.csv)。
+
+最终截图由 MiniMax M4 与 GPT-6.3 Astra 独立评分。两方都认为顶部标题清晰、展开面的「收起」容易找到。首轮意见后加大竖屏标题和桌面控件字号，加实展开面底色，消除文字记录下方的控件残影。
+
+| 评审 | 视口 | 构图 | 光影 | 融合 | 层级 | 总分 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| MiniMax M4 | 桌面 | 22 | 21 | 21 | 22 | 86 |
+| MiniMax M4 | 竖屏 | 21 | 20 | 20 | 19 | 80 |
+| GPT-6.3 Astra | 桌面 | 23 | 21 | 22 | 22 | 88 |
+| GPT-6.3 Astra | 竖屏 | 24 | 22 | 23 | 23 | 92 |
+
+四项光影、融合评分均达到 20/25；MiniMax 的竖屏总分低于 85。其主要意见是底部渐变和四行控件挤占裙摆，Astra 指出人物受光仍比园林树影均匀。评分仅针对截图。无新增素材采购，模型未购买或充值；实际模型结算未核实。

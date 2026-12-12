@@ -5,7 +5,7 @@
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
       <div class="header-actions" id="guide-header-actions">
         <span v-if="weatherCaption" class="header-weather" :title="weatherColorLabel || undefined"><i class="weather-color-dot" :style="{ background: scenicColor.hex }" aria-hidden="true"></i>{{ weatherCaption }}<template v-if="weatherColorLabel">&nbsp;·&nbsp;{{ weatherColorLabel }}</template></span>
-        <details class="service-menu">
+        <details ref="serviceMenuRef" class="service-menu" @toggle="onServiceToggle">
           <summary aria-label="景区服务"><GuideIcon name="headphones" /><span>景区服务</span></summary>
           <div class="service-popover">
             <template v-for="service in touristSettings.hotlines.filter(item => item.enabled)" :key="service.id">
@@ -19,7 +19,7 @@
     </header>
     <main class="guide-layout">
       <dialog ref="toolDialogRef" id="guide-tools" class="tool-sheet" :class="{ 'map-task': activeTool === 'map' }" aria-labelledby="tool-title" @cancel.prevent="closeTool" @click="handleDialogBackdrop($event, closeTool)">
-        <header class="tool-sheet-header"><h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3><button type="button" class="icon-button" aria-label="收起导览工具" @click="closeTool"><GuideIcon name="close" /></button></header>
+        <header class="tool-sheet-header"><h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起导览工具" @click="closeTool"><span>收起</span><GuideIcon name="close" /></button></header>
         <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
       <section class="guide-scene" aria-label="数字人导游">
@@ -44,10 +44,11 @@
           </button>
           <section class="assist-area" aria-label="讲解辅助">
             <div class="assist-actions">
-              <button id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="assistExpanded = !assistExpanded"><GuideIcon name="settings" />讲解辅助</button>
+              <button ref="assistTriggerRef" id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="toggleAssist"><GuideIcon name="settings" />讲解辅助<GuideIcon v-if="useCourtyardStage" name="chevron" class="assist-chevron" /></button>
               <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
             </div>
             <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
+              <header v-if="useCourtyardStage && !guideSafety.hold" class="assist-panel-header"><h3>讲解辅助</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起讲解辅助" @click="closeAssist"><span>收起</span><GuideIcon name="close" /></button></header>
               <p v-if="guideSafety.hold" ref="safetyHoldRef" class="safety-hold" role="status" tabindex="-1">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
               <button v-else class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded"><GuideIcon name="settings" /><span>情境导览</span></button>
               <GuideContextStatus v-show="cassExpanded || guideSafety.hold" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
@@ -113,8 +114,8 @@
         </div>
         </div>
       </section>
-      <dialog ref="textDialogRef" id="guide-transcript" class="conversation-panel" aria-label="文字记录与参考资料" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
-        <header class="conversation-header"><div><h2>文字记录</h2><p>需要时，回看讲解和参考资料。</p></div><button type="button" class="icon-button" aria-label="收起文字记录" @click="closeTextPanel"><GuideIcon name="close" /></button></header>
+      <dialog ref="textDialogRef" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
+        <header class="conversation-header"><div><h2 id="guide-transcript-title">文字记录</h2><p>需要时，回看讲解和参考资料。</p></div><button type="button" class="icon-button panel-dismiss" aria-label="收起文字记录" @click="closeTextPanel"><span>收起</span><GuideIcon name="close" /></button></header>
         <label class="compact-explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
         <label class="compact-explanation-select compact-speech-rate-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
       <section class="side-card" aria-label="导游对话" :class="{ speaking: chatStore.streaming }">
@@ -251,7 +252,7 @@
     <!-- Vision result modal -->
     <dialog ref="visionDialogRef" class="vision-modal" aria-labelledby="vision-title" @cancel.prevent="closeVisionPanel" @click="handleDialogBackdrop($event, closeVisionPanel)">
       <div class="vision-modal-content">
-        <button type="button" aria-label="关闭拍照识景" class="modal-close" @click="closeVisionPanel">✕</button>
+        <button type="button" aria-label="收起拍照识景" class="modal-close panel-dismiss" @click="closeVisionPanel"><span>收起</span><GuideIcon name="close" /></button>
         <h3 id="vision-title">拍照识景</h3><p class="vision-intro">上传照片或打开摄像头，认一认眼前的风景。</p>
         <div class="vision-source-actions">
           <button :disabled="visionAnalyzing || chatStore.streaming" @click="openVisionFilePicker">选择图片</button>
@@ -815,7 +816,7 @@ watch(speechListening, (listening, wasListening) => {
 onMounted(() => {
   syncToolDialog();
   desktopToolMedia.addEventListener("change", syncToolDialog);
-  window.addEventListener("keydown", handleToolEscape);
+  window.addEventListener("keydown", handlePanelEscape);
   interactionStore.initialize();
 
   startWeather();
@@ -870,7 +871,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   pageActive = false;
   desktopToolMedia.removeEventListener("change", syncToolDialog);
-  window.removeEventListener("keydown", handleToolEscape);
+  window.removeEventListener("keydown", handlePanelEscape);
   visionRequests.cancel()
   visionCaptureGuard.cancel();
   transcriptionRequests.cancel();
@@ -1510,6 +1511,8 @@ const visionDialogRef = ref(null);
 const queryInputRef = ref(null);
 const textExpanded = ref(false);
 const textTriggerRef = ref(null);
+const assistTriggerRef = ref(null);
+const serviceMenuRef = ref(null);
 const firstQuestionRef = ref(null);
 const safetyHoldRef = ref(null);
 const guideQuestionStarted = ref(false);
@@ -1532,12 +1535,39 @@ const narrationSummary = computed(() => {
   return message ? message.content.replace(/[#*`>]/g, "").replace(/\[证据[^\]]*\]/g, "").slice(0, 120) : "";
 });
 function toggleTextInput() {
+  if (!textInputExpanded.value) closeSideDisclosures();
   textInputExpanded.value = !textInputExpanded.value;
   if (textInputExpanded.value) nextTick(() => queryInputRef.value?.focus());
 }
 function toggleTextPanel() {
   if (activeTool.value) setTool(null);
   textExpanded.value = !textExpanded.value;
+}
+function toggleAssist() {
+  if (assistExpanded.value) {
+    closeAssist();
+    return;
+  }
+  closeServiceMenu();
+  textInputExpanded.value = false;
+  assistExpanded.value = true;
+}
+function closeAssist() {
+  assistExpanded.value = false;
+  nextTick(() => assistTriggerRef.value?.focus({ preventScroll: true }));
+}
+function closeServiceMenu() {
+  if (serviceMenuRef.value?.open) serviceMenuRef.value.open = false;
+}
+function onServiceToggle(event) {
+  if (!event.currentTarget.open || guideSafety.hold) return;
+  assistExpanded.value = false;
+  textInputExpanded.value = false;
+}
+function closeSideDisclosures() {
+  assistExpanded.value = false;
+  textInputExpanded.value = false;
+  closeServiceMenu();
 }
 function closeTextPanel() {
   textExpanded.value = false;
@@ -1549,6 +1579,7 @@ function syncTextDialog() {
   if (!dialog) return;
   if (!textExpanded.value) dialog.close();
   else if (!dialog.open && !activeTool.value && !visionPanelOpen.value && !guideSafety.hold) {
+    closeSideDisclosures();
     dialog.showModal();
     nextTick(() => document.getElementById(activeTab.value + "-tab")?.focus({ preventScroll: true }));
   }
@@ -1609,11 +1640,22 @@ function closeTool() {
     document.getElementById("tool-trigger-" + previous)?.focus({ preventScroll: true });
   }).catch(() => {});
 }
-function handleToolEscape(event) {
-  const dialog = toolDialogRef.value;
-  if (event.key !== "Escape" || event.defaultPrevented || !dialog?.open || dialog.matches(":modal")) return;
+function handlePanelEscape(event) {
+  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog:modal")) return;
+  if (serviceMenuRef.value?.open) {
+    closeServiceMenu();
+    serviceMenuRef.value.querySelector("summary")?.focus();
+  } else if (assistExpanded.value && !guideSafety.hold && (!activeTool.value || event.target.closest?.(".assist-area"))) {
+    closeAssist();
+  } else if (textInputExpanded.value && event.target.closest?.(".composer")) {
+    textInputExpanded.value = false;
+    event.target.closest(".composer").querySelector(".keyboard-btn")?.focus();
+  } else if (toolDialogRef.value?.open) {
+    closeTool();
+  } else {
+    return;
+  }
   event.preventDefault();
-  closeTool();
 }
 function syncToolDialog(event) {
   const dialog = toolDialogRef.value;
@@ -1629,6 +1671,7 @@ function syncToolDialog(event) {
     textDialogRef.value?.close();
     if (visionPanelOpen.value) closeVisionPanel();
     const modal = activeTool.value !== "map" || !desktopToolMedia.matches;
+    if (modal) closeSideDisclosures();
     if (dialog.open && dialog.matches(":modal") !== modal) dialog.close();
     if (!dialog.open) {
       if (modal) dialog.showModal();
@@ -1684,6 +1727,7 @@ watch(() => route.query.tool, () => {
 watch(() => guideSafety.hold, (hold) => {
   if (!hold) return;
   interruptVoiceCapture();
+  assistExpanded.value = false;
   textExpanded.value = false;
   textInputExpanded.value = false;
   textDialogRef.value?.close();
@@ -1696,6 +1740,7 @@ watch(visionPanelOpen, async (open) => {
   const dialog = visionDialogRef.value;
   if (!dialog) return;
   if (open && !dialog.open) {
+    closeSideDisclosures();
     dialog.showModal();
     if (visionResult.value && !visionCatalog.value.items?.length) {
       const request = visionRequests.begin();
