@@ -116,8 +116,10 @@
       </section>
       <dialog ref="textDialogRef" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
         <header class="conversation-header"><div><h2 id="guide-transcript-title">文字记录</h2><p>需要时，回看讲解和参考资料。</p></div><button type="button" class="icon-button panel-dismiss" aria-label="收起文字记录" @click="closeTextPanel"><span>收起</span><GuideIcon name="close" /></button></header>
-        <label class="compact-explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
-        <label class="compact-explanation-select compact-speech-rate-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
+        <div class="conversation-settings">
+          <label class="compact-explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
+          <label class="compact-explanation-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
+        </div>
       <section class="side-card" aria-label="导游对话" :class="{ speaking: chatStore.streaming }">
         <div class="side-card-head">
           <div class="side-card-tabs" role="tablist" aria-label="对话与资料">

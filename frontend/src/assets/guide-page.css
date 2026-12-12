@@ -589,6 +589,7 @@
 /* ---------- native dialogs: tools and transcript ---------- */
 .conversation-panel,
 .tool-sheet {
+  box-sizing: border-box;
   display: none;
   padding: 0;
   margin: 0;
@@ -645,6 +646,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 12px 14px;
+  padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
   border-bottom: 1px solid var(--guide-line);
 }
 .tool-sheet-header h3 {
@@ -664,6 +666,8 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 4px 14px 14px;
+  padding-inline: max(14px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
 .icon-button {
   display: grid;
@@ -678,7 +682,7 @@
   color: var(--guide-muted);
 }
 .icon-button:hover { background: #ffffff14; color: #fff; }
-.map-task .tool-sheet-header { min-height: 52px; padding: 4px 12px; }
+.map-task .tool-sheet-header { min-height: 52px; padding-block: max(4px, env(safe-area-inset-top)) 4px; }
 .map-task .tool-sheet-body { position: relative; height: auto; overflow: hidden; padding: 0; }
 
 .conversation-header {
@@ -691,6 +695,7 @@
 }
 .conversation-header h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; letter-spacing: .03em; }
 .conversation-header p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--guide-muted); }
+.conversation-settings { flex: none; }
 .compact-explanation-select {
   display: flex;
   align-items: center;
@@ -745,6 +750,7 @@
   flex: 1;
   min-height: 0;
   padding: 18px 22px;
+  padding-bottom: max(18px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -1017,7 +1023,7 @@
   .conversation-header { padding: 16px 16px 10px; }
   .compact-explanation-select { padding-inline: 16px; }
   .side-card-head { padding-inline: 16px; }
-  .side-card-body { padding: 14px 16px; }
+  .side-card-body { padding: 14px 16px max(14px, env(safe-area-inset-bottom)); }
   .emotion-analysis { margin-inline: 16px; }
   .vision-modal-content { padding: 22px 18px; }
 }
@@ -1057,7 +1063,13 @@
     margin: 0 0 0 auto;
     border-radius: 16px 0 0 16px;
   }
-  .tool-sheet.map-task[open] { width: 100%; border-radius: 0; }
+  .tool-sheet.map-task[open] { width: 100%; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .conversation-header { padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px 12px; }
+  .conversation-header p { display: none; }
+  .conversation-settings { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 12px 6px; }
+  .compact-explanation-select { padding: 0; gap: 6px; }
+  .compact-explanation-select .guide-icon { display: none; }
+  .side-card-head { padding-inline: 12px; }
 }
 
 /* ---------- tall desktop: keep the photograph open ---------- */
