@@ -45,7 +45,7 @@
           <section class="assist-area" aria-label="讲解辅助">
             <div class="assist-actions">
               <button ref="assistTriggerRef" id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="toggleAssist"><GuideIcon name="settings" />讲解辅助<GuideIcon v-if="useCourtyardStage" name="chevron" class="assist-chevron" /></button>
-              <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
+              <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon :name="useCourtyardStage ? 'transcript' : 'book'" />文字记录</button>
             </div>
             <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
               <header v-if="useCourtyardStage && !guideSafety.hold" class="assist-panel-header"><h3>讲解辅助</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起讲解辅助" @click="closeAssist"><span>收起</span><GuideIcon name="close" /></button></header>
@@ -1490,15 +1490,20 @@ function formatConfidence(value) {
 
 // Tool navigation changes only the panel. The avatar and conversation remain mounted.
 const toolDefinitions = [
-  { id: "explore", title: "景点探索", icon: "map", component: ExploreView },
-  { id: "map", title: "实时地图", icon: "landmark", component: MapView },
-  { id: "route", title: "智能路线", icon: "route", component: RouteView },
-  { id: "quiz", title: "文化故事", icon: "book", component: QuizView },
+  { id: "explore", title: "景点探索", icon: "map", courtyardIcon: "courtyard", component: ExploreView },
+  { id: "map", title: "实时地图", icon: "landmark", courtyardIcon: "location", component: MapView },
+  { id: "route", title: "智能路线", icon: "route", courtyardIcon: "itinerary", component: RouteView },
+  { id: "quiz", title: "文化故事", icon: "book", courtyardIcon: "scroll", component: QuizView },
 ];
 const tools = computed(() => {
   const configured = new Map(touristSettings.value.modules.map((module) => [module.id, module]));
   return toolDefinitions
-    .map((tool, fallbackOrder) => ({ ...tool, ...(configured.get(tool.id) || {}), fallbackOrder }))
+    .map((tool, fallbackOrder) => ({
+      ...tool,
+      icon: useCourtyardStage.value ? tool.courtyardIcon : tool.icon,
+      ...configured.get(tool.id),
+      fallbackOrder,
+    }))
     .filter((tool) => tool.enabled !== false)
     .sort((a, b) => a.order - b.order || a.fallbackOrder - b.fallbackOrder);
 });
