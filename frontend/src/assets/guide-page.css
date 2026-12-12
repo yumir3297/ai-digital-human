@@ -288,6 +288,25 @@
   pointer-events: none;
 }
 .guide-dock > * { pointer-events: auto; width: min(100%, 640px); }
+.guide-dock > .first-question {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid #b9ccac88;
+  border-radius: 999px;
+  background: #1a2b23;
+  color: #f4f6ed;
+  font-size: 12px;
+  text-align: left;
+}
+.first-question-label { flex: none; color: #bcd2b7; }
+.first-question-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-question .guide-icon { width: 13px; height: 13px; color: #bcd2b7; }
+.first-question:hover:not(:disabled) { background: #2c4638; }
 .guide-dock.safety-active .assist-panel {
   max-height: min(360px, max(70px, calc(100dvh - 235px)));
 }

@@ -37,10 +37,15 @@
           </div>
         </div>
         <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map' }">
+          <button v-if="showFirstQuestion" type="button" class="first-question" :disabled="firstQuestionBusy" :title="firstQuestion" @click="askFirstQuestion">
+            <span class="first-question-label">可以问</span>
+            <span class="first-question-text">{{ firstQuestion }}</span>
+            <GuideIcon name="send" />
+          </button>
           <section class="assist-area" aria-label="讲解辅助">
             <div class="assist-actions">
               <button id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="assistExpanded = !assistExpanded"><GuideIcon name="settings" />讲解辅助</button>
-              <button id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
+              <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
             </div>
             <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
               <p v-if="guideSafety.hold" class="safety-hold" role="status">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
@@ -944,6 +949,15 @@ function handleQuickQuestion(question) {
   submitQuery(question);
 }
 
+function askFirstQuestion(event) {
+  if (!showFirstQuestion.value || firstQuestionBusy.value) return;
+  const hadFocus = document.activeElement === event.currentTarget;
+  handleQuickQuestion(firstQuestion.value);
+  if (hadFocus && !textExpanded.value) nextTick(() => {
+    if (document.activeElement === document.body) textTriggerRef.value?.focus({ preventScroll: true });
+  });
+}
+
 function retryLastAnswer() {
   if (guideSafety.hold) return;
   return chatStore.retryLastMessage({
@@ -961,6 +975,7 @@ function submitQuery(rawQuery, extraOptions = {}) {
   if (!value || chatStore.streaming || guideSafety.hold) {
     return;
   }
+  guideQuestionStarted.value = true;
   if (!extraOptions.forceQA && isItineraryEditIntent(value)) {
     revealItineraryConversation();
     requestItineraryProposal(value);
@@ -1498,6 +1513,8 @@ const desktopToolMedia = window.matchMedia("(min-width: 1000px) and (min-height:
 const visionDialogRef = ref(null);
 const queryInputRef = ref(null);
 const textExpanded = ref(false);
+const textTriggerRef = ref(null);
+const guideQuestionStarted = ref(false);
 const cassExpanded = ref(false);
 const assistExpanded = ref(false);
 const textInputExpanded = ref(false);
@@ -1543,6 +1560,11 @@ watch(() => [chatStore.voiceFallback, chatStore.streaming, chatStore.errorMessag
   if (!streaming && (fallback || error) && !guideSafety.hold) textExpanded.value = true;
 });
 const inputBusy = computed(() => chatStore.streaming || speechListening.value || isRecording.value || transcribing.value);
+const firstQuestion = computed(() => touristSettings.value.quick_questions.find(question => question.trim())?.trim());
+const showFirstQuestion = computed(() => useCourtyardStage.value && firstQuestion.value && !guideQuestionStarted.value
+  && !chatStore.messages.some(message => message.role === "user") && !guideSafety.hold && !activeTool.value
+  && !assistExpanded.value && !textExpanded.value && !textInputExpanded.value && !visionPanelOpen.value);
+const firstQuestionBusy = computed(() => inputBusy.value || voiceCaptureStarting.value || showConfirmBar.value || audioPlayer.isPlaying.value);
 const visitorConfig = useVisitorConfig({
   isIdle: () => !inputBusy.value
     && !audioPlayer.isPlaying.value

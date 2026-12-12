@@ -58,3 +58,32 @@ CSV 中的 CPU 提交时长不等于 GPU 帧时间；移动模拟结果不能替
 半身版仍未达到总分及光影、融合目标；本轮调整的是构图与音乐入口。
 
 同一台 M5 Mac、Chrome Headless，开启音乐与动画复测：桌面 60.52 秒、移动模拟 60.55 秒，平均均为 60.00 FPS，帧间隔 P95 分别为 17.4 和 17.3 ms。[桌面 CSV](measurements/portrait-active-desktop.csv) · [移动模拟 CSV](measurements/portrait-active-mobile.csv)。手机实机未测。
+
+## 首访提问与人物光影
+
+[竖屏](screenshots/starter-mobile.png) · [桌面](screenshots/starter-desktop.png) · [短横屏](screenshots/starter-landscape.png) · [窄屏](screenshots/starter-narrow.png) · [同机位光影对照（左旧右新）](screenshots/lighting-comparison.jpg)
+
+### 需求与实现
+
+- 参考 [National Gallery 虚拟导览](https://www.nationalgallery.org.uk/visiting/virtual-tours) 的任务式入口和 [Material 3 Chips](https://m3.material.io/components/chips/overview) 的建议标签。园林页只给一条可直接发出的示例，使用现有青绿控件配色、低于语音主键的视觉权重，复用原生按钮和现有常用提问链路。
+- 读取「展示素材 → 常用提问」中第一条非空配置。无问题就不显示；用户开始提问后收起。输入框、工具或记录面板打开时隐藏；录音、识别或讲解占用时不能发送；安全暂停时隐藏。键盘激活后焦点转到「文字记录」或由已有对话框接管。保持原请求、路线确认、文字记录和错误回退逻辑。
+- 人物光影对照固定相机和姿态。降低环境填充与发边高光，拉开脸颊亮暗，保留眼、眉、口材质和口型。设置只用于默认实拍园林，Legacy 恢复旧材质。
+
+### 独立视觉复核
+
+两组复核都看到发边更收敛、眼口仍可见；面部光向改善细微，人物与背景树荫尚未完全融合。「可以问」未抢语音主键，但竖屏已有多层操作，标签与辅助按钮略密。
+
+| 评审 | 视口 | 构图 | 光影 | 融合 | 层级 | 总分 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| MiniMax M4 | 桌面 | 21 | 17 | 17 | 21 | 76 |
+| MiniMax M4 | 竖屏 | 20 | 18 | 18 | 20 | 76 |
+| Claude Haiku 5.5 | 桌面 | 20 | 17 | 18 | 21 | 76 |
+| Claude Haiku 5.5 | 竖屏 | 21 | 18 | 19 | 22 | 80 |
+
+视觉 85/100、光影和融合各 20/25 的目标仍未达到。独立评分基于截图，不能替代动态观感。
+
+### 功能验收
+
+Chrome 四视口检查通过；浏览器固定响应验证了后台配置顺序与空项、80 字长问题、安全暂停、手动提问后收起、键盘单次发送与焦点回落、答复可在文字记录查看、接口失败回退，以及管理员背景和 Legacy。既有布局、语音口型、音乐和虚拟麦克风安全暂停通过回归；游客端与管理员端均构建通过。真实后端和手机实机未验收；无新增素材采购。
+
+同一台 M5 Mac、Chrome Headless，开启音乐与动画：桌面 60.57 秒、移动模拟 60.67 秒，平均均为 60.00 FPS，帧间隔 P95 分别为 17.4 和 18.3 ms。[桌面 CSV](measurements/starter-active-desktop.csv) · [移动模拟 CSV](measurements/starter-active-mobile.csv)。

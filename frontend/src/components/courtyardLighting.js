@@ -3,10 +3,10 @@ import * as THREE from 'three';
 const originalMaterialValues = new WeakMap();
 const materialTuning = {
   SKIN: {
-    toony: 0.7,
-    shiftMin: -0.16,
-    shiftMax: 0.07,
-    matcap: 0.55,
+    toony: 0.53,
+    shiftMin: -0.23,
+    shiftMax: -0.06,
+    matcap: 0.39,
     rim: 0.45,
     emissive: 0.7,
   },
@@ -14,9 +14,9 @@ const materialTuning = {
     toony: 0.58,
     shiftMin: -0.08,
     shiftMax: 0.08,
-    matcap: 0.12,
-    rim: 0.25,
-    emissive: 0.12,
+    matcap: 0.065,
+    rim: 0.11,
+    emissive: 0.085,
   },
   CLOTH: {
     toony: 0.84,
@@ -29,13 +29,13 @@ const materialTuning = {
 };
 
 export function addCourtyardLights(scene) {
-  const hemisphere = new THREE.HemisphereLight(0xe8f1ec, 0x827b6a, 0.69);
+  const hemisphere = new THREE.HemisphereLight(0xe4efe7, 0x827b6a, 0.52);
   scene.add(hemisphere);
 
-  // A warm, distinctly left-front key with broad hemispheric and frontal fill.
-  const key = new THREE.DirectionalLight(0xfff0dc, 1.75);
+  // Light from the bright path at camera left; keep the shaded side readable.
+  const key = new THREE.DirectionalLight(0xfff0dc, 1.78);
   key.target.position.y = -0.8;
-  key.position.set(-3.7, 7, 4.2);
+  key.position.set(-5.1, 5.8, 3.5);
   key.castShadow = true;
   key.shadow.mapSize.set(512, 512);
   key.shadow.camera.left = -3.5;
@@ -49,11 +49,11 @@ export function addCourtyardLights(scene) {
   scene.add(key.target);
   scene.add(key);
 
-  const fill = new THREE.DirectionalLight(0xe0ebf1, 0.22);
+  const fill = new THREE.DirectionalLight(0xe0ebf1, 0.15);
   fill.position.set(3.2, 2.6, 4.5);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0xd6e0e5, 0.07);
+  const rim = new THREE.DirectionalLight(0xd6e0e5, 0.035);
   rim.position.set(2.5, 3.5, -4);
   scene.add(rim);
   return () => key.shadow.dispose();
@@ -121,8 +121,8 @@ export function tuneCourtyardMaterials(vrm, enabled) {
       material.matcapFactor.copy(values.matcapFactor).multiplyScalar(tuning.matcap);
     }
     if (values.shadeColorFactor && category === 'SKIN') {
-      const softWarmShade = new THREE.Color(0xeed4c2);
-      material.shadeColorFactor.copy(values.shadeColorFactor).lerp(softWarmShade, 0.12);
+      const warmShade = new THREE.Color(0xcbb3a6);
+      material.shadeColorFactor.copy(values.shadeColorFactor).lerp(warmShade, 0.24);
     }
     if (values.emissive) {
       material.emissive.copy(values.emissive).multiplyScalar(tuning.emissive);
