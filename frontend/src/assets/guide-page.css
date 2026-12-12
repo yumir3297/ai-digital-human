@@ -625,19 +625,23 @@
   max-height: 88dvh;
 }
 @media (min-width: 1000px) and (min-height: 650px) {
+  .guide-layout { --map-assist-width: 345px; }
   .tool-sheet.map-task[open]:not(:modal) {
     position: absolute;
     inset: 0 16px auto auto;
-    z-index: 4;
-    width: min(720px, calc(100vw - 40px));
+    z-index: 6;
+    width: min(720px, calc(100% - var(--map-assist-width) - 56px));
     height: calc(100% - 190px);
     max-height: none;
     margin: 0;
   }
-  .guide-dock.map-active > .assist-area {
-    width: min(345px, calc(100vw - 40px));
+  .guide-dock.map-active > * {
+    width: var(--map-assist-width);
     margin-right: auto;
   }
+  .guide-dock.map-active :is(.tool-dock button, .image-btn, .keyboard-btn) { flex-direction: column; gap: 4px; }
+  .guide-dock.map-active .tool-dock button { padding-inline: 4px; }
+  .guide-dock.map-active :is(.image-btn, .keyboard-btn) { min-width: 64px; }
 }
 .tool-sheet-header {
   flex: 0 0 auto;

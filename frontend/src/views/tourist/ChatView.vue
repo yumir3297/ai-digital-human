@@ -1264,8 +1264,7 @@ function dismissConfirmBar() {
   recorderError.value = "";
   transcriptionCandidates.value = [];
   pendingVoiceContext.value = null;
-  textInputExpanded.value = true;
-  nextTick(() => queryInputRef.value?.focus());
+  openTextInput();
 }
 
 function confirmAndSubmit() {
@@ -1542,9 +1541,14 @@ const narrationSummary = computed(() => {
   return message ? message.content.replace(/[#*`>]/g, "").replace(/\[证据[^\]]*\]/g, "").slice(0, 120) : "";
 });
 function toggleTextInput() {
-  if (!textInputExpanded.value) closeSideDisclosures();
-  textInputExpanded.value = !textInputExpanded.value;
-  if (textInputExpanded.value) nextTick(() => queryInputRef.value?.focus());
+  if (textInputExpanded.value) textInputExpanded.value = false;
+  else openTextInput();
+}
+function openTextInput() {
+  if (guideSafety.hold) return;
+  closeSideDisclosures();
+  textInputExpanded.value = true;
+  nextTick(() => queryInputRef.value?.focus());
 }
 function toggleTextPanel() {
   if (activeTool.value) setTool(null);
@@ -1648,15 +1652,16 @@ function closeTool() {
   }).catch(() => {});
 }
 function handlePanelEscape(event) {
-  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog:modal")) return;
-  if (serviceMenuRef.value?.open) {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || document.querySelector("dialog:modal")) return;
+  const composer = event.target.closest?.(".composer");
+  if (textInputExpanded.value && composer) {
+    textInputExpanded.value = false;
+    composer.querySelector(".keyboard-btn")?.focus();
+  } else if (serviceMenuRef.value?.open) {
     closeServiceMenu();
     serviceMenuRef.value.querySelector("summary")?.focus();
   } else if (assistExpanded.value && !guideSafety.hold && (!activeTool.value || event.target.closest?.(".assist-area"))) {
     closeAssist();
-  } else if (textInputExpanded.value && event.target.closest?.(".composer")) {
-    textInputExpanded.value = false;
-    event.target.closest(".composer").querySelector(".keyboard-btn")?.focus();
   } else if (toolDialogRef.value?.open) {
     closeTool();
   } else {
