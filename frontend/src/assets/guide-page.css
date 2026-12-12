@@ -1096,6 +1096,13 @@
 .tourist-page.courtyard-stage .guide-presence { background: #edf1edd9; color: #40514a; }
 .tourist-page.courtyard-stage .presence-dot.ready { background: #315d50; }
 .tourist-page.courtyard-stage .avatar-stage { mask-image: none; -webkit-mask-image: none; }
+/* Fade only the portrait's lower edge; keep subtitles and controls sharp. */
+.tourist-page.courtyard-stage .avatar-stage > .three-wrapper {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - clamp(36px, 11dvh, 100px)), transparent);
+}
+@media (min-width: 1000px) and (min-height: 521px) and (orientation: landscape) {
+  .tourist-page.courtyard-stage .avatar-stage { right: 10%; }
+}
 .tourist-page.courtyard-stage .safety-hold { background: #fff4e3f2; border-color: #c99a5e80; color: #6b4a19; }
 .tourist-page.courtyard-stage .assist-toggle,
 .tourist-page.courtyard-stage .tool-dock button,

@@ -1528,9 +1528,10 @@ function resizeRenderer() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, getMaxPixelRatio()));
   renderer.setSize(width, height, false);
   if (courtyardStageGroup?.visible) {
-    const desktop = window.innerWidth > 767;
-    camera.position.set(0, 1.15 + props.cameraOffsetY, desktop ? 9.85 : 8.75);
-    camera.lookAt(0, (desktop ? 0.11 : 0.16) + props.cameraOffsetY, 0);
+    // Keep an eye-level portrait perspective, with more room for hands on narrow screens.
+    const distance = THREE.MathUtils.clamp(4.65 / (width / height), 5, 6.05);
+    camera.position.set(0, 1.52 + props.cameraOffsetY, distance);
+    camera.lookAt(0, 1.13 + props.cameraOffsetY, 0);
   }
   camera.aspect = width / height;
   camera.updateProjectionMatrix();

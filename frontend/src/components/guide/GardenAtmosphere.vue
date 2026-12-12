@@ -1,25 +1,24 @@
 <template>
-  <div class="garden-control">
-    <audio
-      ref="audioRef"
-      loop
-      preload="none"
-      class="garden-audio"
-      @error="handleAudioError"
-    ></audio>
-    <button
-      type="button"
-      class="garden-toggle"
-      :aria-pressed="optedIn"
-      :disabled="blocked && !optedIn"
-      @click="toggleAmbience"
-    >
-      <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 14V5l8-2v9M8 14a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Zm8-2a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Z" /></svg>
-      <span>园林音乐</span>
-      <small aria-hidden="true">{{ optedIn ? (blocked ? '暂歇' : '开') : '关' }}</small>
-    </button>
-    <p v-if="statusText" class="garden-status" role="status" aria-live="polite">{{ statusText }}</p>
-  </div>
+  <Teleport to="#guide-header-actions">
+    <div class="garden-control">
+      <audio ref="audioRef" loop preload="none" class="garden-audio" @error="handleAudioError"></audio>
+      <button
+        type="button"
+        class="garden-toggle"
+        aria-label="园林音乐"
+        :aria-pressed="optedIn"
+        :title="optedIn ? (blocked ? '园林音乐暂歇' : '关闭园林音乐') : '开启园林音乐'"
+        :disabled="blocked && !optedIn"
+        @click="toggleAmbience"
+      >
+        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M8 14V5l8-2v9M8 14a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Zm8-2a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Z" />
+          <path v-if="!optedIn || blocked" d="m3 3 14 14" />
+        </svg>
+      </button>
+      <p v-if="statusText" class="garden-status" role="status" aria-live="polite">{{ statusText }}</p>
+    </div>
+  </Teleport>
 
   <div v-if="showButterfly" class="garden-butterfly" aria-hidden="true">
     <svg viewBox="0 0 24 18" focusable="false">
@@ -135,17 +134,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .garden-control {
-  position: absolute;
-  top: calc(clamp(66px, 8.5vh, 96px) + 84px);
-  left: clamp(16px, 3vw, 44px);
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  width: max-content;
-  max-width: min(240px, 52vw);
-  pointer-events: none;
+  position: relative;
+  order: -1;
+  margin: -7px -9px -7px -8px;
 }
 
 .garden-audio {
@@ -153,32 +144,21 @@ onBeforeUnmount(() => {
 }
 
 .garden-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
   min-height: 44px;
-  pointer-events: auto;
-  appearance: none;
-  margin: 0;
-  padding: 6px 10px;
-  border: 1px solid #ffffff3d;
-  border-radius: 6px;
-  background: #0b1710e8;
-  color: #f4f8f0;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1.3;
-  letter-spacing: 0.02em;
-  text-align: left;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #d0d9ce;
   cursor: pointer;
-  box-shadow: 0 2px 10px #00000040;
 }
-.garden-toggle small { color: #d3dccc; font-size: 11px; }
-.garden-toggle[aria-pressed="true"] { border-color: #b5cdb4; }
+.garden-toggle[aria-pressed="true"] { color: #d9edb9; }
 
 .garden-toggle:hover:not(:disabled) {
-  background: #16281ceb;
-  border-color: #ffffff66;
+  background: #ffffff16;
 }
 
 .garden-toggle:focus-visible {
@@ -192,7 +172,11 @@ onBeforeUnmount(() => {
 }
 
 .garden-status {
-  pointer-events: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: 180px;
   margin: 0;
   padding: 4px 7px;
   border-radius: 5px;
@@ -268,23 +252,10 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
-  .garden-control {
-    top: 84px;
-    left: 14px;
-    max-width: 60vw;
-  }
   .garden-butterfly { left: auto; right: -28px; top: 21%; width: 16px; height: 12px; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  .garden-control {
-    top: 46px;
-    left: 12px;
-  }
-  .garden-toggle {
-    padding: 5px 8px;
-    font-size: 11px;
-  }
   .garden-butterfly {
     left: 35%;
     right: auto;

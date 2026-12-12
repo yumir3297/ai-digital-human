@@ -3,7 +3,7 @@
     <div v-if="!useCourtyardStage && (!visitorConfig.loading.value || forceLegacyStage)" class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: scenicBgUrl }"></div></div>
     <header class="guide-header">
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
-      <div class="header-actions">
+      <div class="header-actions" id="guide-header-actions">
         <span v-if="weatherCaption" class="header-weather" :title="weatherColorLabel || undefined"><i class="weather-color-dot" :style="{ background: scenicColor.hex }" aria-hidden="true"></i>{{ weatherCaption }}<template v-if="weatherColorLabel">&nbsp;·&nbsp;{{ weatherColorLabel }}</template></span>
         <details class="service-menu">
           <summary aria-label="景区服务"><GuideIcon name="headphones" /><span>景区服务</span></summary>

@@ -35,3 +35,26 @@ Apple M5、Chrome Headless（ANGLE / Apple Metal），本地 Vite 与固定游�
 | 移动模拟 390×844，DPR 3 | 60.67 s | 60.00 | 18.2 ms | [CSV](measurements/atmosphere-active-mobile.csv) · [摘要](measurements/atmosphere-active-mobile.json) |
 
 CSV 中的 CPU 提交时长不等于 GPU 帧时间；移动模拟结果不能替代低端手机实机验收。
+
+## 半身构图与收起音乐入口
+
+[桌面 1440×900](screenshots/portrait-desktop.png) · [竖屏 390×844](screenshots/portrait-mobile.png) · [窄屏 320×568](screenshots/portrait-narrow.png) · [短横屏 844×390](screenshots/portrait-landscape.png)
+
+默认园林用接近平视的半身镜头，保留头肩、表情和腰部衣饰，上裙在操作区前淡出。桌面人物中心落在约 45% 屏宽，右侧留给月洞门；竖屏居中，窄屏按舞台宽高比拉远镜头，为肩部和动作留出空间；短横屏沿用左操作、右人物。裁切与淡出只作用于 3D 舞台，字幕保持清晰。管理员背景和 `?stage=legacy` 维持原镜头。
+
+音乐缩为右上角的小音符，保留 44×44 CSS 像素热区、键盘焦点、屏幕阅读器名称与开关状态。初次不加载音频，以及播放中暂停、恢复和失败提示的规则保持不变。
+
+四种视口已截图检查；音乐请求、开关与恢复，减少动态效果、管理员背景、Legacy 往返、讲解口型和安全暂停的浏览器回归均通过。游客端与管理员端构建通过。
+
+两组独立复核认可眼部附近的构图位置，均认为竖屏双臂与屏边的留白有限。桌面对人物大小的意见相反。最终保留平视腰部构图，优先保证表情与口型清楚，并让月洞门、姓名及操作区分别保有空间。
+
+| 半身版评分 | 构图 | 光影 | 融合 | 控件层级 | 总分 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| MiniMax M4 · 桌面 | 20 | 17 | 16 | 20 | 73 |
+| MiniMax M4 · 竖屏 | 19 | 17 | 16 | 20 | 72 |
+| Claude Haiku 5.5 · 桌面 | 19 | 17 | 16 | 18 | 70 |
+| Claude Haiku 5.5 · 竖屏 | 15 | 16 | 15 | 17 | 63 |
+
+半身版仍未达到总分及光影、融合目标；本轮调整的是构图与音乐入口。
+
+同一台 M5 Mac、Chrome Headless，开启音乐与动画复测：桌面 60.52 秒、移动模拟 60.55 秒，平均均为 60.00 FPS，帧间隔 P95 分别为 17.4 和 17.3 ms。[桌面 CSV](measurements/portrait-active-desktop.csv) · [移动模拟 CSV](measurements/portrait-active-mobile.csv)。手机实机未测。
