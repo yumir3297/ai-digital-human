@@ -23,6 +23,7 @@
         <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
       <section class="guide-scene" aria-label="数字人导游">
+        <GardenAtmosphere v-if="useCourtyardStage" :blocked="guideSafety.hold || inputBusy || voiceCaptureStarting || audioPlayer.isPlaying.value" />
         <div class="scene-heading">
           <h1>{{ avatarDisplayName }}</h1>
           <span>{{ avatarDisplaySubtitle }}</span>
@@ -313,6 +314,7 @@ import AvatarDisplay from "../../components/AvatarDisplay.vue";
 import GuideIcon from "../../components/GuideIcon.vue";
 import OfflineEntryPrompt from "../../components/OfflineEntryPrompt.vue";
 import GuideContextStatus from "../../components/guide/GuideContextStatus.vue";
+import GardenAtmosphere from "../../components/guide/GardenAtmosphere.vue";
 import ExploreView from "./ExploreView.vue";
 import MapView from "./MapView.vue";
 import RouteView from "./RouteView.vue";

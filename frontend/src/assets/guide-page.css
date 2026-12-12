@@ -1212,3 +1212,35 @@
   .tourist-page.courtyard-stage .assist-panel,
   .tourist-page.courtyard-stage .query-form { background: #edf1edf7; }
 }
+
+/* Repeated shapes identify related actions even when color differences are subtle. */
+.tourist-page.courtyard-stage .tool-dock button {
+  border-radius: 9px;
+  border-color: #a9c9b381;
+  background: #19372e;
+}
+.tourist-page.courtyard-stage .tool-dock button .guide-icon { color: #b9ddc8; }
+.tourist-page.courtyard-stage .tool-dock button:hover:not(:disabled) { background: #294b40; }
+.tourist-page.courtyard-stage .tool-dock button.active {
+  border-color: #dcecdf;
+  background: #d7e6d8;
+  color: #19372e;
+}
+.tourist-page.courtyard-stage .tool-dock button.active .guide-icon { color: inherit; }
+.tourist-page.courtyard-stage .assist-toggle {
+  border-color: #d7bd8c92;
+  background: #332d22;
+  color: #fff0d4;
+}
+.tourist-page.courtyard-stage .assist-toggle:hover,
+.tourist-page.courtyard-stage .assist-toggle[aria-expanded="true"] { background: #4b4030; }
+.tourist-page.courtyard-stage :is(.image-btn, .keyboard-btn) {
+  border-radius: 15px;
+  border-color: #c5cbc0a0;
+  background: #242d2b;
+}
+.tourist-page.courtyard-stage :is(.image-btn, .keyboard-btn):hover:not(:disabled),
+.tourist-page.courtyard-stage .keyboard-btn[aria-expanded="true"] {
+  background: #d7e0db;
+  color: #26332f;
+}

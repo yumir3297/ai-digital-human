@@ -1,5 +1,7 @@
 # 全幅导览页：设计与验收
 
+园林音乐、蝴蝶与按钮分组的后续验收见[园林氛围与按钮分组](GARDEN_ATMOSPHERE_REVIEW.md)。
+
 ## 开发流程
 
 1. 固定实拍庭院版作为基线：[桌面](screenshots/garden-v2-desktop.png)、[竖屏](screenshots/garden-v2-mobile.png)。用同组截图分别请 MiniMax M4 和 Claude 审查布局、控件、文字、人物与园林融合。
