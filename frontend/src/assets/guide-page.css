@@ -304,7 +304,7 @@
   text-align: left;
 }
 .first-question-label { flex: none; color: #bcd2b7; }
-.first-question-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-question-text { min-width: 0; overflow-wrap: anywhere; }
 .first-question .guide-icon { width: 13px; height: 13px; color: #bcd2b7; }
 .first-question:hover:not(:disabled) { background: #2c4638; }
 .guide-dock.safety-active .assist-panel {

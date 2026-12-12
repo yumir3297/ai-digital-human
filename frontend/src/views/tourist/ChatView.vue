@@ -37,7 +37,7 @@
           </div>
         </div>
         <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map' }">
-          <button v-if="showFirstQuestion" type="button" class="first-question" :disabled="firstQuestionBusy" :title="firstQuestion" @click="askFirstQuestion">
+          <button v-if="showFirstQuestion" ref="firstQuestionRef" type="button" class="first-question" :disabled="firstQuestionBusy" @click="askFirstQuestion">
             <span class="first-question-label">可以问</span>
             <span class="first-question-text">{{ firstQuestion }}</span>
             <GuideIcon name="send" />
@@ -48,7 +48,7 @@
               <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon name="book" />文字记录</button>
             </div>
             <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
-              <p v-if="guideSafety.hold" class="safety-hold" role="status">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
+              <p v-if="guideSafety.hold" ref="safetyHoldRef" class="safety-hold" role="status" tabindex="-1">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
               <button v-else class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded"><GuideIcon name="settings" /><span>情境导览</span></button>
               <GuideContextStatus v-show="cassExpanded || guideSafety.hold" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
               <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
@@ -949,13 +949,9 @@ function handleQuickQuestion(question) {
   submitQuery(question);
 }
 
-function askFirstQuestion(event) {
+function askFirstQuestion() {
   if (!showFirstQuestion.value || firstQuestionBusy.value) return;
-  const hadFocus = document.activeElement === event.currentTarget;
   handleQuickQuestion(firstQuestion.value);
-  if (hadFocus && !textExpanded.value) nextTick(() => {
-    if (document.activeElement === document.body) textTriggerRef.value?.focus({ preventScroll: true });
-  });
 }
 
 function retryLastAnswer() {
@@ -1514,6 +1510,8 @@ const visionDialogRef = ref(null);
 const queryInputRef = ref(null);
 const textExpanded = ref(false);
 const textTriggerRef = ref(null);
+const firstQuestionRef = ref(null);
+const safetyHoldRef = ref(null);
 const guideQuestionStarted = ref(false);
 const cassExpanded = ref(false);
 const assistExpanded = ref(false);
@@ -1672,6 +1670,13 @@ async function handleToolQuestion(payload) {
   submitQuery(payload.query, { displayQuery: payload.query });
   closeTool();
 }
+watch(showFirstQuestion, async (visible) => {
+  if (visible || document.activeElement !== firstQuestionRef.value) return;
+  await nextTick();
+  if (document.activeElement !== document.body || textExpanded.value || activeTool.value || visionPanelOpen.value) return;
+  const target = guideSafety.hold ? safetyHoldRef.value : textTriggerRef.value;
+  target?.focus({ preventScroll: true });
+});
 watch(activeTool, () => nextTick(syncToolDialog));
 watch(() => route.query.tool, () => {
   if (guideSafety.hold) syncToolDialog();
