@@ -17,8 +17,8 @@
         <button type="button" class="cass-generate" @click="selectedSpotCode = nearbySpot.spot.spot_code">按位置选择附近景点：{{ nearbySpot.spot.title }}（约 {{ Math.round(nearbySpot.distanceM) }} 米）</button>
         <small>仅使用新鲜、精度合格的真实定位和带依据的已发布坐标；这是讲解候选，不证明已经到场。</small>
       </div>
-      <label class="cass-budget">兴趣主题
-        <select v-model="interests" multiple aria-label="选择兴趣主题"><option value="history">历史</option><option value="nature">自然</option><option value="architecture">建筑</option><option value="culture">文化</option><option value="family">亲子</option><option value="photography">摄影</option><option value="food">饮食</option></select>
+      <label class="cass-budget">讲解侧重点（可选）
+        <select v-model="interest" aria-label="选择讲解侧重点"><option value="">不指定，按当前景点组织讲解</option><option value="history">历史脉络</option><option value="nature">自然观察</option><option value="architecture">建筑空间</option><option value="culture">文化含义</option><option value="family">亲子观察</option><option value="photography">拍摄视角</option><option value="food">饮食体验</option></select>
       </label>
       <div class="cass-actions">
         <button v-if="state.status === 'off'" type="button" @click="enable">开启情境导览</button>
@@ -70,7 +70,8 @@ const emit = defineEmits(["interrupt", "ask", "proposal"]);
 const { bootstrap, state, result, busy, error, enable: start, assess: request, stop: halt, dispatch, safety, fetchCurrentBootstrap } = useGuideContext();
 const minutes = ref(45);
 const selectedSpotCode = ref("");
-const interests = ref([]);
+// 一个可选侧重点即可，不把游客交互变成规则配置表。
+const interest = ref("");
 const showSos = ref(false);
 const hasAcknowledgedSafety = ref(false);
 const demoStage = ref("idle");
@@ -100,7 +101,7 @@ const narrationRequest = computed(() => {
   return buildAdaptiveNarrationRequest({
     decision: result.value?.decision,
     spot: selectedSpot.value,
-    interests: interests.value,
+    interests: interest.value ? [interest.value] : [],
     remainingMinutes: minutes.value,
     simulated: result.value?.simulated,
     weatherAdaptation: result.value?.weather_adaptation,
@@ -126,7 +127,7 @@ watch(() => props.mapActive, (active) => dispatch({ type: "map_active", active }
 watch([
   minutes,
   selectedSpotCode,
-  interests,
+  interest,
   () => props.tour?.id,
   () => props.tour?.version,
   () => props.tour?.progress?.progress_version,
@@ -190,7 +191,7 @@ async function enable() {
 }
 async function assess() {
   await request({
-    preferences: { remaining_minutes: minutes.value, proactive_enabled: true, interests: interests.value },
+    preferences: { remaining_minutes: minutes.value, proactive_enabled: true, interests: interest.value ? [interest.value] : [] },
     spot_code: selectedSpot.value?.spot_code || null,
     published_revision_id: selectedSpot.value?.published_revision_id || null,
     catalog_digest: bootstrap.value?.catalog_digest || null,

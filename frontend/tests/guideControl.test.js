@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 
 import {
   buildAdaptiveNarrationRequest,
@@ -79,4 +80,12 @@ test("旧参数形状仍可用，多余行程/目录参数不会进入请求", (
     weather_adaptation: null,
     simulated: false,
   });
+});
+
+test("页面将情境讲解控制传递到聊天 store，store 序列化为 guide_control", async () => {
+  const view = await readFile(new URL("../src/views/tourist/ChatView.vue", import.meta.url), "utf8");
+  const store = await readFile(new URL("../src/stores/chat.js", import.meta.url), "utf8");
+  assert.match(view, /guideControl:\s*payload\.guide_control\s*\|\|\s*null/);
+  assert.match(view, /guideControl:\s*extraOptions\.guideControl\s*\|\|\s*null/);
+  assert.match(store, /guide_control:\s*options\.guideControl\s*\|\|\s*null/);
 });

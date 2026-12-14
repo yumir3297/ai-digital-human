@@ -106,6 +106,7 @@
           </form>
           <div class="composer-actions">
             <button type="button" class="image-btn" :disabled="inputBusy || guideSafety.hold" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
+            <button type="button" class="image-btn checkin-trigger" :disabled="inputBusy || guideSafety.hold" @click="openCheckin"><GuideIcon name="camera" /><span>拍照打卡</span></button>
             <button v-if="chatStore.streaming || audioPlayer.isPlaying.value || mapNarrationActive" type="button" class="voice-primary stop-primary" @click="stopAudioOutput"><span class="stop-square"></span><span>停止讲解</span></button>
             <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || voiceCaptureStarting || !voiceSupported || guideSafety.hold" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceCaptureStarting ? '正在开启麦克风…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
             <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" :disabled="guideSafety.hold" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
@@ -309,6 +310,7 @@
         </div>
       </div>
     </dialog>
+    <CheckinCapture ref="checkinRef" :brand-name="touristSettings.brand_name" :guide-name="avatarDisplayName" :spots="scenicSpots" />
     <OfflineEntryPrompt />
   </section>
 </template>
@@ -323,6 +325,7 @@ import GuideIcon from "../../components/GuideIcon.vue";
 import OfflineEntryPrompt from "../../components/OfflineEntryPrompt.vue";
 import GuideContextStatus from "../../components/guide/GuideContextStatus.vue";
 import GardenAtmosphere from "../../components/guide/GardenAtmosphere.vue";
+import CheckinCapture from "../../components/CheckinCapture.vue";
 import ExploreView from "./ExploreView.vue";
 import MapView from "./MapView.vue";
 import RouteView from "./RouteView.vue";
@@ -360,6 +363,7 @@ import { getSessionId, useChatStore } from "../../stores/chat";
 import { useInteractionStore } from "../../stores/interaction";
 import { readSpeechRate, SPEECH_RATE_OPTIONS, writeSpeechRate } from "../../utils/speechRatePreference";
 import { createChatReplayController } from "../../utils/chatReplay";
+import { scenicSpots } from "../../constants/touristCatalog.js";
 
 const router = useRouter();
 const route = useRoute();
@@ -741,6 +745,18 @@ async function toggleVisionPanel() {
   }
 }
 
+async function openCheckin() {
+  if (guideSafety.hold || inputBusy.value) return;
+  if (activeTool.value) await setTool(null);
+  if (guideSafety.hold || inputBusy.value) return;
+  if (visionPanelOpen.value) closeVisionPanel();
+  textExpanded.value = false;
+  textDialogRef.value?.close();
+  closeSideDisclosures();
+  checkinRef.value?.open();
+  avatar.triggerAction("look_around");
+}
+
 function scrollToBottom() {
   nextTick(() => {
     const el = messageListRef.value;
@@ -1004,6 +1020,7 @@ function submitQuery(rawQuery, extraOptions = {}) {
   try {
     chatStore.sendMessage(finalQuery, interactionStore.selectionPayload, {
       audience: explanationLevel.value,
+      guideControl: extraOptions.guideControl || null,
       ttsConfig: buildChatTtsConfig({
         modelKey: avatarConfig.value.modelKey,
         voiceType: avatarConfig.value.voiceType,
@@ -1524,6 +1541,7 @@ const toolDialogRef = ref(null);
 const toolHeadingRef = ref(null);
 const desktopToolMedia = window.matchMedia("(min-width: 1000px) and (min-height: 650px)");
 const visionDialogRef = ref(null);
+const checkinRef = ref(null);
 const queryInputRef = ref(null);
 const textExpanded = ref(false);
 const textTriggerRef = ref(null);
@@ -1751,6 +1769,7 @@ watch(() => route.query.tool, () => {
 });
 watch(() => guideSafety.hold, (hold) => {
   if (!hold) return;
+  checkinRef.value?.close();
   interruptVoiceCapture();
   assistExpanded.value = false;
   textExpanded.value = false;

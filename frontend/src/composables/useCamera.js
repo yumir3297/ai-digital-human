@@ -13,6 +13,7 @@ export function useCamera() {
   const error = ref("");
   const videoRef = ref(null);
   const streamRef = shallowRef(null);
+  let generation = 0;
 
   function bindVideo(element) {
     videoRef.value = element;
@@ -24,6 +25,8 @@ export function useCamera() {
 
   async function start() {
     if (isActive.value) return true;
+    if (isStarting.value) return false;
+    const requestGeneration = ++generation;
     error.value = "";
     if (!isSupported.value) {
       error.value = "当前浏览器不支持摄像头调用，请改用上传图片。";
@@ -39,6 +42,10 @@ export function useCamera() {
         },
         audio: false,
       });
+      if (requestGeneration !== generation) {
+        stream.getTracks().forEach((track) => track.stop());
+        return false;
+      }
       streamRef.value = stream;
       isActive.value = true;
       if (videoRef.value) {
@@ -51,6 +58,7 @@ export function useCamera() {
       }
       return true;
     } catch (err) {
+      if (requestGeneration !== generation) return false;
       error.value = cameraErrorMessage(err);
       stop();
       return false;
@@ -60,6 +68,7 @@ export function useCamera() {
   }
 
   function stop() {
+    generation += 1;
     const stream = streamRef.value;
     if (stream) {
       stream.getTracks().forEach((track) => {
