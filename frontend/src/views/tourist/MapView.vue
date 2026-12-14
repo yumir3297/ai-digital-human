@@ -121,7 +121,7 @@ import { scenicSpots, PRESET_ROUTES } from "../../constants/touristCatalog";
 import { LINGSHAN_CENTER, MAP_ZONES, SPOT_COORDS, ROUTE_ALIASES } from "../../constants/mapSpots";
 import { useAudioPlayer } from "../../composables/useAudioPlayer";
 import { useGeolocation, demoNarrationPosition, canFinishNarration } from "../../composables/useGeolocation";
-import { useNarration } from "../../composables/useNarration";
+import { useNarration, registerNarrationStop } from "../../composables/useNarration";
 import { speechText } from "../../constants/narration";
 import { fetchSpotNarration } from "../../api/narration";
 import { fetchItineraryCatalog } from "../../api/itinerary";
@@ -354,6 +354,7 @@ const narrationLoading = ref(false);
 const narrationDegraded = ref(false);
 const walking = ref(false);
 let narrateTimer = null;
+let unregisterNarrationStop = null;
 let mapToolActive = false;
 let activeNarrationSession = null;
 
@@ -387,12 +388,15 @@ const narrationIsPlaying = computed(() => Boolean(
 
 function claimNarrationSession() {
   let session;
-  session = audio.claimPlayback("map-narration", () => {
+  session = audio.claimPlayback("map-narration", (reason) => {
     if (activeNarrationSession?.id !== session.id) return;
     activeNarrationSession = null;
     narrationLoading.value = false;
     narrationProgress.value = 0;
-    narration.status.value = "idle";
+    // 全局“停止讲解”以 user-stop 到达时，同时清空排队并抑制本轮自动重播。
+    // completed / visitor-input / pending-timeout / replaced 保持各自语义。
+    if (reason === "user-stop") narration.stop();
+    else narration.status.value = "idle";
   });
   activeNarrationSession = session;
   return session;
@@ -426,7 +430,7 @@ async function playNarration(spot, { automatic = false } = {}) {
 
   if (!request.isCurrent() || activeNarrationSession?.id !== playbackSession.id) return;
   if (automatic && (geo.mode.value !== "sim" || !canFinishNarration(geo.mode.value, geo.position.value, spot))) {
-    stopNarration();
+    stopNarration("invalid-position");
     throw new Error("自动讲解位置已失效");
   }
   narrationLoading.value = false;
@@ -472,14 +476,16 @@ function finishNarration(sessionId) {
   narration.drainPending();
 }
 
-function stopNarration() {
+function stopNarration(reason = "user-stop") {
   narrationRequests.cancel();
   narrationLoading.value = false;
+  // 明确停止：同步清空忙时排队并在本轮位置区间内抑制自动重播。
+  // 自然播放完成走 finishNarration，不会经过这里，仍会补播有效待播。
+  narration.stop();
   const session = activeNarrationSession;
   activeNarrationSession = null;
-  if (session) audio.stop(session.id);
+  if (session) audio.stop(session.id, reason);
   narrationProgress.value = 0;
-  narration.status.value = "idle";
 }
 
 function closeNarration() {
@@ -540,6 +546,7 @@ function stopNarrationTimer() {
 function activateMapTool() {
   if (mapToolActive) return;
   mapToolActive = true;
+  unregisterNarrationStop ||= registerNarrationStop((reason) => stopNarration(reason));
   guideLocation.activate(geo.position.value, geo.mode.value);
   startNarrationTimer();
   nextTick(() => map?.invalidateSize());
@@ -548,6 +555,8 @@ function activateMapTool() {
 function deactivateMapTool() {
   if (!mapToolActive && narrateTimer === null) return;
   mapToolActive = false;
+  unregisterNarrationStop?.();
+  unregisterNarrationStop = null;
   stopNarrationTimer();
   narrationRequests.cancel();
   narrationLoading.value = false;

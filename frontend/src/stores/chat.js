@@ -227,6 +227,7 @@ export const useChatStore = defineStore("chat", {
             tts_volume: options.ttsConfig?.volume ?? 80,
             selection,
             context: this.conversationContext,
+            guide_control: options.guideControl || null,
             vision_context: options.visionContext || null,
             emotion_context: options.emotionContext || null,
           },

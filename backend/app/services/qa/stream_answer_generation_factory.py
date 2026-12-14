@@ -38,6 +38,7 @@ class StreamAnswerGenerationFactory:
         fallback_hit_level: str,
         faq_answer: str,
         faq_sources: list[dict],
+        guide_control_guidance: str | None = None,
     ) -> StreamGenerationRun:
         return StreamGenerationRun(
             turn_factory=self.turn_factory,
@@ -53,6 +54,7 @@ class StreamAnswerGenerationFactory:
                 "text_only": request.text_only,
                 "epoch_is_current": self.epoch_is_current,
                 "emotion_aware_query": self.emotion_aware_query,
+                "guide_control_guidance": guide_control_guidance,
             },
             finalization_kwargs={
                 "faq_documents_present": faq_documents_present,

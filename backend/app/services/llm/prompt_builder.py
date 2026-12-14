@@ -7,6 +7,28 @@ from app.services.rag.base import RetrievedDocument
 
 SYSTEM_PROMPT_VERSION = "scenic-evidence-v6"
 
+DEFAULT_MAX_EVIDENCE_DOCUMENTS = 5
+
+
+def evidence_id_for(index: int) -> str:
+    """Return the canonical evidence id for a 1-based document position."""
+    return f"证据{index}"
+
+
+def select_evidence_documents(
+    documents: list[RetrievedDocument],
+    max_documents: int | None,
+) -> list[RetrievedDocument]:
+    """Return the documents a prompt may carry, preserving retrieval order.
+
+    ``None`` means the caller has no prompt builder and must not invent a
+    truncation limit; otherwise the prompt builder and SSE sources share this
+    exact selection.
+    """
+    if max_documents is None:
+        return list(documents)
+    return list(documents[: max(0, max_documents)])
+
 # ── 角色人设 ──
 
 PERSONAS: dict[str, dict[str, str]] = {
@@ -128,7 +150,7 @@ class EvidencePromptBuilder:
     def __init__(
         self,
         *,
-        max_documents: int = 5,
+        max_documents: int = DEFAULT_MAX_EVIDENCE_DOCUMENTS,
         max_chars_per_document: int = 1800,
         persona: str | None = None,
     ) -> None:
@@ -159,12 +181,15 @@ class EvidencePromptBuilder:
 
         evidence = [
             EvidenceItem(
-                evidence_id=f"证据{index}",
+                evidence_id=evidence_id_for(index),
                 title=document.title.strip() or "未命名资料",
                 source=document.source.strip() or "未标注来源",
                 content=self._document_content(document)[: self.max_chars_per_document],
             )
-            for index, document in enumerate(documents[: self.max_documents], start=1)
+            for index, document in enumerate(
+                select_evidence_documents(documents, self.max_documents),
+                start=1,
+            )
         ]
         context = "\n\n---\n\n".join(
             f"[{item.evidence_id}]\n标题：{item.title}\n来源：{item.source}\n内容：{item.content}"

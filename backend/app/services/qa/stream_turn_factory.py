@@ -39,6 +39,7 @@ class StreamTurnFactory:
         text_only: bool,
         epoch_is_current: Callable[[], Awaitable[bool]],
         emotion_aware_query: Callable[[str], str],
+        guide_control_guidance: str | None = None,
     ) -> tuple[StreamTurn, bool]:
         streaming_requested = (
             self.streaming_tts_service is not None
@@ -61,6 +62,10 @@ class StreamTurnFactory:
                 "只能依据参考资料提供有条件的说明，身份不明确时请游客选择或确认景点。\n"
                 f"游客原始问题：{query}"
             )
+
+        if guide_control_guidance:
+            # Expression-only guidance; evidence and target remain resolved from query.
+            generation_query = f"{generation_query}\n\n{guide_control_guidance}"
 
         llm_source = self.llm_service.stream_generate(
             emotion_aware_query(generation_query),

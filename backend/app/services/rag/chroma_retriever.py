@@ -74,21 +74,65 @@ class VectorBackedRAGService(BaseRAGService):
             return await self._fallback_or_empty(query, normalized, top_k, scope, "no_candidates")
 
         parsed_candidates = []
-        replacement_documents: list[RetrievedDocument] = []
+        authoritative_documents: list[RetrievedDocument] = []
+        stale_candidates: list[tuple[object, RetrievedDocument]] = []
         for result in candidates:
             validator = getattr(self.fallback, "is_current_vector_result", None)
             if validator is not None:
                 try:
-                    if not await validator(result.id, result.document):
-                        replacement = getattr(self.fallback, "current_vector_document", None)
-                        if replacement is not None:
-                            current = await replacement(result.id)
-                            if current is not None:
-                                replacement_documents.append(current)
-                        continue
+                    is_current = await validator(result.id, result.document)
                 except Exception:
                     logger.exception("Could not validate vector result against current knowledge chunks.")
                     continue
+                if not is_current:
+                    # A stale vector record may still be loadable as the
+                    # current chunk. Only keep that replacement when the
+                    # visibility service can prove it is published; without
+                    # visibility an unverified replacement must not reach the
+                    # LLM, so retrieval falls back to the repository instead.
+                    if self.visibility is not None:
+                        replacement = getattr(self.fallback, "current_vector_document", None)
+                        if replacement is not None:
+                            try:
+                                current = await replacement(result.id)
+                            except Exception:
+                                logger.exception(
+                                    "Could not load the current document for a stale vector result."
+                                )
+                                current = None
+                            if current is not None:
+                                stale_candidates.append((result, current))
+                    continue
+                if self.visibility is None:
+                    # A boolean validator proves publication/content equality,
+                    # but not that vector metadata still names the same entry
+                    # and revision. Require the repository's authoritative
+                    # document so stale identity metadata cannot bypass scope.
+                    current_loader = getattr(self.fallback, "current_vector_document", None)
+                    if current_loader is None:
+                        continue
+                    try:
+                        current = await current_loader(result.id)
+                    except Exception:
+                        logger.exception("Could not load the authoritative current vector document.")
+                        continue
+                    if not self._matches_authoritative_identity(result, current):
+                        continue
+                    if not self._matches_scope(current, scope, None):
+                        continue
+                    current.score = result.score
+                    authoritative_documents.append(current)
+                    continue
+            elif self.visibility is None:
+                # Neither the repository nor the visibility service can prove
+                # that this vector record is still published. Fail closed and
+                # let the published-only fallback handle the query.
+                logger.warning(
+                    "Cannot verify vector result %s as published because no visibility service "
+                    "or current-chunk validator is available; using fallback.",
+                    result.id,
+                )
+                continue
             raw_id = result.metadata.get("source_entry_id")
             if raw_id is not None and (isinstance(raw_id, bool) or not isinstance(raw_id, (int, str))):
                 continue
@@ -99,13 +143,49 @@ class VectorBackedRAGService(BaseRAGService):
             if entry_id is not None and entry_id < 1:
                 continue
             parsed_candidates.append((result, entry_id))
-        references = [
+        candidate_references = [
             (result.id, entry_id, str(result.metadata["revision_id"]))
             for result, entry_id in parsed_candidates
             if entry_id is not None and result.metadata.get("revision_id")
         ]
+        replacement_references = [
+            reference
+            for _, replacement in stale_candidates
+            if (reference := self._replacement_reference(replacement)) is not None
+        ]
+        references = candidate_references + replacement_references
         visible = await self.visibility.get_published_chunks(references) if self.visibility is not None else {}
-        documents: list[RetrievedDocument] = list(replacement_documents)
+
+        # A stale vector record may have been remapped to a different entry or
+        # category, so the replacement must be checked against the live scope
+        # and the current publication before it can reach the LLM.
+        replacement_documents: list[RetrievedDocument] = []
+        for original, replacement in stale_candidates:
+            if self.visibility is None:
+                continue
+            if not replacement.chunk_id or replacement.chunk_id != original.id:
+                continue
+            reference = self._replacement_reference(replacement)
+            chunk = visible.get(reference) if self.visibility is not None and reference is not None else None
+            if self.visibility is not None and chunk is None:
+                continue
+            if not self._matches_scope(replacement, scope, chunk):
+                continue
+            if chunk is not None:
+                content = "\n".join([chunk.title, chunk.category, chunk.content])
+                replacement = RetrievedDocument(
+                    title=chunk.title,
+                    content=content,
+                    snippet=content[:200],
+                    source=chunk.source,
+                    score=replacement.score,
+                    entry_id=int(chunk.source_entry_id),
+                    revision_id=str(chunk.revision_id) if chunk.revision_id else None,
+                    chunk_id=chunk.chunk_id,
+                )
+            replacement_documents.append(replacement)
+
+        documents: list[RetrievedDocument] = authoritative_documents + replacement_documents
         for result, entry_id in parsed_candidates:
             meta = result.metadata
             revision_id = meta.get("revision_id")
@@ -120,6 +200,14 @@ class VectorBackedRAGService(BaseRAGService):
                 if scope.source_entry_id is not None and chunk.source_entry_id != scope.source_entry_id:
                     continue
                 if scope.category is not None and chunk.category != scope.category:
+                    continue
+            if chunk is None and scope is not None:
+                # No live chunk to check against (visibility disabled), so use
+                # the vector metadata. Stale or missing metadata must not leak
+                # a document from another entry or category.
+                if scope.source_entry_id is not None and entry_id != scope.source_entry_id:
+                    continue
+                if scope.category is not None and meta.get("category") != scope.category:
                     continue
             content = "\n".join([chunk.title, chunk.category, chunk.content]) if chunk is not None else result.document
             documents.append(
@@ -211,6 +299,72 @@ class VectorBackedRAGService(BaseRAGService):
             self.last_rerank_ms,
         )
         return [item.document for item in ranked]
+
+    @staticmethod
+    def _replacement_reference(document: RetrievedDocument) -> tuple[str, int, str] | None:
+        if (
+            not document.chunk_id
+            or document.entry_id is None
+            or not document.revision_id
+        ):
+            return None
+        try:
+            entry_id = int(document.entry_id)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if entry_id < 1:
+            return None
+        return (str(document.chunk_id), entry_id, str(document.revision_id))
+
+    @staticmethod
+    def _replacement_category(document: RetrievedDocument) -> str | None:
+        # current_vector_document() formats content as title\ncategory\ncontent.
+        parts = document.content.split("\n", 2)
+        return parts[1] if len(parts) >= 2 else None
+
+    @classmethod
+    def _matches_authoritative_identity(cls, result, document: RetrievedDocument | None) -> bool:
+        """Require vector metadata and repository identity to agree exactly."""
+        if document is None or document.chunk_id != result.id or document.content != result.document:
+            return False
+        metadata_chunk_id = result.metadata.get("chunk_id")
+        if metadata_chunk_id is not None and str(metadata_chunk_id) != str(result.id):
+            return False
+        raw_entry_id = result.metadata.get("source_entry_id")
+        raw_revision_id = result.metadata.get("revision_id")
+        if (
+            isinstance(raw_entry_id, bool)
+            or not isinstance(raw_entry_id, (int, str))
+            or not raw_revision_id
+            or document.entry_id is None
+            or not document.revision_id
+        ):
+            return False
+        try:
+            return (
+                int(raw_entry_id) == int(document.entry_id)
+                and str(raw_revision_id) == str(document.revision_id)
+            )
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+    @classmethod
+    def _matches_scope(cls, document: RetrievedDocument, scope: RetrievalScope | None, chunk) -> bool:
+        if scope is None or scope.is_empty():
+            return True
+        if scope.source_entry_id is not None:
+            entry_id = chunk.source_entry_id if chunk is not None else document.entry_id
+            try:
+                entry_id = int(entry_id)
+            except (TypeError, ValueError, OverflowError):
+                return False
+            if entry_id != scope.source_entry_id:
+                return False
+        if scope.category is not None:
+            category = chunk.category if chunk is not None else cls._replacement_category(document)
+            if category != scope.category:
+                return False
+        return True
 
     async def _fallback_or_empty(
         self,

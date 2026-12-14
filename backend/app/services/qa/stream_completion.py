@@ -87,7 +87,10 @@ class StreamCompletionCoordinator:
                     await stream_turn.cancel_audio()
                     yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
                     return
-                yield StreamEvent(type="text", data={"text": answer, "is_complete": True})
+                yield StreamEvent(
+                    type="text",
+                    data={"text": answer, "is_complete": not incomplete},
+                )
 
             audio_events = stream_turn.final_audio_events(
                 faq_documents_present=faq_documents_present,

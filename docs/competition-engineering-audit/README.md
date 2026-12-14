@@ -10,6 +10,7 @@
 - [行业实践与架构选择](industry-and-decisions.md)：一手资料、复用路径及反向论证。
 - [路线与验收](roadmap-and-evaluation.md)：可执行的优先级、实验和上线门槛。
 - [导览能力研究与决策](guide-capabilities.md)：基于最新主线的内容、上下文、交互切片与对照实验；与已有 `guide-intelligence-v2` 预案衔接。
+- [主动讲解控制隔离](guide-control-isolation.md)：主讲任务与天气/剩余时间/行程控制字段的边界、实现和回归范围。
 
 ## 版本与证据边界
 

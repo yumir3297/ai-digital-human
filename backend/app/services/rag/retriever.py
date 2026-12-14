@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import logging
 from collections import Counter
 
+from app.models.knowledge_chunk import KnowledgeChunk
 from app.repositories.knowledge import KnowledgeRepository
 from app.repositories.knowledge_chunk import KnowledgeChunkRepository
 from app.services.rag.base import BaseRAGService, RetrievalScope, RetrievedDocument
 from app.services.rag.query_rewriter import QueryRewriter
 from app.services.rag.reranker import Reranker
+
+logger = logging.getLogger(__name__)
 
 
 class RepositoryBackedRAGService(BaseRAGService):
@@ -22,19 +26,53 @@ class RepositoryBackedRAGService(BaseRAGService):
         self.query_rewriter = query_rewriter
         self.reranker = reranker
 
+    async def _current_published_chunk(self, chunk_id: str) -> KnowledgeChunk | None:
+        """Return the chunk only when it belongs to the live published revision.
+
+        Vector stores can outlive a publication: a chunk id may still point at a
+        draft or withdrawn revision. The repository check must therefore verify
+        both the chunk's revision and the owning entry's publication state.
+        """
+        if self.chunk_repository is None or not chunk_id:
+            return None
+        try:
+            chunk = await self.chunk_repository.get(chunk_id)
+        except Exception:
+            logger.exception("Could not read knowledge chunk %s for vector validation.", chunk_id)
+            return None
+        if chunk is None:
+            return None
+        revision_id = getattr(chunk, "revision_id", None)
+        source_entry_id = getattr(chunk, "source_entry_id", None)
+        if not revision_id or source_entry_id is None:
+            return None
+        entry_loader = getattr(self.knowledge_repository, "get", None)
+        if entry_loader is None:
+            return None
+        try:
+            entry = await entry_loader(source_entry_id)
+        except Exception:
+            logger.exception(
+                "Could not read knowledge entry %s for vector validation.",
+                source_entry_id,
+            )
+            return None
+        if entry is None or getattr(entry, "withdrawn_at", None) is not None:
+            return None
+        published_revision_id = getattr(entry, "published_revision_id", None)
+        if not published_revision_id or str(published_revision_id) != str(revision_id):
+            return None
+        return chunk
+
     async def is_current_vector_result(self, chunk_id: str, document: str) -> bool:
-        if self.chunk_repository is None:
-            return False
-        chunk = await self.chunk_repository.get(chunk_id)
+        chunk = await self._current_published_chunk(chunk_id)
         if chunk is None:
             return False
         current_document = "\n".join([chunk.title, chunk.category, chunk.content])
         return document == current_document
 
     async def current_vector_document(self, chunk_id: str) -> RetrievedDocument | None:
-        if self.chunk_repository is None:
-            return None
-        chunk = await self.chunk_repository.get(chunk_id)
+        chunk = await self._current_published_chunk(chunk_id)
         if chunk is None:
             return None
         content = "\n".join([chunk.title, chunk.category, chunk.content])

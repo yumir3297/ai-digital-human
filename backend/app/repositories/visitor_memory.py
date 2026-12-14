@@ -61,6 +61,7 @@ class VisitorMemoryRepository:
         attraction_title: str | None = None,
         interests: list[str] | None = None,
         narration_audience: str = "adult",
+        count_as_visit: bool = True,
     ) -> VisitorMemory:
         memory = await self.get(visitor_id, site_id=site_id)
         if memory is None:
@@ -86,7 +87,7 @@ class VisitorMemoryRepository:
                 tags.append(tag)
 
         # 只有换会话才算一次新到访，避免同一会话内多轮灌水
-        if session_id and session_id != (memory.last_session_id or ""):
+        if count_as_visit and session_id and session_id != (memory.last_session_id or ""):
             memory.visit_count = int(memory.visit_count or 0) + 1
             memory.last_session_id = session_id
 
@@ -98,6 +99,26 @@ class VisitorMemoryRepository:
         await self.session.commit()
         await self.session.refresh(memory)
         return memory
+
+    async def record_interaction(
+        self,
+        *,
+        visitor_id: str,
+        session_id: str = "",
+        site_id: str = "default",
+        interests: list[str] | None = None,
+        narration_audience: str = "adult",
+    ) -> VisitorMemory:
+        """Update profile data without claiming that a chat was a visit."""
+        return await self.record_visit(
+            visitor_id=visitor_id,
+            session_id=session_id,
+            site_id=site_id,
+            attraction_title=None,
+            interests=interests,
+            narration_audience=narration_audience,
+            count_as_visit=False,
+        )
 
     async def delete(self, visitor_id: str, *, site_id: str = "default") -> int:
         result = await self.session.execute(

@@ -106,7 +106,7 @@
           </form>
           <div class="composer-actions">
             <button type="button" class="image-btn" :disabled="inputBusy || guideSafety.hold" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
-            <button v-if="chatStore.streaming || audioPlayer.isPlaying.value" type="button" class="voice-primary stop-primary" @click="stopAudioOutput"><span class="stop-square"></span><span>停止讲解</span></button>
+            <button v-if="chatStore.streaming || audioPlayer.isPlaying.value || mapNarrationActive" type="button" class="voice-primary stop-primary" @click="stopAudioOutput"><span class="stop-square"></span><span>停止讲解</span></button>
             <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || voiceCaptureStarting || !voiceSupported || guideSafety.hold" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceCaptureStarting ? '正在开启麦克风…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
             <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" :disabled="guideSafety.hold" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
           </div>
@@ -336,6 +336,7 @@ import { createLatestRequest } from "../../utils/latestRequest";
 import { createIdempotencyKey } from "../../utils/idempotencyKey";
 import { getTranscriptionErrorMessage, transcribeAudio } from "../../api/voice";
 import { useAudioPlayer } from "../../composables/useAudioPlayer";
+import { stopNarrationOutput } from "../../composables/useNarration";
 import { renderMarkdown } from "../../composables/useMarkdown";
 import { useRecorder } from "../../composables/useRecorder";
 import { useCamera } from "../../composables/useCamera";
@@ -344,6 +345,7 @@ import { useScenicBackground } from "../../composables/useScenicBackground";
 import { useVisitorConfig } from "../../composables/useVisitorConfig.js";
 import { fetchWelcomeAudio, replayChatAnswer } from "../../api/chat";
 import { DEFAULT_AVATAR_PRESET } from "../../utils/avatarConfig";
+import { buildChatRetryTtsConfig, buildChatTtsConfig } from "../../utils/chatPersona.js";
 import { GUIDE_PERSONA, useAvatar } from "../../composables/useAvatar";
 import { useWeather } from "../../composables/useWeather";
 import { isItineraryEditIntent } from "../../utils/itineraryIntent.js";
@@ -937,9 +939,13 @@ function continuePendingIntentAsEdit() {
 }
 
 function stopAudioOutput() {
-  const active = audioPlayer.activePlayback.value;
-  if (active?.owner === "map-narration") audioPlayer.stop(active.id);
-  else chatStore.stopOutput();
+  // 全局明确停止：通知已激活的讲解状态机（含加载/待播），再只停止
+  // 仍属于 map-narration 的会话；其他 owner 仍走自己的停止入口。
+  stopNarrationOutput({
+    getActivePlayback: () => audioPlayer.activePlayback.value,
+    stopPlayback: (id, reason) => audioPlayer.stop(id, reason),
+    stopChat: () => chatStore.stopOutput(),
+  });
 }
 
 function interruptForGuideSafety() {
@@ -960,7 +966,10 @@ function askFirstQuestion() {
 function retryLastAnswer() {
   if (guideSafety.hold) return;
   return chatStore.retryLastMessage({
-    ttsConfig: { playbackRate: speechRate.value },
+    ttsConfig: buildChatRetryTtsConfig({
+      modelKey: avatarConfig.value.modelKey,
+      playbackRate: speechRate.value,
+    }),
   });
 }
 
@@ -995,11 +1004,12 @@ function submitQuery(rawQuery, extraOptions = {}) {
   try {
     chatStore.sendMessage(finalQuery, interactionStore.selectionPayload, {
       audience: explanationLevel.value,
-      ttsConfig: {
+      ttsConfig: buildChatTtsConfig({
+        modelKey: avatarConfig.value.modelKey,
         voiceType: avatarConfig.value.voiceType,
         playbackRate: speechRate.value,
         volume: 80,
-      },
+      }),
       onContext: (selection) => interactionStore.applyResolvedSelection(selection),
       onAttractionSelectionStale: () => {
         interactionStore.clearSelection();
@@ -1722,7 +1732,10 @@ async function handleToolQuestion(payload) {
     }
     interactionStore.selectAttraction(attractionId);
   }
-  submitQuery(payload.query, { displayQuery: payload.query });
+  submitQuery(payload.query, {
+    displayQuery: payload.query,
+    guideControl: payload.guide_control || null,
+  });
   closeTool();
 }
 watch(showFirstQuestion, async (visible) => {

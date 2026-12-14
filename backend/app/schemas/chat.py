@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.selection import SelectionContext
 from app.schemas.guide_loop import GuideLoopContext
@@ -42,6 +42,25 @@ class EmotionContext(BaseModel):
     audio_event: str | None = Field(default=None, max_length=100)
 
 
+class GuideNarrationControl(BaseModel):
+    """Bounded expression controls for proactive narration.
+
+    These fields never describe facts. They only shape delivery after the
+    selected attraction and evidence are resolved from ``query``.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    schema_version: Literal["1"] = "1"
+    style: Literal["short_narration", "full_narration"] | None = None
+    interests: list[
+        Literal["history", "nature", "architecture", "culture", "family", "photography", "food"]
+    ] = Field(default_factory=list, max_length=3)
+    time_budget: Literal["short", "standard", "extended"] | None = None
+    weather_adaptation: Literal["precipitation"] | None = None
+    simulated: bool = False
+
+
 class ChatRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     session_id: str = Field(min_length=1, max_length=100)
@@ -65,6 +84,8 @@ class ChatRequest(BaseModel):
     selection: SelectionContext | None = None
     vision_context: VisionContext | None = None
     emotion_context: EmotionContext | None = None
+    guide_control: GuideNarrationControl | None = None
+    """情境主动讲解的有界表达控制；不参与意图、选择、检索或事实陈述。"""
     guide_loop: GuideLoopContext | None = None
 
 

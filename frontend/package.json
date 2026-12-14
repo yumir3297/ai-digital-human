@@ -14,7 +14,8 @@
     "preview": "npm run preview:legacy",
     "preview:legacy": "vite preview --config vite.config.js",
     "preview:tourist": "vite preview --config vite.tourist.config.js",
-    "preview:admin": "vite preview --config vite.admin.config.js"
+    "preview:admin": "vite preview --config vite.admin.config.js",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.5.4",

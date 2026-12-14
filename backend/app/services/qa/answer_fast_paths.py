@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.services.llm.prompt_builder import get_audience_style
+from app.services.llm.prompt_builder import evidence_id_for, get_audience_style
 from app.services.qa.answer_styler import polish_answer
 from app.services.qa.faq_matcher import FAQMatchResult
 from app.services.rag.base import RetrievedDocument
@@ -22,38 +22,70 @@ class FAQPathDecision:
     hit_level: str
 
 
-def resolve_faq_path(
-    match: FAQMatchResult | None,
-    *,
-    audience: str | None,
-    persona: str,
-) -> FAQPathDecision | None:
-    """Resolve an FAQ hit into a zero-LLM answer or one evidence document."""
-    if match is None or not match.is_hit:
-        return None
-
-    sources = [
+def _faq_sources(match: FAQMatchResult) -> list[dict]:
+    return [
         {
-            "evidence_id": f"证据{index}",
+            "evidence_id": evidence_id_for(index),
             "title": "FAQ",
             "snippet": match.answer[:80],
             "source": source,
         }
         for index, source in enumerate(match.sources, start=1)
     ]
-    if get_audience_style(audience):
-        document = RetrievedDocument(
+
+
+def _styled_faq_sources(match: FAQMatchResult) -> list[dict]:
+    sources = _faq_sources(match)
+    if not sources:
+        # A styled FAQ answer still needs prompt evidence; name that single
+        # unannotated document so SSE sources and prompt ids stay identical.
+        return [
+            {
+                "evidence_id": evidence_id_for(1),
+                "title": "FAQ",
+                "snippet": match.answer[:80],
+                "source": "常见问题资料（未标注来源）",
+            }
+        ]
+    return [
+        {**source, "source": source["source"].strip() or "未标注来源"}
+        for source in sources
+    ]
+
+
+def _faq_documents(match: FAQMatchResult, sources: list[dict]) -> list[RetrievedDocument]:
+    """Build one document per emitted source so evidence ids line up 1:1."""
+    return [
+        RetrievedDocument(
             title="常见问题资料",
             content=match.answer,
             snippet=match.answer,
-            source="、".join(match.sources) or "常见问题资料（未标注来源）",
+            source=source_info["source"].strip() or "未标注来源",
             score=1.0,
         )
+        for source_info in sources
+    ]
+
+
+def resolve_faq_path(
+    match: FAQMatchResult | None,
+    *,
+    audience: str | None,
+    persona: str,
+) -> FAQPathDecision | None:
+    """Resolve an FAQ hit into a zero-LLM answer or one evidence document per source."""
+    if match is None or not match.is_hit:
+        return None
+
+    sources = _faq_sources(match)
+    if get_audience_style(audience):
+        styled_sources = _styled_faq_sources(match)
+        documents = _faq_documents(match, styled_sources)
         return FAQPathDecision(
             answer=None,
             source_answer=match.answer,
-            sources=sources,
-            documents=[document],
+            sources=styled_sources,
+            documents=documents,
             hit_level=f"faq_{match.level}_styled",
         )
 

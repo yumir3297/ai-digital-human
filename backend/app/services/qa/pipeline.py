@@ -37,6 +37,7 @@ from app.services.qa.guided_selector import (
     ResolvedInteraction,
     build_selection_cache_key,
 )
+from app.services.qa.guide_control import build_guide_control_guidance
 from app.services.qa.intent_router import IntentRouter
 from app.services.qa.route_constraints import explicit_route_hours as _explicit_route_hours
 from app.services.qa.request_profile import resolve_narration_audience as _resolve_narration_audience
@@ -306,8 +307,12 @@ class QAPipeline:
         query_context = context.query_context
         assert query_context is not None
         vision = request.vision_context
+        guide_control = request.guide_control
+        guide_control_guidance = build_guide_control_guidance(guide_control)
 
         guide_loop_result = None
+        # Published guide-loop answers stay authoritative for controlled requests
+        # too; their expression is revision-pinned and not rewritten here.
         if self.guide_loop_session is not None and request.guide_loop is not None:
             from app.services.guide_loop.publication import resolve_public_answer
             guide_loop_result = await resolve_public_answer(
@@ -404,6 +409,7 @@ class QAPipeline:
             cache_key=cache_key,
             epoch=request_epoch,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
+            allow_cache=guide_control is None,
         )
         faq_path = knowledge_path.faq_path
         faq_documents = faq_path.documents if faq_path is not None else None
@@ -456,6 +462,7 @@ class QAPipeline:
                     yield event
             return
 
+        prompt_builder = getattr(self.llm_service, "prompt_builder", None)
         evidence_run = StreamEvidenceRun(
             rag_service=self.rag_service,
             query=retrieval_query,
@@ -464,6 +471,7 @@ class QAPipeline:
             faq_documents=faq_documents,
             faq_sources=faq_sources,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
+            max_documents=getattr(prompt_builder, "max_documents", None),
         )
         async with aclosing(evidence_run.events()) as evidence_events:
             async for event in evidence_events:
@@ -512,6 +520,7 @@ class QAPipeline:
             start=start,
             cache_key=cache_key,
             resolved=resolved,
+            guide_control_guidance=guide_control_guidance,
         )
         async with aclosing(self.stream_answer_orchestrator.events(answer_context)) as answer_events:
             async for event in answer_events:

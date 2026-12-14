@@ -80,21 +80,32 @@ export function nextPublishedTourStop(tour, selectedSpot, catalog) {
   return matches.length === 1 && matches[0].title ? matches[0] : null;
 }
 
-export function buildAdaptiveNarrationRequest({ decision, spot, interests = [], remainingMinutes, simulated = false, weatherAdaptation = null, tour = null, catalog = [] }) {
+const GUIDE_INTERESTS = new Set(["history", "nature", "architecture", "culture", "family", "photography", "food"]);
+
+/** Narration controls are bounded expression hints, never facts or a second query. */
+export function buildGuideNarrationControl({ decision, interests = [], remainingMinutes, simulated = false, weatherAdaptation = null } = {}) {
+  if (!["short_narration", "full_narration"].includes(decision?.action)) return null;
+  const minutes = Number.isInteger(remainingMinutes) ? remainingMinutes : null;
+  const timeBudget = minutes === null ? null : minutes <= 30 ? "short" : minutes <= 75 ? "standard" : "extended";
+  return {
+    schema_version: "1",
+    style: decision.action,
+    interests: Array.isArray(interests) ? interests.filter(item => GUIDE_INTERESTS.has(item)).slice(0, 3) : [],
+    time_budget: timeBudget,
+    weather_adaptation: weatherAdaptation?.kind === "precipitation" ? "precipitation" : null,
+    simulated: simulated === true || weatherAdaptation?.simulated === true,
+  };
+}
+
+export function buildAdaptiveNarrationRequest({ decision, spot, interests = [], remainingMinutes, simulated = false, weatherAdaptation = null }) {
   if (!spot?.title || !["short_narration", "full_narration"].includes(decision?.action)) return null;
-  const style = decision.action === "short_narration" ? "约 45 秒的简短讲解" : "完整但简洁的现场讲解";
-  const focus = interests.length ? `重点关注${interests.slice(0, 3).join("、")}` : "优先讲解最有代表性的内容";
-  const scenarioLabel = simulated ? "演示场景中的剩余时间为模拟值" : `游客剩余游览时间约 ${remainingMinutes} 分钟`;
-  const weatherHint = weatherAdaptation?.kind === "precipitation"
-    ? `当前${weatherAdaptation.simulated ? "模拟天气" : "景区天气来源显示"}${weatherAdaptation.condition}；讲解保持利落，避免要求游客长时间驻足；不要推断景点室内属性、开放状态或安全状态，现场情况以景区公告为准。`
-    : "";
-  const nextSpot = nextPublishedTourStop(tour, spot, catalog);
-  const tourHint = nextSpot
-    ? `已保存行程中的下一待游览景点是${nextSpot.title}；如资料支持，可自然预告下一站，不要臆造两个景点之间的关系或声称游客已经到访。`
-    : "";
+  // The query names only the narration target. Remaining time, interests,
+  // weather adaptation and next-stop state stay out of intent, selection,
+  // retrieval, FAQ matching and cache keys.
   return {
     attraction: spot.title,
-    query: `请依据已发布的景点资料介绍${spot.title}，生成${style}；${focus}。${scenarioLabel}。${weatherHint}${tourHint}只陈述资料支持的事实，不确定的内容明确说明。`,
+    query: `请依据已发布的景点资料介绍${spot.title}。`,
+    guide_control: buildGuideNarrationControl({ decision, interests, remainingMinutes, simulated, weatherAdaptation }),
   };
 }
 

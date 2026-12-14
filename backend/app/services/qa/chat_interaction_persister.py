@@ -80,24 +80,40 @@ class ChatInteractionPersister:
                 response_strategy=response_policy.label.value,
             )
         log = await self.chat_log_repository.create(**create_kwargs)
+        # 本轮回答的检索对象（active_subject）可能是路线、话题，或只是游客随口问到
+        # 的景点；它不能证明游客实际到访，因此不再写入 visited_attractions。
+        # 兴趣同样只取显式选择或明确偏好表达，普通询问和否定语句不会成为正向兴趣。
+        interests = extract_interests(request)
         if self.visitor_repository is not None:
             try:
                 await self.visitor_repository.upsert(
                     session_id=session_id,
-                    interests=extract_interests(request),
+                    interests=interests,
                     audience_type=infer_audience_type(request),
                 )
             except Exception:
                 logger.exception("Visitor profile update failed.")
         if self.visitor_memory_repository is not None and request.visitor_id:
             try:
-                await self.visitor_memory_repository.record_visit(
-                    visitor_id=request.visitor_id,
-                    session_id=session_id,
-                    attraction_title=active_subject,
-                    interests=extract_interests(request),
-                    narration_audience=resolve_narration_audience(request),
-                )
+                update_memory = getattr(self.visitor_memory_repository, "record_interaction", None)
+                if update_memory is not None:
+                    await update_memory(
+                        visitor_id=request.visitor_id,
+                        session_id=session_id,
+                        interests=interests,
+                        narration_audience=resolve_narration_audience(request),
+                    )
+                else:
+                    # Compatibility with older/injected repositories: retain
+                    # the profile update but explicitly disable visit counting.
+                    await self.visitor_memory_repository.record_visit(
+                        visitor_id=request.visitor_id,
+                        session_id=session_id,
+                        attraction_title=None,
+                        interests=interests,
+                        narration_audience=resolve_narration_audience(request),
+                        count_as_visit=False,
+                    )
             except Exception:
                 logger.exception("Visitor memory write failed.")
         return log.id

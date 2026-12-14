@@ -38,7 +38,10 @@ class AnswerKnowledgePathResolver:
         cache_key: str,
         epoch: int | None,
         epoch_is_current: Callable[[], Awaitable[bool]],
+        allow_cache: bool = True,
     ) -> AnswerKnowledgePathResolution:
+        # FAQ selection is identical for every request; guide controls only
+        # shape expression and never hide a usable FAQ entry.
         faq_path = await asyncio.to_thread(resolve_faq_path_for_request,
             self.faq_matcher,
             normalized_query,
@@ -55,7 +58,7 @@ class AnswerKnowledgePathResolver:
                 cached_answer=None,
             )
 
-        cache_allowed = self.guidematch_gate is None and shared_cache_allowed(
+        cache_allowed = allow_cache and self.guidematch_gate is None and shared_cache_allowed(
             vision_present=vision_present,
             memory_prompt=memory_prompt,
             neutral=neutral,

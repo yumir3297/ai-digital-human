@@ -35,6 +35,7 @@ class StreamAnswerContext:
     start: float
     cache_key: str
     resolved: ResolvedInteraction
+    guide_control_guidance: str | None = None
 
 
 class StreamAnswerOrchestrator:
@@ -85,6 +86,7 @@ class StreamAnswerOrchestrator:
             fallback_hit_level=context.fallback_hit_level,
             faq_answer=context.faq_answer,
             faq_sources=context.faq_sources,
+            guide_control_guidance=context.guide_control_guidance,
         )
         completion_factory = StreamAnswerCompletionFactory(
             completion=self.completion,
