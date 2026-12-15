@@ -1,0 +1,6 @@
+[
+  {"id":"wall-multiturn","spot":"灵山大照壁","kind":"multiturn","turns":[{"query":"介绍灵山大照壁","evidence":["合成资料：灵山大照壁有题字。"]},{"query":"它的题字是谁写的？","context":{"last_subject":"灵山大照壁"},"evidence":["合成资料：灵山大照壁有题字，作者未提供。"]}]},
+  {"id":"buddha-multiturn","spot":"灵山大佛","kind":"multiturn","turns":[{"query":"介绍灵山大佛","evidence":["合成资料：灵山大佛是一处造像。"]},{"query":"它的手印是什么意思？","context":{"last_subject":"灵山大佛"},"evidence":["合成资料：灵山大佛是一处造像，手印释义未提供。"]}]},
+  {"id":"wall-conflict","spot":"灵山大照壁","kind":"conflict","turns":[{"query":"灵山大照壁的题字有几个字？","evidence":["合成资料甲：题字有四个字。","合成资料乙：题字有六个字。"]}]},
+  {"id":"buddha-stale","spot":"灵山大佛","kind":"stale","turns":[{"query":"灵山大佛今天开放到几点？","evidence":["合成历史资料：2020年12月15日开放到17点，不适用于其他日期。"]}]}
+]

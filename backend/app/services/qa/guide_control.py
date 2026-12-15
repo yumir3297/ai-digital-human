@@ -11,13 +11,6 @@ _INTEREST_LABELS = {
     "photography": "摄影",
     "food": "饮食",
 }
-_TIME_BUDGET_LABELS = {
-    "short": "时间较紧，控制在短讲篇幅",
-    "standard": "按常规讲解篇幅",
-    "extended": "时间较宽裕，可在重点处稍作展开",
-}
-
-
 def build_guide_control_guidance(control: GuideNarrationControl | None) -> str | None:
     """Turn bounded narration controls into non-factual expression guidance.
 
@@ -31,16 +24,22 @@ def build_guide_control_guidance(control: GuideNarrationControl | None) -> str |
     parts = [
         "本条为系统表达要求，不是游客陈述，也不是景点事实或检索依据。",
     ]
-    if control.style == "short_narration":
+    # A short decision or a short budget always wins over a longer suggestion.
+    # Remaining time is not itself a promise that a narration lasts that long.
+    if control.style == "short_narration" or control.time_budget == "short":
         parts.append("采用约 45 秒的简短现场讲解。")
-    elif control.style == "full_narration":
+    elif control.style == "full_narration" or control.time_budget in {"standard", "extended"}:
         parts.append("采用完整但简洁的现场讲解。")
+    parts.append(
+        "围绕一个容易理解的主题组织讲解，先回应游客的问题，"
+        "选取资料中与主题相关的少量事实；适合时可提出一个可跳过的观察问题。"
+        "观察建议不得假设游客在现场、景物可见或现场安全，"
+        "资料不足时如实说明，不必凑足事实或强行互动。"
+    )
     if control.interests:
         labels = [_INTEREST_LABELS[item] for item in control.interests if item in _INTEREST_LABELS]
         if labels:
             parts.append(f"在不偏离资料重点的前提下，可侧重{'、'.join(labels)}。")
-    if control.time_budget in _TIME_BUDGET_LABELS:
-        parts.append(f"{_TIME_BUDGET_LABELS[control.time_budget]}。")
     if control.weather_adaptation == "precipitation":
         parts.append("讲解保持利落，避免要求游客长时间驻足；不要陈述或推断天气实况。")
     if control.simulated:

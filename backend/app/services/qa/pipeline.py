@@ -115,6 +115,7 @@ class QAPipeline:
         guide_loop_session=None,
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
+        guide_package_consumer=None,
     ) -> None:
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
@@ -127,6 +128,7 @@ class QAPipeline:
             guidematch_gate=guidematch_gate,
         )
         self.rag_service = rag_service
+        self.guide_package_consumer = guide_package_consumer
         self.llm_service = llm_service
         self.tts_service = tts_service
         self.avatar_service = avatar_service
@@ -409,7 +411,7 @@ class QAPipeline:
             cache_key=cache_key,
             epoch=request_epoch,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
-            allow_cache=guide_control is None,
+            allow_cache=guide_control is None and self.guide_package_consumer is None,
         )
         faq_path = knowledge_path.faq_path
         faq_documents = faq_path.documents if faq_path is not None else None
@@ -438,7 +440,10 @@ class QAPipeline:
         if knowledge_path.cache_allowed is None:
             raise RuntimeError("direct FAQ answers must finish before cache routing")
         cache_allowed = knowledge_path.cache_allowed
-        cached = knowledge_path.cached_answer
+        # Package-backed answers must never enter or reuse a shared answer cache.
+        if self.guide_package_consumer is not None:
+            cache_allowed = False
+        cached = None if self.guide_package_consumer is not None else knowledge_path.cached_answer
         if cached is not None and cached.stale:
             yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
             return
@@ -464,7 +469,7 @@ class QAPipeline:
 
         prompt_builder = getattr(self.llm_service, "prompt_builder", None)
         evidence_run = StreamEvidenceRun(
-            rag_service=self.rag_service,
+            rag_service=self.guide_package_consumer or self.rag_service,
             query=retrieval_query,
             normalized_query=normalized_query,
             scope=resolved.scope,
@@ -524,6 +529,12 @@ class QAPipeline:
         )
         async with aclosing(self.stream_answer_orchestrator.events(answer_context)) as answer_events:
             async for event in answer_events:
+                # Guard only the injected package RAG path, never unrelated FAQ
+                # or normal chat. Previously emitted stream data cannot be undone.
+                if self.guide_package_consumer is not None and faq_documents is None:
+                    if not await self.guide_package_consumer.is_current():
+                        yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
+                        return
                 yield event
 
     async def _build_static_route_answer(self, request: ChatRequest) -> tuple[str, list[dict]] | None:

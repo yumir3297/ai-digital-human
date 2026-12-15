@@ -294,6 +294,27 @@ def test_turn_factory_adds_guidance_without_weather_or_next_stop_facts() -> None
     assert "灵山大佛" not in prompt
 
 
+@pytest.mark.parametrize("style,budget", [
+    ("short_narration", "extended"),
+    ("full_narration", "short"),
+    ("short_narration", "short"),
+])
+def test_short_control_wins_without_conflicting_length_instructions(style, budget) -> None:
+    guidance = build_guide_control_guidance(GuideNarrationControl(style=style, time_budget=budget))
+    assert "约 45 秒" in guidance
+    assert "完整但简洁" not in guidance
+    assert "可跳过的观察问题" in guidance
+    assert "不得假设游客在现场" in guidance
+    assert "不必凑足事实" in guidance
+
+
+def test_full_control_uses_one_length_hint_and_no_control_keeps_legacy() -> None:
+    guidance = build_guide_control_guidance(GuideNarrationControl(style="full_narration", time_budget="extended"))
+    assert "完整但简洁" in guidance
+    assert "约 45 秒" not in guidance
+    assert build_guide_control_guidance(None) is None
+
+
 async def _consume_factory(factory, llm, guidance) -> None:
     turn, _ = factory.create(
         query="请依据已发布的景点资料介绍五明桥。",

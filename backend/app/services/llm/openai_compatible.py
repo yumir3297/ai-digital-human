@@ -178,7 +178,10 @@ class OpenAICompatibleLLMService(BaseLLMService):
         *,
         reason: str,
     ) -> AsyncIterator[LLMStreamEvent]:
-        parts = ["AI讲解服务暂时不可用，先为你展示检索到的资料："]
+        parts = [
+            "AI讲解服务暂时不可用，以下仅为检索资料，尚未核实是否回答您的问题或仍然有效；"
+            "资料之间也可能存在冲突，请勿直接视为确定答案。涉及当日开放、票务等信息，请以官方最新公告或现场咨询为准："
+        ]
         for index, document in enumerate(
             documents[: self.settings.llm_max_evidence_documents],
             start=1,

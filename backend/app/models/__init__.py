@@ -17,6 +17,7 @@ from app.models.knowledge_workspace import (
     SourceDocumentVersion,
 )
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
+from app.models.guide_package import GuidePackageReviewRecord
 from app.models.guide_loop import GuideLoopCase, GuideLoopObservation, GuideLoopRevision, GuideLoopPointer, GuideLoopCheck
 from app.models.qa_cache import QACacheEntry
 from app.models.quick_topic import QuickTopic
@@ -58,6 +59,7 @@ __all__ = [
     "PublicationJob",
     "PublicationItem",
     "KnowledgeBlindSpot",
+    "GuidePackageReviewRecord",
     "QACacheEntry",
     "QuickTopic",
     "RouteTemplate",

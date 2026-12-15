@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 
 from app.services.llm.prompt_builder import evidence_id_for, get_audience_style
 from app.services.qa.answer_styler import polish_answer
@@ -109,7 +110,10 @@ def shared_cache_allowed(
 
 
 def resolve_unverified_schedule_answer(query: str) -> str | None:
-    if not any(term in query for term in _SCHEDULE_TERMS):
+    # Cover natural closing-time questions without treating a historical
+    # question such as “大佛建于哪一年” as an operational schedule query.
+    closing_question = bool(re.search(r"(?:开放|营业|开门|关门).{0,8}(?:到几点|几点结束|几点关闭|几点关门)", query))
+    if not closing_question and not any(term in query for term in _SCHEDULE_TERMS):
         return None
     return "目前无法核实最新开放或演出时间，请以景区当日官方公告或现场咨询为准。"
 

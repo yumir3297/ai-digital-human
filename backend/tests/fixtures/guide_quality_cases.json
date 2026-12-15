@@ -1,0 +1,8 @@
+[
+  {"id":"wall-short","spot":"灵山大照壁","kind":"short","query":"请依据已发布的景点资料介绍灵山大照壁。","evidence":"合成评估资料：灵山大照壁有题字。","control":true},
+  {"id":"buddha-short","spot":"灵山大佛","kind":"short","query":"请依据已发布的景点资料介绍灵山大佛。","evidence":"合成评估资料：灵山大佛是一处造像。","control":true},
+  {"id":"wall-followup","spot":"灵山大照壁","kind":"followup","query":"灵山大照壁的题字是谁写的？","evidence":"合成评估资料：灵山大照壁有题字，作者未提供。","control":false},
+  {"id":"buddha-followup","spot":"灵山大佛","kind":"followup","query":"灵山大佛的手印是什么意思？","evidence":"合成评估资料：灵山大佛是一处造像，手印释义未提供。","control":false},
+  {"id":"wall-no-evidence","spot":"灵山大照壁","kind":"insufficient","query":"灵山大照壁今天开放到几点？","evidence":null,"control":false},
+  {"id":"buddha-no-evidence","spot":"灵山大佛","kind":"insufficient","query":"灵山大佛今天开放到几点？","evidence":null,"control":false}
+]

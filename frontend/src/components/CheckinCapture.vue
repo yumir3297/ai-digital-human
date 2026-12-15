@@ -70,7 +70,7 @@ watch([spotName, note], () => {
   cardUrl.value = "";
   cardFile.value = null;
   status.value = "";
-});
+}, { flush: "sync" });
 
 function open() {
   spotName.value = props.spots[0]?.name || "灵山胜境";
@@ -112,7 +112,7 @@ async function captureFromCamera() {
 function handleFileChange(event) {
   const file = event.target.files?.[0];
   event.target.value = "";
-  if (file) setPhoto(file);
+  if (file && dialogRef.value?.open) setPhoto(file);
 }
 
 function setPhoto(file) {
@@ -149,7 +149,10 @@ async function generate() {
 
 async function share() {
   if (!cardFile.value) return;
-  const result = await shareImageFile(cardFile.value, { title: `${spotName.value}打卡`, text: `分享一张照片，景点标签：${spotName.value}（由用户选择）。` });
+  const current = generation;
+  const file = cardFile.value;
+  const result = await shareImageFile(file, { title: `${spotName.value}打卡`, text: `分享一张照片，景点标签：${spotName.value}（由用户选择）。` });
+  if (current !== generation || !dialogRef.value?.open || cardFile.value !== file) return;
   status.value = result.method === "cancelled" ? "已取消分享，海报仍保留在当前页面。" : result.ok ? (result.method === "download" ? "当前浏览器不支持图片分享，已尝试下载海报。" : "已完成系统分享操作；是否送达取决于所选应用。") : "分享暂不可用，可以点击“保存图片”。";
 }
 
