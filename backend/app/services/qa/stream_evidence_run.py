@@ -62,6 +62,16 @@ class StreamEvidenceRun:
                 yield self.outcome.error_event
                 return
 
+            # An explicit multi-target scope is only usable if every requested
+            # published entry survived retrieval and visibility filtering. Do
+            # not send partial sources to the model as a complete comparison.
+            required_ids = set(self.scope.source_entry_ids or ()) if self.scope else set()
+            if len(required_ids) > 1 and not required_ids.issubset(
+                {document.entry_id for document in documents}
+            ):
+                documents = []
+                sources = []
+
         if sources:
             yield StreamEvent(type="sources", data={"docs": sources})
 

@@ -9,6 +9,7 @@ import httpx
 
 from app.core.config import Settings
 from app.services.asr.base import ASRResult, BaseASRService
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,9 @@ class BailianASRService(BaseASRService):
         self._owns_client = client is None
 
     async def transcribe(self, content: bytes | str) -> ASRResult:
+        budget = get_active_provider_budget()
+        if self.settings.provider_budget_enabled or (budget is not None and budget.enabled):
+            raise ProviderBudgetExceeded("Bailian ASR is unsupported under provider budget")
         started_at = time.perf_counter()
         if not self._is_configured():
             return self._unavailable("百炼 ASR 配置不完整。", started_at=started_at)

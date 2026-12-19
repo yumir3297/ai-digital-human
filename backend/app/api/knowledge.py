@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,10 +13,12 @@ from app.services.knowledge.workspace import KnowledgeWorkspaceService
 from app.schemas.common import MessageResponse
 from app.schemas.knowledge import KnowledgeCreate, KnowledgeRead, KnowledgeUpdate
 from app.services.knowledge.understanding_preview import PreviewRequest, preview_understanding
+from app.services.knowledge.understanding_acceptance import AcceptanceRequest
 from app.core.exceptions import AppError, NotFoundError
 from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_workspace import KnowledgeRevision, SourceDocumentVersion
 from app.services.knowledge.file_storage import KnowledgeFileStorage
+from app.services.provider_budget import provider_budget_scope
 
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
@@ -79,10 +81,24 @@ async def update_knowledge(
 
 @router.post("/{knowledge_id}/understanding-preview")
 async def understanding_preview(
-    knowledge_id: int, payload: PreviewRequest,
+    knowledge_id: int, payload: PreviewRequest, request: Request,
     session: AsyncSession = Depends(get_db_session), settings: Settings = Depends(get_app_settings),
 ) -> dict:
-    return await preview_understanding(session, settings, knowledge_id, payload)
+    with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+        return await preview_understanding(session, settings, knowledge_id, payload)
+
+
+@router.post("/{knowledge_id}/understanding-acceptance")
+async def understanding_acceptance_gate(
+    knowledge_id: int, payload: AcceptanceRequest,
+    settings: Settings = Depends(get_app_settings),
+) -> None:
+    """Authenticated reservation; experimental acceptance remains unavailable."""
+    if not settings.knowledge_understanding_acceptance_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    # Do not connect this route to the write service before concurrency,
+    # authorization and audit release gates are independently verified.
+    raise HTTPException(status_code=503, detail="Candidate acceptance is not available")
 
 
 @router.get("/{knowledge_id}/source")

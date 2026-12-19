@@ -13,6 +13,7 @@ from app.api.capacity import acquire_capacity
 from app.services.vision import BaseVisionService, DeepSeekVisionService, StubVisionService, VisionResult
 from app.services.vision.image_headers import InvalidImage, detect_image_mime, image_dimensions
 from app.services.idempotency import IdempotencyCapacityExceeded, IdempotencyConflict, idempotency_coordinator
+from app.services.provider_budget import provider_budget_scope
 
 
 router = APIRouter()
@@ -28,6 +29,7 @@ def get_cached_vision_service(settings: Settings) -> BaseVisionService:
         settings.vision_provider,
         settings.vision_base_url,
         settings.vision_model,
+        settings.vision_max_tokens,
         sha256(settings.vision_api_key.encode("utf-8")).hexdigest()
         if settings.vision_api_key
         else "",
@@ -116,12 +118,13 @@ async def analyze_image(
     async def execute():
         lease = acquire_capacity(request, settings, "vision")
         try:
-            result = await vision_service.analyze(
-                content,
-                filename=filename,
-                mime_type=mime,
-                prompt=question,
-            )
+            with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+                result = await vision_service.analyze(
+                    content,
+                    filename=filename,
+                    mime_type=mime,
+                    prompt=question,
+                )
             return _to_response(result, question).model_dump()
         finally:
             lease.release()
@@ -143,7 +146,8 @@ async def analyze_image(
 async def _run_vision(content, filename, mime, question, request, settings, vision_service):
     lease = acquire_capacity(request, settings, "vision")
     try:
-        return await vision_service.analyze(content, filename=filename, mime_type=mime, prompt=question)
+        with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+            return await vision_service.analyze(content, filename=filename, mime_type=mime, prompt=question)
     finally:
         lease.release()
 

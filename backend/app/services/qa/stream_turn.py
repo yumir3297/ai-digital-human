@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Iterable
-from contextlib import aclosing
 
 from app.services.llm.types import LLMStreamEvent, LLMUsage
 from app.services.qa.queued_stream_events import QueuedStreamEvents
 from app.services.qa.stream_answer import StreamAnswerBuffer
 from app.services.qa.stream_completion import AudioTaskDrainer, final_audio_segments
 from app.services.qa.audio_event_delivery import AudioEventDelivery
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing, sse_producer_cleanup
 from app.services.qa.stream_lifecycle import AudioTaskGroup, StreamProducerGroup, stream_response_scope
 from app.services.qa.stream_mux import StreamMuxState
 from app.services.qa.stream_mux_consumer import StreamMuxConsumer
@@ -76,7 +75,8 @@ class StreamTurn:
         await self.queue.put(("audio_ready", None))
 
     async def cancel_audio(self) -> None:
-        await self.audio_group.cancel()
+        with sse_producer_cleanup():
+            await self.audio_group.cancel()
 
     async def check_generation_result(self) -> StreamEvent | None:
         """Stop queued speech on failed or stale generation before returning control."""
@@ -91,7 +91,7 @@ class StreamTurn:
     async def events(self) -> AsyncIterator[StreamEvent]:
         async with stream_response_scope(self.producers, self.cancel_audio):
             consumer_events = self.consumer.events()
-            async with aclosing(consumer_events) as events:
+            async with SSEClosing(consumer_events) as events:
                 async for event in events:
                     yield event
 
@@ -120,7 +120,7 @@ class StreamTurn:
             cancel_audio=self.cancel_audio,
         )
         delivery = AudioEventDelivery(drainer, self.cancel_audio)
-        async with aclosing(delivery.events()) as events:
+        async with SSEClosing(delivery.events()) as events:
             async for event in events:
                 yield event
         self.audio_visibility_changed = delivery.visibility_changed

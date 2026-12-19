@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import Settings
 from app.core.deps import get_app_settings
+from app.services.provider_budget import get_active_provider_budget
 
 router = APIRouter()
 
@@ -114,6 +115,10 @@ async def get_walking_route(
     cached = _CACHE.get(poi_ids)
     if cached and now - cached[0] < 21600:
         return cached[1]
+
+    budget = get_active_provider_budget()
+    if settings.provider_budget_enabled or (budget is not None and budget.enabled):
+        return {"available": False, "reason": "budget_generation_disabled"}
 
     legs: list[dict[str, Any]] = []
     all_points: list[list[float]] = []

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from contextlib import aclosing
 
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 from app.services.qa.stream_generation_run import StreamGenerationOutcome
 
 
@@ -21,7 +20,7 @@ class StreamAnswerRun:
 
     async def events(self) -> AsyncIterator[StreamEvent]:
         generation_events = self.generation_run.events()
-        async with aclosing(generation_events) as source:
+        async with SSEClosing(generation_events) as source:
             async for event in source:
                 yield event
 
@@ -35,6 +34,6 @@ class StreamAnswerRun:
             raise RuntimeError("stream generation completed without finalization")
 
         completion_events = self.completion_factory(outcome)
-        async with aclosing(completion_events) as source:
+        async with SSEClosing(completion_events) as source:
             async for event in source:
                 yield event

@@ -2,40 +2,28 @@
 import asyncio
 import logging
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+from app.core.config import get_settings
+from app.db.session import AsyncSessionLocal
+from app.services.rag.index_publication import rebuild_managed_index
 
-async def rebuild():
-    from pathlib import Path
-    from app.core.config import get_settings
-    from app.db.session import AsyncSessionLocal
-    from app.api.chat import get_cached_embedder
-    from app.repositories.knowledge_chunk import KnowledgeChunkRepository
-    from app.services.rag.index_builder import RAGIndexBuilder
-    from app.services.rag.vector_store import ChromaVectorStore
 
-    settings = get_settings()
-    print(">>> 加载 embedding 模型...")
-    embedder = get_cached_embedder(settings.embedding_model_name, str(settings.model_cache_root))
-    print(">>> 加载向量存储...")
-    vector_store = ChromaVectorStore(
-        settings.chroma_persist_root,
-        settings.rag_collection_name,
-    )
-    print(">>> 从数据库读取知识分块...")
+async def rebuild() -> None:
+    print(">>> 开始构建向量索引（可能需要几分钟）...")
     async with AsyncSessionLocal() as session:
-        chunk_repo = KnowledgeChunkRepository(session)
-        chunks = await chunk_repo.list_all()
-        print(f"   共 {len(chunks)} 个分块")
+        report = await rebuild_managed_index(session, get_settings())
+    print(f">>> 向量索引发布完成：{report.collection_name}，已索引 {report.indexed_chunks}/{report.total_chunks} 个分块")
+    print(f"    构建耗时: {report.duration_ms}ms")
 
-        print(">>> 开始构建向量索引（可能需要几分钟）...")
-        builder = RAGIndexBuilder(
-            chunk_repository=chunk_repo,
-            embedder=embedder,
-            vector_store=vector_store,
-            batch_size=settings.rag_index_batch_size,
-        )
-        report = await builder.build()
-        print(f">>> 向量索引构建完成！已索引 {report.indexed_chunks}/{report.total_chunks} 个分块")
-        print(f"    耗时: {report.duration_ms}ms")
 
-asyncio.run(rebuild())
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
+    try:
+        asyncio.run(rebuild())
+    except Exception:
+        logging.exception("无法确认向量索引发布成功。请检查错误后重试，或使用管理端 POST /api/admin/build-rag-index。")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

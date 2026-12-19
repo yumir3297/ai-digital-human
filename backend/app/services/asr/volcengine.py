@@ -17,6 +17,7 @@ import websockets
 
 from app.core.config import Settings
 from app.services.asr.base import ASRResult, BaseASRService
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 
 logger = logging.getLogger(__name__)
@@ -86,25 +87,47 @@ class VolcengineASRService(BaseASRService):
         if not isinstance(content, bytes) or not content:
             return self._unavailable("火山 ASR 需要非空音频数据。", started_at)
 
+        budget = None
+        reserved = False
         try:
             audio = await self._normalize_audio(content)
+            budget = get_active_provider_budget()
+            if self.settings.provider_budget_enabled and (budget is None or not budget.enabled):
+                raise ProviderBudgetExceeded("enabled provider budget scope is required")
+            if budget is not None and budget.enabled:
+                audio = self._canonical_budget_audio(audio)
+            if budget is not None:
+                budget.reserve_asr(self._audio_duration_seconds(audio))
+                reserved = True
             async with asyncio.timeout(self.settings.asr_timeout_seconds):
                 text = await self._recognize(audio)
         except AudioConversionUnavailable:
+            if reserved:
+                budget.stop()
             return self._unavailable(
                 "音频需要转换为 16 kHz 单声道 WAV；请安装 FFmpeg 或检查 ASR_FFMPEG_PATH。",
                 started_at,
             )
         except (asyncio.TimeoutError, TimeoutError):
+            if reserved:
+                budget.stop()
             logger.warning("Volcengine ASR timed out.")
             return self._unavailable("火山 ASR 请求超时。", started_at, error_type="Timeout")
+        except ProviderBudgetExceeded:
+            raise
         except Exception as exc:
+            if reserved:
+                budget.stop()
             logger.warning("Volcengine ASR failed with %s.", type(exc).__name__)
             return self._unavailable(
                 "火山 ASR 暂时不可用。",
                 started_at,
                 error_type=type(exc).__name__,
             )
+        except BaseException:
+            if reserved:
+                budget.stop()
+            raise
 
         return ASRResult(
             text=text,
@@ -113,6 +136,31 @@ class VolcengineASRService(BaseASRService):
             provider="volcengine",
             confidence_source="heuristic" if text else "unavailable",
         )
+
+    @staticmethod
+    def _canonical_budget_audio(audio: bytes) -> bytes:
+        """Only send the validated PCM whose duration is reserved."""
+        with wave.open(io.BytesIO(audio), "rb") as source:
+            frames = source.getnframes()
+            if (source.getcomptype() != "NONE" or source.getframerate() != SAMPLE_RATE
+                    or source.getnchannels() != CHANNELS or source.getsampwidth() != SAMPLE_WIDTH
+                    or frames <= 0):
+                raise AudioConversionUnavailable
+            pcm = source.readframes(frames)
+            if len(pcm) != frames * CHANNELS * SAMPLE_WIDTH:
+                raise AudioConversionUnavailable
+        output = io.BytesIO()
+        with wave.open(output, "wb") as target:
+            target.setnchannels(CHANNELS)
+            target.setsampwidth(SAMPLE_WIDTH)
+            target.setframerate(SAMPLE_RATE)
+            target.writeframes(pcm)
+        return output.getvalue()
+
+    @staticmethod
+    def _audio_duration_seconds(audio: bytes) -> float:
+        with wave.open(io.BytesIO(audio), "rb") as wav:
+            return wav.getnframes() / wav.getframerate()
 
     def _is_configured(self) -> bool:
         has_api_key = bool(self._api_key)
@@ -402,8 +450,8 @@ def parse_server_frame(frame: bytes) -> dict[str, Any]:
     if serialization == _SERIALIZATION_JSON:
         try:
             payload = json.loads(payload_bytes.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            payload = {}
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError("Volcengine ASR response JSON is invalid.") from exc
     if message_type == _MESSAGE_ERROR and isinstance(payload, dict):
         payload.setdefault("code", error_code)
     return {

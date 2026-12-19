@@ -132,8 +132,13 @@ export const useChatStore = defineStore("chat", {
     stopOutput() {
       activeFlushPending?.();
       activeFlushPending = null;
-      if (this.streaming) {
+      const hadActiveOutput = this.streaming
+        || audioPlayer.isPlaying.value
+        || audioPlayer.isPCMStreaming.value;
+      if (hadActiveOutput) {
         this.userStopped = true;
+      }
+      if (this.streaming) {
         const currentMessage = this.messages.at(-1);
         if (currentMessage?.role === "assistant") currentMessage.completion = "stopped";
       }
@@ -142,7 +147,14 @@ export const useChatStore = defineStore("chat", {
         activeStreamController.abort();
         activeStreamController = null;
       }
-      if (activePlaybackSession) audioPlayer.stop(activePlaybackSession.id, "chat-stopped");
+      if (activePlaybackSession) {
+        audioPlayer.stop(activePlaybackSession.id, "chat-stopped");
+      } else if (
+        hadActiveOutput
+        && audioPlayer.activePlayback.value?.owner !== "map-narration"
+      ) {
+        audioPlayer.stop();
+      }
       activePlaybackSession = null;
       this.subtitleWords = [];
       this.streaming = false;
@@ -170,6 +182,11 @@ export const useChatStore = defineStore("chat", {
       const isCurrentRequest = () =>
         requestToken === activeStreamToken && activeStreamController === streamController;
       const isCurrentGeneration = () => requestToken === activeStreamToken;
+      // Audio callbacks may legitimately outlive the SSE response (e.g. PCM
+      // finishes after `done`). Validate the request generation and playback
+      // owner instead of the stream controller, which is cleared in `finally`.
+      const isCurrentAudio = () =>
+        isCurrentGeneration() && audioPlayer.isCurrentPlaybackSession(playbackSession.id);
       const playbackSession = audioPlayer.claimPlayback("chat", (reason) => {
         options.onPlaybackStopped?.();
         if (!isCurrentGeneration()) return;
@@ -196,9 +213,11 @@ export const useChatStore = defineStore("chat", {
       const assistantMessage = this.messages.at(-1);
       let pendingText = "";
       let textTimer = null;
+      let textFlushScheduled = false;
       const flushPendingText = () => {
         if (textTimer !== null) globalThis.clearTimeout(textTimer);
         textTimer = null;
+        textFlushScheduled = false;
         if (pendingText && isCurrentGeneration()) assistantMessage.content += pendingText;
         pendingText = "";
       };
@@ -263,7 +282,14 @@ export const useChatStore = defineStore("chat", {
               }
               if (token) metrics.mark("text_received");
               pendingText += token || "";
-              if (textTimer === null) textTimer = globalThis.setTimeout(flushPendingText, 16);
+              if (!textFlushScheduled) {
+                textFlushScheduled = true;
+                // Flush at the next microtask so an SSE read containing many
+                // chunks produces one reactive update, while a live stream
+                // exposes the first chunk without relying on a wall-clock
+                // timer firing before the UI/test observer runs.
+                Promise.resolve().then(flushPendingText);
+              }
             },
             text: ({ text, is_complete }) => {
               if (!isCurrentRequest()) {
@@ -290,14 +316,26 @@ export const useChatStore = defineStore("chat", {
                 options.onAudioUnavailable?.({ provider });
                 return;
               }
-              options.onAudioStart?.();
+              if (!isCurrentAudio()) return;
+              let audioStarted = false;
+              const notifyAudioStart = () => {
+                if (audioStarted || !isCurrentAudio()) return;
+                audioStarted = true;
+                options.onAudioStart?.();
+              };
               await audioPlayer.enqueue(
                 base64,
                 duration_ms,
-                () => { if (isCurrentGeneration()) options.onAudioEnded?.(); },
+                () => {
+                  if (!isCurrentAudio()) return;
+                  if (audioStarted) {
+                    audioStarted = false;
+                    options.onAudioEnded?.();
+                  }
+                },
                 text || "",
                 (progress, elapsedMs, actualDurationMs) =>
-                  isCurrentGeneration() && options.onSpeechProgress?.(
+                  isCurrentAudio() && options.onSpeechProgress?.(
                     progress, elapsedMs, viseme_timeline || null, actualDurationMs,
                   ),
                 {
@@ -305,9 +343,13 @@ export const useChatStore = defineStore("chat", {
                   rate: options.ttsConfig?.playbackRate ?? 1,
                   volume: (options.ttsConfig?.volume ?? 80) / 100,
                   allowBrowserSpeech: false,
-                  onScheduled: () => { if (isCurrentGeneration()) metrics.mark("audio_scheduled"); },
+                  onScheduled: () => {
+                    if (!isCurrentAudio()) return;
+                    metrics.mark("audio_scheduled");
+                    notifyAudioStart();
+                  },
                   onMode: (mode) => {
-                    if (!isCurrentGeneration()) return;
+                    if (!isCurrentAudio()) return;
                     if (mode === "silent") {
                       this.voiceFallback = true;
                       this.statusText = FALLBACK_STATUS_TEXT;
@@ -326,22 +368,35 @@ export const useChatStore = defineStore("chat", {
                 if (!audioPlayer.isPCMStreaming.value) {
                   const started = audioPlayer.startPCMStream(
                     (progress, elapsedMs, durationMs, timeline) =>
-                      isCurrentGeneration() && options.onSpeechProgress?.(progress, elapsedMs, timeline, durationMs),
+                      isCurrentAudio() && options.onSpeechProgress?.(progress, elapsedMs, timeline, durationMs),
                     () => {
-                      if (!isCurrentGeneration()) return;
-                      options.onAudioEnded?.();
+                      if (!isCurrentAudio()) return;
+                      if (pcmStarted) {
+                        pcmStarted = false;
+                        options.onAudioEnded?.();
+                      }
                       audioPlayer.flush();
                     },
-                    () => { if (isCurrentGeneration()) metrics.mark("audio_scheduled"); },
+                    () => { if (isCurrentAudio()) metrics.mark("audio_scheduled"); },
                     {
                       sessionId: playbackSession.id,
                       rate: options.ttsConfig?.playbackRate ?? 1,
+                      volume: (options.ttsConfig?.volume ?? 80) / 100,
                       adaptive: import.meta.env.VITE_GUIDE_ADAPTIVE_AUDIO === "1",
                       onBufferEvent: ({ gapMs, extraBufferMs }) => {
-                        if (isCurrentGeneration()) metrics.recordAudioGap(gapMs, extraBufferMs);
+                        if (isCurrentAudio()) metrics.recordAudioGap(gapMs, extraBufferMs);
+                      },
+                      onStarted: () => {
+                        if (!isCurrentAudio() || pcmStarted) return;
+                        pcmStarted = true;
+                        options.onAudioStart?.();
                       },
                       onUnavailable: () => {
-                        if (!isCurrentGeneration()) return;
+                        if (!isCurrentAudio()) return;
+                        if (pcmStarted) {
+                          pcmStarted = false;
+                          options.onAudioEnded?.();
+                        }
                         audioPlayer.stop(playbackSession.id, "unavailable");
                         this.voiceFallback = true;
                         this.statusText = FALLBACK_STATUS_TEXT;
@@ -355,14 +410,17 @@ export const useChatStore = defineStore("chat", {
                     options.onAudioUnavailable?.({ provider: "browser_unavailable" });
                     return;
                   }
-                  pcmStarted = true;
-                  options.onAudioStart?.();
                 }
                 if (!audioPlayer.feedPCMChunk(base64, sample_rate || 24000, channels || 1, bits || 16, playbackSession.id)) {
                   audioPlayer.stop(playbackSession.id, "unavailable");
+                  if (pcmStarted) {
+                    pcmStarted = false;
+                    options.onAudioEnded?.();
+                  }
                   this.voiceFallback = true;
                   this.statusText = FALLBACK_STATUS_TEXT;
                   options.onAudioUnavailable?.({ provider: "audio_decode_failed" });
+                  return;
                 }
               }
               // 字级别时间戳 → viseme 时间线
@@ -418,10 +476,9 @@ export const useChatStore = defineStore("chat", {
               }
               receivedDone = true;
               assistantMessage.completion = "complete";
-              // 结束 PCM 流（如果在用流式模式）
-              if (pcmStarted || audioPlayer.isPCMStreaming.value) {
+              // 结束 PCM 流（如果在用流式模式），最终由音频源 ended 事件收尾。
+              if (audioPlayer.isPCMStreaming.value) {
                 audioPlayer.endPCMStream(playbackSession.id);
-                pcmStarted = false;
               }
               assistantMessage.chatLogId = Number(chatLogId) || null;
               this.streaming = false;
@@ -450,7 +507,10 @@ export const useChatStore = defineStore("chat", {
           return;
         }
         audioPlayer.stop(playbackSession.id, "stream-error");
-        pcmStarted = false;
+        if (pcmStarted) {
+          pcmStarted = false;
+          options.onAudioEnded?.();
+        }
         assistantMessage.completion = "incomplete";
         if (!assistantMessage.content) assistantMessage.content = GENERIC_ERROR_TEXT;
         this.streaming = false;

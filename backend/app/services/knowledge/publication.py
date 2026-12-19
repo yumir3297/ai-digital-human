@@ -3,14 +3,15 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Sequence
 from uuid import uuid4
 
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import and_, case, func, literal_column, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.exceptions import AppError, NotFoundError
 from app.models.knowledge import KnowledgeEntry
@@ -21,6 +22,7 @@ from app.models.knowledge_workspace import (
     KnowledgeState,
     PublicationItem,
     PublicationJob,
+    VectorPublicationIntent,
 )
 from app.schemas.knowledge_workspace import PublicationSelection
 from app.services.data_import.chunker import KnowledgeChunker
@@ -29,6 +31,51 @@ from app.services.rag.vector_store import BaseVectorStore, MetadataValue, Vector
 
 logger = logging.getLogger(__name__)
 LEASE_SECONDS = 900
+LEASE_RENEW_INTERVAL_SECONDS = 300
+RAG_PENDING_RETRY_SECONDS = 30
+
+
+def _is_rag_pending(exc: BaseException) -> bool:
+    return isinstance(exc, AppError) and exc.error_code == "rag_pending"
+
+
+def _lease_lost_error() -> AppError:
+    return AppError("Publication lease expired before commit.", error_code="publication_lease_lost", status_code=409)
+
+
+def _database_now_expression(session: AsyncSession):
+    dialect = session.bind.dialect.name if session.bind is not None else ""
+    if dialect == "sqlite":
+        # SQLite has no native timestamp type; match SQLAlchemy's text format with
+        # millisecond precision instead of the second-precision legacy now() shim.
+        return func.strftime("%Y-%m-%d %H:%M:%f000", "now")
+    if dialect in {"postgresql", "postgres"}:
+        # clock_timestamp() is evaluated at actual statement/lock execution time,
+        # unlike now() which is fixed at transaction start.
+        return func.clock_timestamp()
+    return func.now()
+
+
+def _format_deadline_seconds(seconds: float) -> str:
+    value = float(seconds)
+    if not math.isfinite(value) or value < 0:
+        raise ValueError("Lease duration must be a finite non-negative number.")
+    formatted = f"{value:.6f}".rstrip("0").rstrip(".")
+    return formatted or "0"
+
+
+def _database_deadline_expression(session: AsyncSession, seconds: float):
+    dialect = session.bind.dialect.name if session.bind is not None else ""
+    amount = _format_deadline_seconds(seconds)
+    if dialect == "sqlite":
+        # Evaluate the deadline at UPDATE execution time, including any wait before
+        # the statement runs; strftime modifiers support fractional seconds.
+        return func.strftime("%Y-%m-%d %H:%M:%f000", "now", f"+{amount} seconds")
+    if dialect in {"postgresql", "postgres"}:
+        # clock_timestamp() is the real statement time; anchor the interval to it
+        # inside the UPDATE itself rather than a previous SELECT result.
+        return func.clock_timestamp() + literal_column(f"INTERVAL '{amount} seconds'")
+    return datetime.now(UTC) + timedelta(seconds=float(seconds))
 
 
 def _attraction_code(category: str, raw: str | None) -> str | None:
@@ -110,73 +157,382 @@ class KnowledgePublicationService:
         await self.session.refresh(job)
         return job
 
-    async def run_publication(self, job_id: str) -> None:
-        owner = str(uuid4())
-        now = datetime.now(UTC)
-        claim = await self.session.execute(
+    @staticmethod
+    def _claimable_clause(db_now):
+        return or_(
+            and_(
+                PublicationJob.state == "queued",
+                or_(PublicationJob.lease_until.is_(None), PublicationJob.lease_until <= db_now),
+            ),
+            and_(
+                PublicationJob.state == "preparing",
+                PublicationJob.lease_until < db_now,
+            ),
+        )
+
+    def _preflight_vector_store(self) -> None:
+        if self.vector_store is None:
+            return
+        for attribute in (
+            "ensure_ready_for_write",
+            "ensure_ready",
+            "require_ready",
+            "check_ready",
+            "_require_ready",
+        ):
+            check = getattr(self.vector_store, attribute, None)
+            if callable(check):
+                check()
+                return
+
+    def _lease_session_maker(self):
+        bind = self.session.bind
+        engine = bind if isinstance(bind, AsyncEngine) else getattr(bind, "engine", None)
+        if not isinstance(engine, AsyncEngine):
+            return None
+        return async_sessionmaker(bind=engine, expire_on_commit=False, autoflush=False)
+
+    async def _lease_heartbeat(
+        self,
+        job_id: str,
+        owner: str,
+        session_maker,
+        lease_lost: asyncio.Event,
+    ) -> None:
+        interval = max(0.05, min(LEASE_RENEW_INTERVAL_SECONDS, LEASE_SECONDS / 3))
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                async with session_maker() as heartbeat_session:
+                    db_now = _database_now_expression(heartbeat_session)
+                    renewed = await heartbeat_session.execute(
+                        update(PublicationJob)
+                        .where(
+                            PublicationJob.id == job_id,
+                            PublicationJob.state == "preparing",
+                            PublicationJob.lease_owner == owner,
+                            PublicationJob.lease_until > db_now,
+                        )
+                        .values(lease_until=_database_deadline_expression(heartbeat_session, LEASE_SECONDS))
+                        .execution_options(synchronize_session=False)
+                    )
+                    await heartbeat_session.commit()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                # A transient database/connection error is an unknown lease state,
+                # not proof of ownership loss; retry on the next heartbeat. The
+                # authoritative CAS checks before vector write and commit still
+                # reject an actually expired or stolen lease.
+                logger.warning(
+                    "Knowledge publication %s lease heartbeat failed; retrying",
+                    job_id,
+                    exc_info=True,
+                )
+                continue
+            if renewed.rowcount != 1:
+                # The CAS executed successfully and matched no unexpired owned row:
+                # ownership is now confirmed lost (expired, stolen, or finished).
+                lease_lost.set()
+                return
+
+    @staticmethod
+    async def _wait_for_task_protected(task: asyncio.Task):
+        cancelled: asyncio.CancelledError | None = None
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError as exc:
+                if task.done() and task.cancelled():
+                    break
+                cancelled = exc
+            except BaseException:
+                break
+        if task.cancelled():
+            task_error: BaseException | None = asyncio.CancelledError()
+            task_result = None
+        else:
+            task_error = task.exception()
+            task_result = task.result() if task_error is None else None
+        return task_result, task_error, cancelled
+
+    @classmethod
+    async def _wait_for_protected(cls, task: asyncio.Task):
+        result, error, cancelled = await cls._wait_for_task_protected(task)
+        if cancelled is not None:
+            raise cancelled
+        if error is not None:
+            raise error
+        return result
+
+    async def _compensate_unpublished_vectors(
+        self, job_id: str, records: list[VectorStoreRecord]
+    ) -> None:
+        ids = [record.id for record in records]
+        if not ids or self.vector_store is None:
+            return
+        await self.session.rollback()
+        committed = set((await self.session.execute(
+            select(KnowledgeChunk.chunk_id).where(KnowledgeChunk.chunk_id.in_(ids))
+        )).scalars().all())
+        # End the read transaction before the worker thread performs deletions.
+        await self.session.rollback()
+        orphan_ids = [record_id for record_id in ids if record_id not in committed]
+        if not orphan_ids:
+            return
+        logger.info(
+            "Removing %s unpublished vector records for publication %s",
+            len(orphan_ids),
+            job_id,
+        )
+        delete_task = asyncio.create_task(
+            asyncio.to_thread(self.vector_store.delete_ids, orphan_ids)
+        )
+        await self._wait_for_protected(delete_task)
+
+    def _vector_identity(self) -> str:
+        identity = getattr(self.vector_store, "publication_identity", None)
+        if not callable(identity):
+            raise AppError("Vector store does not support durable publication recovery.", error_code="vector_recovery_unsupported", status_code=503)
+        return identity()
+
+    async def _record_vector_intent(self, job_id: str, records: list[VectorStoreRecord]) -> str:
+        intent_id = str(uuid4())
+        self.session.add(VectorPublicationIntent(
+            id=intent_id, job_id=job_id, index_identity=self._vector_identity(),
+            chunk_ids_json=json.dumps([record.id for record in records]), state="pending",
+        ))
+        await self.session.commit()
+        return intent_id
+
+    async def recover_vector_intent(self, intent_id: str) -> bool:
+        """Recover one intent under the writer lock; ambiguous state fails closed."""
+        if self.vector_store is None:
+            raise AppError("Vector store unavailable.", error_code="vector_recovery_unsupported", status_code=503)
+        await self.session.rollback()
+        async with self.vector_store.write_guard():
+            intent = await self.session.get(VectorPublicationIntent, intent_id, populate_existing=True)
+            if intent is None or intent.state != "pending":
+                await self.session.rollback()
+                return False
+            if self._vector_identity() != intent.index_identity:
+                await self.session.rollback()
+                raise AppError("Vector target changed; manual recovery or rebuild required.", error_code="vector_recovery_target_changed", status_code=409)
+            try:
+                ids = json.loads(intent.chunk_ids_json)
+            except (ValueError, TypeError):
+                await self.session.rollback()
+                raise AppError("Invalid vector intent; manual recovery required.", error_code="vector_recovery_invalid", status_code=409) from None
+            if not isinstance(ids, list) or not ids or any(not isinstance(item, str) or not item for item in ids) or len(set(ids)) != len(ids):
+                await self.session.rollback()
+                raise AppError("Invalid vector intent; manual recovery required.", error_code="vector_recovery_invalid", status_code=409)
+            committed = set((await self.session.scalars(select(KnowledgeChunk.chunk_id).where(KnowledgeChunk.chunk_id.in_(ids)))).all())
+            orphans = [item for item in ids if item not in committed]
+            # Keep the advisory lock over the database check and deletion. The
+            # intent remains pending on any exception or interrupted process.
+            if orphans:
+                task = asyncio.create_task(asyncio.to_thread(self.vector_store.delete_ids, orphans))
+                await self._wait_for_protected(task)
+            intent.state = "recovered"
+            await self.session.commit()
+            return True
+
+    async def pending_vector_intent_ids(self, *, after_id: str = "", limit: int = 20) -> list[str]:
+        """Page pending intents by immutable ID so a broken row cannot starve others."""
+        result = await self.session.scalars(
+            select(VectorPublicationIntent.id)
+            .where(VectorPublicationIntent.state == "pending", VectorPublicationIntent.id > after_id)
+            .order_by(VectorPublicationIntent.id)
+            .limit(max(1, min(limit, 100)))
+        )
+        return list(result.all())
+
+    async def _renew_lease_for_write(self, job_id: str, owner: str) -> None:
+        db_now = _database_now_expression(self.session)
+        renewed = await self.session.execute(
             update(PublicationJob)
             .where(
                 PublicationJob.id == job_id,
-                or_(
-                    PublicationJob.state == "queued",
-                    (PublicationJob.state == "preparing") & (PublicationJob.lease_until < now),
-                ),
+                PublicationJob.state == "preparing",
+                PublicationJob.lease_owner == owner,
+                PublicationJob.lease_until > db_now,
             )
-            .values(
-                state="preparing",
-                lease_owner=owner,
-                lease_until=now + timedelta(seconds=LEASE_SECONDS),
-                error=None,
-            )
+            .values(lease_until=_database_deadline_expression(self.session, LEASE_SECONDS))
+            .execution_options(synchronize_session=False)
         )
-        await self.session.commit()
-        if claim.rowcount != 1:
-            return
-        await self.session.execute(
-            update(PublicationItem).where(PublicationItem.job_id == job_id).values(state="preparing", error=None)
-        )
+        if renewed.rowcount != 1:
+            await self.session.rollback()
+            raise _lease_lost_error()
         await self.session.commit()
 
+    async def _ensure_vectors_uncommitted(self, records: list[VectorStoreRecord]) -> None:
+        ids = [record.id for record in records]
+        if not ids:
+            return
+        existing = await self.session.scalar(
+            select(KnowledgeChunk.chunk_id)
+            .where(KnowledgeChunk.chunk_id.in_(ids))
+            .limit(1)
+        )
+        # Release the read transaction before entering the long vector write.
+        await self.session.rollback()
+        if existing is not None:
+            raise AppError(
+                "Another publication changed the published version.",
+                error_code="knowledge_version_conflict",
+                status_code=409,
+            )
+
+    async def _finalize_failure(self, job_id: str, owner: str, error: Exception) -> None:
+        await self.session.rollback()
+        if isinstance(error, AppError) and error.error_code == "publication_lease_lost":
+            logger.warning("Knowledge publication %s abandoned after losing its lease", job_id)
+        elif _is_rag_pending(error):
+            await self._defer_publication(job_id, owner, error)
+            logger.info("Knowledge publication %s deferred while RAG publication is pending", job_id)
+        else:
+            await self._mark_failed(job_id, owner, error)
+            logger.error(
+                "Knowledge publication %s failed during preparation or commit",
+                job_id,
+                exc_info=(type(error), error, error.__traceback__),
+            )
+
+    async def run_publication(self, job_id: str) -> bool:
+        owner = str(uuid4())
+        pending_cancellation: asyncio.CancelledError | None = None
+        try:
+            db_now = _database_now_expression(self.session)
+            claim = await self.session.execute(
+                update(PublicationJob)
+                .where(
+                    PublicationJob.id == job_id,
+                    self._claimable_clause(db_now),
+                )
+                .values(
+                    state="preparing",
+                    lease_owner=owner,
+                    lease_until=_database_deadline_expression(self.session, LEASE_SECONDS),
+                    error=None,
+                )
+                .execution_options(synchronize_session=False)
+            )
+            if claim.rowcount != 1:
+                await self.session.rollback()
+                await self.session.get(PublicationJob, job_id, populate_existing=True)
+                return False
+            await self.session.execute(
+                update(PublicationItem)
+                .where(PublicationItem.job_id == job_id)
+                .values(state="preparing", error=None)
+                .execution_options(synchronize_session=False)
+            )
+            # Claiming the job and preparing all items must be one transaction.
+            await self.session.commit()
+        except Exception:
+            await self.session.rollback()
+            raise
+
+        heartbeat_task: asyncio.Task | None = None
+        lease_lost = asyncio.Event()
+        session_maker = self._lease_session_maker()
         try:
             if self.embedder is None or self.vector_store is None:
                 raise AppError("Publication workers are not configured.", error_code="publication_worker_unavailable", status_code=503)
-            job, items = await self._load_job_items(job_id)
-            if job is None:
-                raise NotFoundError("Publication job not found.")
-            records, chunks = await self._prepare(items)
-            commit_items = [
-                (item.id, item.knowledge_entry_id, item.revision_id, item.expected_lock_version)
-                for item, _, _ in items
-            ]
-            # Drop the preparation read transaction before waiting for the writer.
-            await self.session.rollback()
-            async with self.vector_store.write_guard():
-                if records:
-                    # Cancellation must not release the lock while the thread is still writing.
-                    write = asyncio.create_task(asyncio.to_thread(self.vector_store.upsert, records))
+            if session_maker is not None:
+                heartbeat_task = asyncio.create_task(
+                    self._lease_heartbeat(job_id, owner, session_maker, lease_lost)
+                )
+            try:
+                # Avoid computing embeddings for a job that cannot be written while a
+                # managed RAG rebuild holds the pending barrier. The upsert inside the
+                # writer lock still performs the authoritative final check.
+                self._preflight_vector_store()
+                job, items = await self._load_job_items(job_id)
+                if job is None:
+                    raise NotFoundError("Publication job not found.")
+                chunks, documents = await self._build_chunks(items)
+                commit_items = [
+                    (item.id, item.knowledge_entry_id, item.revision_id, item.expected_lock_version)
+                    for item, _, _ in items
+                ]
+                # Drop the preparation read transaction before long embedding work
+                # so the lease heartbeat can renew on SQLite as well.
+                await self.session.rollback()
+                records = await self._embed_chunks(chunks, documents)
+                if lease_lost.is_set():
+                    raise _lease_lost_error()
+                # No reader transaction is open while waiting for the writer.
+                async with self.vector_store.write_guard():
+                    await self._renew_lease_for_write(job_id, owner)
+                    wrote = False
+                    intent_id = None
                     try:
-                        await asyncio.shield(write)
-                    except asyncio.CancelledError:
-                        try:
-                            await write
-                        finally:
-                            raise
-                commit = asyncio.create_task(self._commit_publication(job_id, owner, commit_items, chunks))
-                try:
-                    await asyncio.shield(commit)
-                except asyncio.CancelledError:
-                    try:
-                        await commit
-                    finally:
+                        if records:
+                            # Never overwrite vectors whose chunks are already committed
+                            # by another successful publication of the same revision.
+                            await self._ensure_vectors_uncommitted(records)
+                            intent_id = await self._record_vector_intent(job_id, records)
+                            wrote = True
+                            # Cancellation (including repeated cancellations) must not
+                            # release the lock while the worker thread is still writing.
+                            write = asyncio.create_task(asyncio.to_thread(self.vector_store.upsert, records))
+                            await self._wait_for_protected(write)
+                        commit = asyncio.create_task(self._commit_publication(job_id, owner, commit_items, chunks))
+                        await self._wait_for_protected(commit)
+                        if intent_id:
+                            intent = await self.session.get(VectorPublicationIntent, intent_id)
+                            intent.state = "committed"
+                            await self.session.commit()
+                    except BaseException:
+                        if records and wrote:
+                            compensation = asyncio.create_task(
+                                self._compensate_unpublished_vectors(job_id, records)
+                            )
+                            _, compensation_error, compensation_cancel = (
+                                await self._wait_for_task_protected(compensation)
+                            )
+                            if compensation_cancel is not None:
+                                pending_cancellation = compensation_cancel
+                            if compensation_error is not None:
+                                if isinstance(compensation_error, asyncio.CancelledError):
+                                    if pending_cancellation is None:
+                                        pending_cancellation = compensation_error
+                                else:
+                                    logger.error(
+                                        "Vector compensation failed for publication %s: %r",
+                                        job_id,
+                                        compensation_error,
+                                    )
                         raise
+            finally:
+                if heartbeat_task is not None:
+                    heartbeat_task.cancel()
+                    stop_task = asyncio.ensure_future(
+                        asyncio.gather(heartbeat_task, return_exceptions=True)
+                    )
+                    _, _, heartbeat_cancel = await self._wait_for_task_protected(stop_task)
+                    if heartbeat_cancel is not None:
+                        pending_cancellation = heartbeat_cancel
         except Exception as exc:
-            await self.session.rollback()
-            await self._mark_failed(job_id, owner, exc)
-            logger.exception("Knowledge publication %s failed during preparation or commit", job_id)
+            finalize_task = asyncio.create_task(self._finalize_failure(job_id, owner, exc))
+            _, finalize_error, finalize_cancel = await self._wait_for_task_protected(finalize_task)
+            if finalize_cancel is not None:
+                pending_cancellation = finalize_cancel
+            if finalize_error is not None:
+                if pending_cancellation is not None:
+                    raise pending_cancellation
+                raise finalize_error
+        if pending_cancellation is not None:
+            raise pending_cancellation
+        # Refresh the identity-map instance for callers holding the job object
+        # without mutating ORM state through stale writes.
+        await self.session.get(PublicationJob, job_id, populate_existing=True)
+        return True
 
-    async def _prepare(
+    async def _build_chunks(
         self, items: list[tuple[PublicationItem, KnowledgeEntry, KnowledgeRevision]]
-    ) -> tuple[list[VectorStoreRecord], list[KnowledgeChunk]]:
+    ) -> tuple[list[KnowledgeChunk], list[str]]:
         chunker = KnowledgeChunker()
         chunks: list[KnowledgeChunk] = []
         for item, entry, revision in items:
@@ -207,12 +563,17 @@ class KnowledgePublicationService:
         if not chunks:
             raise AppError("The selected drafts contain no indexable text.", error_code="empty_publication")
         documents = ["\n".join([chunk.title, chunk.category, chunk.content]) for chunk in chunks]
+        return chunks, documents
+
+    async def _embed_chunks(
+        self, chunks: list[KnowledgeChunk], documents: list[str]
+    ) -> list[VectorStoreRecord]:
         if self.embedder is None:
             raise AppError("Publication workers are not configured.", error_code="publication_worker_unavailable", status_code=503)
         embeddings = await asyncio.to_thread(self.embedder.embed_texts, documents)
         if len(embeddings) != len(chunks):
             raise AppError("Embedding count did not match prepared knowledge chunks.", error_code="embedding_mismatch")
-        records = [
+        return [
             VectorStoreRecord(
                 id=chunk.chunk_id,
                 document=document,
@@ -221,6 +582,12 @@ class KnowledgePublicationService:
             )
             for chunk, document, embedding in zip(chunks, documents, embeddings, strict=True)
         ]
+
+    async def _prepare(
+        self, items: list[tuple[PublicationItem, KnowledgeEntry, KnowledgeRevision]]
+    ) -> tuple[list[VectorStoreRecord], list[KnowledgeChunk]]:
+        chunks, documents = await self._build_chunks(items)
+        records = await self._embed_chunks(chunks, documents)
         return records, chunks
 
     async def _commit_publication(
@@ -231,21 +598,54 @@ class KnowledgePublicationService:
         chunks: list[KnowledgeChunk],
     ) -> None:
         await self.session.begin()
-        job = await self.session.get(PublicationJob, job_id)
-        if job is None or job.lease_owner != owner or job.state != "preparing":
-            raise AppError("Publication lease expired before commit.", error_code="publication_lease_lost", status_code=409)
-        # Serialize publication with other knowledge changes before inspecting identities.
         dialect = self.session.bind.dialect.name if self.session.bind is not None else ""
+        lease_now = _database_now_expression(self.session)
+        lease_where = (
+            PublicationJob.id == job_id,
+            PublicationJob.state == "preparing",
+            PublicationJob.lease_owner == owner,
+            PublicationJob.lease_until > lease_now,
+        )
+        if dialect == "sqlite":
+            # SQLite has no row locks; validate without writing so existing lock
+            # ordering (first write on knowledge rows) stays intact. The final CAS
+            # below re-checks the lease after the SQLite write lock is acquired.
+            guarded = await self.session.scalar(
+                select(PublicationJob.id).where(*lease_where).limit(1)
+            )
+            if guarded is None:
+                raise _lease_lost_error()
+        else:
+            # Lock and renew the job row for the whole commit transaction.
+            guarded = await self.session.execute(
+                update(PublicationJob)
+                .where(*lease_where)
+                .values(lease_until=_database_deadline_expression(self.session, LEASE_SECONDS))
+                .execution_options(synchronize_session=False)
+            )
+            if guarded.rowcount != 1:
+                raise _lease_lost_error()
+        # Serialize publication with other knowledge changes before inspecting identities.
         if dialect == "sqlite":
             if await self.session.get(KnowledgeState, 1) is None:
                 raise AppError("Knowledge state is unavailable; check database migrations.", error_code="knowledge_state_missing", status_code=409)
         else:
             state_update = await self.session.execute(
-                update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
+                update(KnowledgeState)
+                .where(KnowledgeState.id == 1)
+                .values(epoch=KnowledgeState.epoch + 1)
+                .execution_options(synchronize_session=False)
             )
             if state_update.rowcount != 1:
                 raise AppError("Knowledge state is unavailable; check database migrations.", error_code="knowledge_state_missing", status_code=409)
         selected_ids = {entry_id for _, entry_id, _, _ in original_items}
+        # Reimport creates pending conflicts while holding the entry lock. Fence
+        # it before checking conflicts, and use one order for multi-item jobs.
+        for entry_id in sorted(selected_ids):
+            await self.session.scalar(
+                select(KnowledgeEntry).where(KnowledgeEntry.id == entry_id)
+                .with_for_update().execution_options(populate_existing=True)
+            )
         published = (await self.session.execute(
             select(KnowledgeEntry.id, KnowledgeRevision.category, KnowledgeRevision.metadata_json)
             .join(KnowledgeRevision, KnowledgeRevision.id == KnowledgeEntry.published_revision_id)
@@ -322,22 +722,57 @@ class KnowledgePublicationService:
                 entry.draft_revision_id = None
             entry.lock_version += 1
 
-            item = await self.session.get(PublicationItem, item_id)
-            if item is not None:
-                item.state = "succeeded"
-                item.error = None
+        items_update = await self.session.execute(
+            update(PublicationItem)
+            .where(
+                PublicationItem.job_id == job_id,
+                PublicationItem.state == "preparing",
+            )
+            .values(state="succeeded", error=None)
+            .execution_options(synchronize_session=False)
+        )
+        if items_update.rowcount != len(original_items):
+            raise AppError(
+                "Publication items changed before commit.",
+                error_code="knowledge_version_conflict",
+                status_code=409,
+            )
 
         self.session.add_all(chunks)
         if dialect == "sqlite":
             await self.session.execute(
-                update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
+                update(KnowledgeState)
+                .where(KnowledgeState.id == 1)
+                .values(epoch=KnowledgeState.epoch + 1)
+                .execution_options(synchronize_session=False)
             )
-        job.state = "committing"
         await self.session.flush()
-        job.state = "succeeded"
-        job.error = None
-        job.lease_owner = None
-        job.lease_until = None
+        commit_now = _database_now_expression(self.session)
+        committing = await self.session.execute(
+            update(PublicationJob)
+            .where(
+                PublicationJob.id == job_id,
+                PublicationJob.state == "preparing",
+                PublicationJob.lease_owner == owner,
+                PublicationJob.lease_until > commit_now,
+            )
+            .values(state="committing")
+            .execution_options(synchronize_session=False)
+        )
+        if committing.rowcount != 1:
+            raise _lease_lost_error()
+        succeeded = await self.session.execute(
+            update(PublicationJob)
+            .where(
+                PublicationJob.id == job_id,
+                PublicationJob.state == "committing",
+                PublicationJob.lease_owner == owner,
+            )
+            .values(state="succeeded", error=None, lease_owner=None, lease_until=None)
+            .execution_options(synchronize_session=False)
+        )
+        if succeeded.rowcount != 1:
+            raise _lease_lost_error()
         await self.session.commit()
 
     async def _load_job_items(
@@ -354,22 +789,75 @@ class KnowledgePublicationService:
         return job, list(result.all())
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        job = await self.session.get(PublicationJob, job_id)
-        if job is None or job.lease_owner != owner:
+        message = str(error)[:4000]
+        db_now = _database_now_expression(self.session)
+        failed = await self.session.execute(
+            update(PublicationJob)
+            .where(
+                PublicationJob.id == job_id,
+                PublicationJob.state == "preparing",
+                PublicationJob.lease_owner == owner,
+                PublicationJob.lease_until > db_now,
+            )
+            .values(
+                state="failed",
+                error=message,
+                lease_owner=None,
+                lease_until=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if failed.rowcount != 1:
+            await self.session.rollback()
             return
-        job.state = "failed"
-        job.error = str(error)[:4000]
-        job.lease_owner = None
-        job.lease_until = None
-        result = await self.session.execute(select(PublicationItem).where(PublicationItem.job_id == job_id))
-        for item in result.scalars().all():
-            if item.state != "succeeded":
-                item.state = "failed"
-                item.error = job.error
+        await self.session.execute(
+            update(PublicationItem)
+            .where(
+                PublicationItem.job_id == job_id,
+                PublicationItem.state != "succeeded",
+            )
+            .values(state="failed", error=message)
+            .execution_options(synchronize_session=False)
+        )
+        await self.session.commit()
+
+    async def _defer_publication(self, job_id: str, owner: str, error: Exception) -> None:
+        db_now = _database_now_expression(self.session)
+        retry_at = _database_deadline_expression(self.session, RAG_PENDING_RETRY_SECONDS)
+        deferred = await self.session.execute(
+            update(PublicationJob)
+            .where(
+                PublicationJob.id == job_id,
+                PublicationJob.state == "preparing",
+                PublicationJob.lease_owner == owner,
+                PublicationJob.lease_until > db_now,
+            )
+            .values(
+                state="queued",
+                lease_owner=None,
+                lease_until=retry_at,
+                error=str(error)[:4000],
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if deferred.rowcount != 1:
+            await self.session.rollback()
+            return
+        # Keep the original item snapshot (entry/revision/expected version); only
+        # reset transient processing state so the job can be reclaimed later.
+        await self.session.execute(
+            update(PublicationItem)
+            .where(
+                PublicationItem.job_id == job_id,
+                PublicationItem.state != "succeeded",
+            )
+            .values(state="queued", error=None)
+            .execution_options(synchronize_session=False)
+        )
         await self.session.commit()
 
     async def get_publication(self, job_id: str) -> PublicationJob:
-        job = await self.session.get(PublicationJob, job_id)
+        job = await self.session.get(PublicationJob, job_id, populate_existing=True)
         if job is None:
             raise NotFoundError("Publication job not found.")
         return job
@@ -378,27 +866,43 @@ class KnowledgePublicationService:
         job = await self.get_publication(job_id)
         if job.state != "failed":
             raise AppError("Only failed publication jobs can be retried.", error_code="publication_not_retryable", status_code=409)
-        job.state = "queued"
-        job.error = None
+        retried = await self.session.execute(
+            update(PublicationJob)
+            .where(
+                PublicationJob.id == job_id,
+                PublicationJob.state == "failed",
+            )
+            .values(
+                state="queued",
+                error=None,
+                lease_owner=None,
+                lease_until=None,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        if retried.rowcount != 1:
+            await self.session.rollback()
+            current = await self.get_publication(job_id)
+            if current.state != "failed":
+                raise AppError("Only failed publication jobs can be retried.", error_code="publication_not_retryable", status_code=409)
+            raise AppError("Publication job could not be retried.", error_code="publication_not_retryable", status_code=409)
         await self.session.execute(
             update(PublicationItem)
-            .where(PublicationItem.job_id == job_id)
+            .where(
+                PublicationItem.job_id == job_id,
+                PublicationItem.state != "succeeded",
+            )
             .values(state="queued", error=None)
+            .execution_options(synchronize_session=False)
         )
         await self.session.commit()
-        await self.session.refresh(job)
-        return job
+        return await self.get_publication(job_id)
 
     async def pending_job_ids(self) -> list[str]:
-        now = datetime.now(UTC)
+        db_now = _database_now_expression(self.session)
         result = await self.session.execute(
             select(PublicationJob.id)
-            .where(
-                or_(
-                    PublicationJob.state == "queued",
-                    (PublicationJob.state == "preparing") & (PublicationJob.lease_until < now),
-                )
-            )
+            .where(self._claimable_clause(db_now))
             .order_by(PublicationJob.created_at)
             .limit(20)
         )

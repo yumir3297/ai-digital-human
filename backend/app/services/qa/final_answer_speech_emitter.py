@@ -32,7 +32,8 @@ class FinalAnswerSpeechEmitter:
         sources: list[dict],
         expected_epoch: int | None,
     ) -> list[StreamEvent]:
-        tts_text = self._speech_text(answer, hit_level)
+        # TTS reads the full final answer, including long FAQ narration.
+        tts_text = answer
         render_tasks = [
             asyncio.create_task(self.tts_service.synthesize(tts_text)),
             asyncio.create_task(self.avatar_service.drive(tts_text)),
@@ -63,14 +64,3 @@ class FinalAnswerSpeechEmitter:
                 audio.provider,
             ),
         ]
-
-    @staticmethod
-    def _speech_text(answer: str, hit_level: str) -> str:
-        # Keep long FAQ narration responsive without changing the visible answer.
-        if not hit_level.startswith("faq_") or len(answer) <= 150:
-            return answer
-        tts_text = answer[:150]
-        last_period = tts_text.rfind("。")
-        if last_period > 80:
-            return tts_text[: last_period + 1]
-        return tts_text.rstrip() + "……"

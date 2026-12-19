@@ -5,10 +5,6 @@ import re
 from pathlib import Path
 from statistics import mean
 
-import pandas as pd
-from docx import Document
-
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
@@ -42,11 +38,11 @@ def sentence_join(parts: list[str]) -> str:
     return " ".join(filtered)
 
 
-def truncate(text: str, max_length: int = 260) -> str:
-    normalized = clean_text(text)
-    if len(normalized) <= max_length:
-        return normalized
-    return normalized[: max_length - 1].rstrip() + "…"
+def faq_parameters(text: str) -> str:
+    # Preserve the full source, including a dangling separator or missing unit.
+    if re.search(r"(?:[，,；;]|约\d+(?:\.\d+)?)\s*$", text):
+        return f"{text}【原始参数疑似不完整】"
+    return text
 
 
 def load_docx_by_keyword(keyword: str) -> Path:
@@ -64,11 +60,15 @@ def load_xlsx() -> Path:
 
 
 def load_clean_paragraphs(docx_path: Path) -> list[str]:
+    from docx import Document
+
     doc = Document(str(docx_path))
     return [clean_text(paragraph.text) for paragraph in doc.paragraphs if clean_text(paragraph.text)]
 
 
 def extract_spot_records(structured_docx: Path) -> list[dict]:
+    from docx import Document
+
     doc = Document(str(structured_docx))
     records: list[dict] = []
 
@@ -297,7 +297,7 @@ def build_overview_faq(guide_sections: list[dict], source_name: str) -> list[dic
                 "id": "faq_overview_001",
                 "category": "景区概况",
                 "aliases": ["灵山胜境在哪里", "灵山胜境是什么景区", "灵山胜境介绍"],
-                "answer": truncate(overview, 320),
+                "answer": overview,
                 "sources": [f"{source_name} - 景区概况与千年历史渊源"],
             }
         )
@@ -309,7 +309,7 @@ def build_overview_faq(guide_sections: list[dict], source_name: str) -> list[dic
                 "id": "faq_tips_001",
                 "category": "游览贴士",
                 "aliases": ["灵山胜境最佳游览时间", "灵山胜境什么时候去最好"],
-                "answer": truncate(tips, 260),
+                "answer": tips,
                 "sources": [f"{source_name} - 最佳游览时间"],
             }
         )
@@ -322,24 +322,28 @@ def build_spot_faqs(
     source_name: str,
     guide_mentions: dict[str, list[str]],
 ) -> list[dict]:
+    # Guide mentions include presenter instructions, routes and other spots.
+    # FAQ answers cite only the structured record; keep mentions in knowledge entries.
+    del guide_mentions
     faq_entries: list[dict] = []
     counter = 1
 
     for record in spot_records:
-        spot_name = record["景点名称"]
+        spot_name = clean_text(record["景点名称"])
+        if not spot_name:
+            continue
         scenic_area = record["景区名称"]
         base_source = f"{source_name} - {scenic_area} / {spot_name}"
-        supplement = sentence_join(guide_mentions.get(spot_name, [])[:2])
+        parameters = faq_parameters(record["建筑/景观参数"])
 
         intro_parts = [
             f"{spot_name}位于{record['具体位置']}" if record["具体位置"] else "",
-            record["详细介绍"],
+            record["详细介绍"] or parameters,
             record["核心功能"],
             record["文化内涵"],
             record["游玩亮点"],
-            supplement,
         ]
-        intro_answer = truncate(sentence_join(intro_parts), 320)
+        intro_answer = sentence_join(intro_parts)
         if intro_answer:
             faq_entries.append(
                 {
@@ -358,13 +362,12 @@ def build_spot_faqs(
                     "id": f"faq_spot_{counter:03d}",
                     "category": "景点位置",
                     "aliases": [f"{spot_name}在哪里", f"{spot_name}位置"],
-                    "answer": truncate(f"{spot_name}位于{record['具体位置']}", 240),
+                    "answer": f"{spot_name}位于{record['具体位置']}",
                     "sources": [base_source],
                 }
             )
             counter += 1
 
-        parameters = record["建筑/景观参数"]
         if parameters:
             aliases = [f"{spot_name}建筑参数", f"{spot_name}有什么参数"]
             if spot_name == "灵山大佛":
@@ -374,7 +377,7 @@ def build_spot_faqs(
                     "id": f"faq_spot_{counter:03d}",
                     "category": "景点参数",
                     "aliases": aliases,
-                    "answer": truncate(f"{spot_name}{parameters}", 260),
+                    "answer": f"{spot_name}{parameters}",
                     "sources": [base_source],
                 }
             )
@@ -387,7 +390,7 @@ def build_spot_faqs(
                     "id": f"faq_spot_{counter:03d}",
                     "category": "开放信息",
                     "aliases": [f"{spot_name}开放时间", f"{spot_name}什么时候开放"],
-                    "answer": truncate(f"{spot_name}{opening_info}", 260),
+                    "answer": f"{spot_name}{opening_info}",
                     "sources": [base_source],
                 }
             )
@@ -412,6 +415,8 @@ def deduplicate_faq_entries(entries: list[dict]) -> list[dict]:
 
 
 def build_behavior_summary(xlsx_path: Path) -> dict:
+    import pandas as pd
+
     df = pd.read_excel(xlsx_path)
     total_rows = int(len(df))
     unique_attractions = int(df["attraction_name"].nunique())

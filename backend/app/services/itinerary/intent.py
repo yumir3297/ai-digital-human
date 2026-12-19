@@ -6,7 +6,7 @@ import json
 from typing import Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from app.core.config import Settings
 from app.schemas.itinerary import ItineraryOperation, TourSnapshotV2
@@ -14,6 +14,8 @@ from app.services.itinerary.catalog import CatalogSnapshot, PublishedAttraction
 from app.services.itinerary.candidates import CandidateSearchTooLarge, select_candidate
 from app.services.itinerary.mutations import diff_snapshots
 from app.services.itinerary.provenance import normalize_snapshot_provenance
+from app.services.llm.completion_policy import completion_mode_options, require_complete_choice
+from app.services.provider_budget import get_active_provider_budget
 
 
 class IntentError(ValueError): pass
@@ -73,6 +75,11 @@ def snapshot_digest(snapshot: TourSnapshotV2) -> str:
 
 class ItineraryIntentService:
     async def propose(self, text: str, snapshot: TourSnapshotV2, catalog: CatalogSnapshot, settings: Settings) -> dict:
+        # Worker executions have no request budget scope and can retry internally.
+        # Disable this path until it participates in a durable shared ledger.
+        budget = get_active_provider_budget()
+        if settings.provider_budget_enabled or (budget is not None and budget.enabled):
+            raise IntentUnavailable("预算验收模式下暂不支持 AI 行程修改")
         if settings.llm_provider == "stub" or not all((settings.llm_api_key.strip(), settings.llm_base_url.strip(), settings.llm_model.strip())):
             raise IntentUnavailable("AI 行程修改服务尚未配置")
         instructions = (
@@ -82,6 +89,8 @@ class ItineraryIntentService:
             "required_operations 是游客明确提出、每个候选都必须包含的最小改动；alternatives 是完整候选操作序列，最多 200 个。"
             "候选都要满足明确要求，优先保留未提及条目及其顺序/时长；可给出少量有意义的候选。"
             "单候选也可用 {\"result\":\"operations\",\"operations\":[...]} 简写。操作只允许 add_visit/remove_stop/replace_visit/move_stop/set_duration/add_rest/update_constraints。"
+            "每个操作的判别字段是 type。调整时长：{\"type\":\"set_duration\",\"stop_id\":\"被调整的停留点ID\",\"duration_minutes\":40}。"
+            "在某站前插入休息：{\"type\":\"add_rest\",\"before_stop_id\":\"后方停留点ID\",\"duration_minutes\":10}；休息点不传 stop_id。"
             "只引用现有 stop_id 和目录 spot_code。不要输出锁、owner、版本、进度、完成状态、来源或证据。"
             "地点有歧义就追问；最多 20 个操作。"
         )
@@ -107,13 +116,16 @@ class ItineraryIntentService:
                         "messages": messages,
                         "stream": False, "temperature": 0, "max_tokens": min(settings.llm_max_tokens, 1200),
                         "response_format": {"type": "json_object"},
+                        **completion_mode_options(settings.llm_provider),
                     })
                     response.raise_for_status()
-                    content = response.json()["choices"][0]["message"]["content"]
+                    choice = response.json()["choices"][0]
                     try:
+                        content = choice["message"]["content"] or ""
+                        require_complete_choice(settings.llm_provider, choice, content)
                         parsed, required_operations, alternatives = _parse_intent_content(content)
                         break
-                    except (json.JSONDecodeError, ValidationError) as error:
+                    except ValueError as error:
                         if attempt == 1:
                             raise IntentError("暂时无法生成符合行程规则的修改提案") from error
                         # Retry once with the same bounded input and a format-only correction.

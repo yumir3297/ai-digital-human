@@ -18,6 +18,7 @@ class RAGIndexBuildReport:
     collection_name: str
     embedding_model_name: str
     duration_ms: int
+    prepared_generation_name: str | None = None
 
 
 class RAGIndexBuilder:
@@ -34,11 +35,12 @@ class RAGIndexBuilder:
         self.vector_store = vector_store
         self.batch_size = max(batch_size, 1)
 
-    async def build(self) -> RAGIndexBuildReport:
+    async def build(self, *, activate: bool = True) -> RAGIndexBuildReport:
         async with self.vector_store.write_guard():
-            return await self._build_locked()
+            return await self.build_locked(activate=activate)
 
-    async def _build_locked(self) -> RAGIndexBuildReport:
+    async def build_locked(self, *, activate: bool) -> RAGIndexBuildReport:
+        """Caller holds the writer guard through any deferred publication."""
         started_at = perf_counter()
         chunks = await self.chunk_repository.list_all()
         records: list[VectorStoreRecord] = []
@@ -57,13 +59,19 @@ class RAGIndexBuilder:
                     )
                 )
 
-        indexed_count = self.vector_store.replace_all(records)
+        prepared_name = None
+        if activate:
+            indexed_count = self.vector_store.replace_all(records)
+        else:
+            prepared_name = self.vector_store.prepare_all(records)
+            indexed_count = len(records)
         return RAGIndexBuildReport(
             total_chunks=len(chunks),
             indexed_chunks=indexed_count,
-            collection_name=self.vector_store.collection_name,
+            collection_name=prepared_name or self.vector_store.collection_name,
             embedding_model_name=self.embedder.model_name,
             duration_ms=round((perf_counter() - started_at) * 1000),
+            prepared_generation_name=prepared_name,
         )
 
     def _document_for(self, chunk: KnowledgeChunk) -> str:

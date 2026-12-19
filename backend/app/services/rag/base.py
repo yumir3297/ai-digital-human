@@ -20,9 +20,34 @@ class RetrievedDocument:
 class RetrievalScope:
     source_entry_id: int | None = None
     category: str | None = None
+    source_entry_ids: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        ids = self.source_entry_ids
+        if not isinstance(ids, tuple):
+            raise ValueError("source_entry_ids must be a tuple")
+        if self.source_entry_id is not None and ids:
+            raise ValueError("single and multiple entry scopes cannot be combined")
+        if any(type(item) is not int or item <= 0 for item in ids):
+            raise ValueError("entry IDs must be positive integers")
+        if self.source_entry_id is not None and (
+            type(self.source_entry_id) is not int or self.source_entry_id <= 0
+        ):
+            raise ValueError("entry ID must be a positive integer")
+        normalized = tuple(sorted(set(ids)))
+        if len(normalized) == 1:
+            object.__setattr__(self, "source_entry_id", normalized[0])
+            normalized = ()
+        object.__setattr__(self, "source_entry_ids", normalized)
+
+    @property
+    def entry_ids(self) -> frozenset[int]:
+        if self.source_entry_id is not None:
+            return frozenset((self.source_entry_id,))
+        return frozenset(self.source_entry_ids)
 
     def is_empty(self) -> bool:
-        return self.source_entry_id is None and self.category is None
+        return not self.entry_ids and self.category is None
 
 
 class BaseRAGService(ABC):

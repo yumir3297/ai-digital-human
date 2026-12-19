@@ -8,14 +8,19 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import StreamingResponse
-from starlette.background import BackgroundTask
+from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.responses import ClientDisconnect
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.api.capacity import acquire_capacity
-from app.core.deps import get_app_settings, get_db_session
+from app.core.deps import (
+    SessionFactory,
+    get_app_settings,
+    get_db_session,
+    get_stream_db_session_factory,
+)
 from app.models.avatar_config import AvatarConfig
 from app.repositories.chat_log import ChatLogRepository
 from app.repositories.knowledge import KnowledgeRepository
@@ -38,7 +43,15 @@ from app.services.qa.guided_selector import GuidedSelectionResolver
 from app.services.qa.intent_router import IntentRouter
 from app.services.qa.pipeline import QAPipeline
 from app.services.itinerary.catalog import K01PublishedAttractionSource, PublishedAttractionCatalog
-from app.services.qa.stream_events import StreamEvent, with_sse_heartbeat
+from app.services.qa.stream_events import (
+    StreamEvent,
+    SSECleanupContext,
+    SSEClosing,
+    cancel_and_wait_tasks,
+    run_protected_cleanup,
+    sse_producer_cleanup,
+    with_sse_heartbeat,
+)
 from app.services.qa.runtime import get_runtime_faq_matcher
 from app.services.rag.bm25_reranker import BM25Reranker
 from app.services.rag.cross_encoder_reranker import CrossEncoderReranker
@@ -59,6 +72,7 @@ from app.services.tts.welcome_cache import (
     get_cached,
     get_welcome_text,
 )
+from app.services.provider_budget import provider_budget_scope
 
 
 router = APIRouter()
@@ -148,7 +162,7 @@ async def close_cached_llm_service() -> None:
 def build_answer_cache_namespace(settings: Settings) -> str:
     return "|".join(
         (
-            "answer:v1",
+            "answer:v2" if settings.llm_provider.strip().lower() == "deepseek" else "answer:v1",
             f"provider={settings.llm_provider}",
             f"model={settings.llm_model or 'stub'}",
             f"prompt={SYSTEM_PROMPT_VERSION}",
@@ -286,57 +300,206 @@ async def build_pipeline(
     )
 
 
+class _ChatStreamCleanup:
+    """Idempotently close an owned session and release capacity."""
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        lease,
+        *,
+        close_request_session: bool = True,
+    ) -> None:
+        self._session = session
+        self._lease = lease
+        self._close_request_session = close_request_session
+        self._closed = False
+        self._lock = asyncio.Lock()
+
+    async def close_session(self) -> None:
+        async with self._lock:
+            if self._closed:
+                return
+            try:
+                if self._close_request_session:
+                    await run_protected_cleanup(self._session.close())
+            finally:
+                if self._lease is not None:
+                    self._lease.release()
+            self._closed = True
+
+
+class _ChatStreamingResponse(StreamingResponse):
+    """Streaming response whose ASGI boundary deterministically owns cleanup.
+
+    Starlette does not automatically close the body iterator when the response
+    task is cancelled (ASGI 2.3 disconnect), when sending headers/body fails
+    (for example BrokenPipeError on ASGI 2.4), or when the first header send
+    fails before the iterator starts. The finally block closes the heartbeat
+    producer, the inner generator/session, the request dependency session and
+    the capacity lease in a protected task even under cancellation.
+    """
+
+    def __init__(self, content, *, cleanup: _ChatStreamCleanup, capacity_request=None, settings=None, **kwargs) -> None:
+        super().__init__(content, **kwargs)
+        self._stream_cleanup = cleanup
+        self._capacity_request = capacity_request
+        self._capacity_settings = settings
+        self._cleanup_task: asyncio.Task[None] | None = None
+
+    async def _cleanup_once(self) -> None:
+        try:
+            close = getattr(self.body_iterator, "aclose", None)
+            if close is not None:
+                try:
+                    await close()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("Chat SSE body iterator cleanup failed")
+        finally:
+            try:
+                await self._stream_cleanup.close_session()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Chat SSE response cleanup failed")
+
+    async def _ensure_cleanup(self) -> None:
+        if self._cleanup_task is None:
+            self._cleanup_task = asyncio.create_task(self._cleanup_once())
+        await run_protected_cleanup(self._cleanup_task)
+
+    async def _stream_with_disconnect(self, receive, send) -> None:
+        send_task = asyncio.create_task(self.stream_response(send))
+        disconnect_task = asyncio.create_task(self.listen_for_disconnect(receive))
+        try:
+            done, _ = await asyncio.wait(
+                {send_task, disconnect_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if send_task in done:
+                if not disconnect_task.done():
+                    disconnect_task.cancel()
+                # Do not swallow a concurrent receive failure.
+                if disconnect_task.done() and not disconnect_task.cancelled():
+                    disconnect_task.result()
+                await cancel_and_wait_tasks(disconnect_task)
+                send_task.result()
+            else:
+                try:
+                    disconnect_task.result()
+                finally:
+                    send_task.cancel()
+                    await cancel_and_wait_tasks(send_task)
+        finally:
+            await cancel_and_wait_tasks(send_task, disconnect_task)
+
+    async def __call__(self, scope, receive, send) -> None:
+        if self._capacity_request is not None:
+            try:
+                self._stream_cleanup._lease = acquire_capacity(self._capacity_request, self._capacity_settings, "chat")
+            except HTTPException as exc:
+                await JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=exc.headers)(scope, receive, send)
+                return
+        spec_version = tuple(
+            map(int, scope.get("asgi", {}).get("spec_version", "2.0").split("."))
+        )
+        try:
+            if spec_version >= (2, 4):
+                try:
+                    await self.stream_response(send)
+                except OSError as exc:
+                    raise ClientDisconnect() from exc
+            else:
+                await self._stream_with_disconnect(receive, send)
+        finally:
+            await self._ensure_cleanup()
+        if self.background is not None:
+            await self.background()
+
+
 @router.post("/stream")
 async def stream_chat(
     payload: ChatRequest,
     request: Request,
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
+    session_factory: SessionFactory = Depends(get_stream_db_session_factory),
 ) -> StreamingResponse:
     if payload.guide_loop is not None:
         raise HTTPException(status_code=403, detail="GuideLoop replay requires administrator access")
-    return await _stream_chat(payload, request, session, settings)
+    # Through FastAPI's router the yield dependency get_db_session is already
+    # finalized by the framework before the SSE body is consumed; do not close
+    # that request session a second time. Direct unit calls have no route in
+    # the Request scope and retain explicit single cleanup.
+    return await _stream_chat(
+        payload,
+        request,
+        session,
+        settings,
+        session_factory=session_factory,
+        close_request_session=request.scope.get("route") is None,
+    )
 
 
 async def _stream_chat(
-    payload: ChatRequest, request: Request, session: AsyncSession, settings: Settings,
+    payload: ChatRequest,
+    request: Request,
+    session: AsyncSession,
+    settings: Settings,
+    session_factory: SessionFactory,
+    *,
+    close_request_session: bool = True,
 ) -> StreamingResponse:
-    lease = acquire_capacity(request, settings, "chat")
+    # Direct unit callers consume body_iterator without invoking ASGI. Real
+    # requests acquire only after all FastAPI yield dependencies have exited.
+    direct_call = request.scope.get("route") is None
+    lease = acquire_capacity(request, settings, "chat") if direct_call else None
+    cleanup = _ChatStreamCleanup(
+        session,
+        lease,
+        close_request_session=close_request_session,
+    )
     logger.info("Chat stream accepted: input_mode=%s text_only=%s", payload.input_mode, payload.text_only)
     async def event_generator():
         # Send a first event before local model initialization. This keeps the
         # UI responsive during a cold start and proves that the SSE link works.
         try:
             yield StreamEvent(type="status", data={"text": "正在准备导览知识..."}).to_sse()
-            pipeline = await build_pipeline(
-                session,
-                settings,
-                tts_voice_preset=payload.tts_voice,
-            )
-            async for event in pipeline.stream_chat(payload):
-                yield event.to_sse()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Chat stream failed before completion")
-            yield StreamEvent(
-                type="error",
-                data={"message": "导览服务处理回答时发生错误，请稍后重试。"},
-            ).to_sse()
-        finally:
-            # FastAPI 0.116 may finalize yield dependencies before consuming
-            # StreamingResponse. The stream can reopen the AsyncSession after
-            # that cleanup, so the producer must also close it on completion,
-            # cancellation, or failure.
+            # FastAPI closes yield-dependencies before the response body is
+            # consumed. The streaming response owns its session for the whole
+            # SSE lifecycle; the context manager rolls back and checks the
+            # connection back in on completion, errors, and disconnects.
             try:
-                await session.close()
-            finally:
-                lease.release()
+                async with SSECleanupContext(session_factory()) as stream_session:
+                    pipeline = await build_pipeline(
+                        stream_session,
+                        settings,
+                        tts_voice_preset=payload.tts_voice,
+                    )
+                    with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+                        async with SSEClosing(pipeline.stream_chat(payload)) as events:
+                            async for event in events:
+                                yield event.to_sse()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Chat stream failed before completion")
+                yield StreamEvent(
+                    type="error",
+                    data={"message": "导览服务处理回答时发生错误，请稍后重试。"},
+                ).to_sse()
+        finally:
+            with sse_producer_cleanup():
+                await cleanup.close_session()
 
-    return StreamingResponse(
+    return _ChatStreamingResponse(
         with_sse_heartbeat(event_generator()),
+        cleanup=cleanup,
+        capacity_request=None if direct_call else request,
+        settings=settings,
         media_type="text/event-stream",
-        background=BackgroundTask(lease.release),
         headers={
             "Cache-Control": "no-cache, no-transform",
             "Connection": "keep-alive",
@@ -383,11 +546,12 @@ async def replay_chat_answer(
         audio = _replay_audio_cache.get(cache_key)
         if audio is None:
             try:
-                audio = await build_tts_service(
-                    settings,
-                    preset=preset,
-                    voice_override=voice_override,
-                ).synthesize(log.answer)
+                with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+                    audio = await build_tts_service(
+                        settings,
+                        preset=preset,
+                        voice_override=voice_override,
+                    ).synthesize(log.answer)
                 _replay_audio_cache.put(cache_key, audio)
             except Exception as exc:
                 logger.exception("Chat answer replay TTS failed")
@@ -428,6 +592,8 @@ async def get_welcome_audio(
 
     # Generate on-the-fly if TTS is available
     if settings.tts_ready:
+        if settings.provider_budget_enabled:
+            return {"base64_audio": "", "duration_ms": 0, "provider": "budget_generation_disabled"}
         audio = await generate_and_cache(model_key=model_key, voice_type=voice_type)
         return {
             "base64_audio": audio.base64_audio,

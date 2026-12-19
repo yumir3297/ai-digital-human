@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 
 from app.services.qa.queued_stream_events import QueuedStreamEvents
 from app.services.qa.stream_answer import StreamAnswerBuffer
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, sse_producer_cleanup
 
 
 def final_audio_segments(
@@ -55,7 +55,8 @@ class AudioTaskDrainer:
             await task
             if not await self.epoch_is_current():
                 self.visibility_changed = True
-                await self.cancel_audio()
+                with sse_producer_cleanup():
+                    await self.cancel_audio()
                 return
             for event in self.audio_events.drain():
                 yield event
@@ -84,10 +85,14 @@ class StreamCompletionCoordinator:
         try:
             if faq_text_sent:
                 if not await epoch_is_current():
-                    await stream_turn.cancel_audio()
+                    with sse_producer_cleanup():
+                        await stream_turn.cancel_audio()
                     yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
                     return
-                yield StreamEvent(type="text", data={"text": answer, "is_complete": True})
+                yield StreamEvent(
+                    type="text",
+                    data={"text": answer, "is_complete": not incomplete},
+                )
 
             audio_events = stream_turn.final_audio_events(
                 faq_documents_present=faq_documents_present,
@@ -98,7 +103,8 @@ class StreamCompletionCoordinator:
                 async for event in audio_events:
                     yield event
             finally:
-                await audio_events.aclose()
+                with sse_producer_cleanup():
+                    await audio_events.aclose()
             if stream_turn.audio_visibility_changed:
                 return
 
@@ -121,5 +127,6 @@ class StreamCompletionCoordinator:
             yield followups_event()
             yield done_event(chat_log_id)
         except BaseException:
-            await stream_turn.cancel_audio()
+            with sse_producer_cleanup():
+                await stream_turn.cancel_audio()
             raise

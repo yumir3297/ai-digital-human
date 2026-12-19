@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.repositories.visitor_memory import VisitorMemoryRepository
 from app.schemas.chat import ChatRequest
@@ -79,33 +79,57 @@ class RequestContextResolver:
         response_policy = response_policy_for(fused_emotion)
 
         resolved = await self.guided_selector.resolve(request.query, request.selection, request.context)
-        if (
-            request.selection
+        stale_selection = (
+            bool(request.selection)
             and request.selection.attraction_id is not None
             and "invalid_attraction_id" in resolved.warnings
-        ):
-            return RequestContextResolution(
-                text_emotion=text_emotion,
-                audio_emotion=audio_emotion,
-                fused_emotion=fused_emotion,
-                response_policy=response_policy,
-                resolved=resolved,
-                audience=None,
-                memory_prompt=None,
-                confirmed_visual_title=None,
-                query_context=None,
-                error_code="attraction_selection_stale",
-                error_message="所选景点已不可用或更新，请重新选择。",
+        )
+        vision_evidence = None
+        if stale_selection and resolved.resolution_source != "query":
+            # A stale stored selection may only be replaced by an explicit,
+            # validated query attraction or an authoritative catalog confirmation.
+            confirmation = (
+                request.vision_context.confirmation
+                if request.vision_context is not None
+                else None
             )
+            if confirmation is not None:
+                vision_evidence = await self.vision_evidence_resolver(
+                    request.vision_context,
+                    resolved,
+                    vision_catalog=self.vision_catalog,
+                    vision_site_id=self.vision_site_id,
+                )
+                if (
+                    vision_evidence.error_code is None
+                    and vision_evidence.confirmed_title is not None
+                ):
+                    resolved = vision_evidence.resolved
+                    stale_selection = False
+            if stale_selection:
+                return RequestContextResolution(
+                    text_emotion=text_emotion,
+                    audio_emotion=audio_emotion,
+                    fused_emotion=fused_emotion,
+                    response_policy=response_policy,
+                    resolved=_sanitize_stale_selection(resolved, request.selection),
+                    audience=None,
+                    memory_prompt=None,
+                    confirmed_visual_title=None,
+                    query_context=None,
+                    error_code="attraction_selection_stale",
+                    error_message="所选景点已不可用或更新，请重新选择。",
+                )
 
         audience = resolve_narration_audience(request)
         memory_prompt = await self._visitor_memory_prompt(request)
-        vision_evidence = await self.vision_evidence_resolver(
-            request.vision_context,
-            resolved,
-            vision_catalog=self.vision_catalog,
-            vision_site_id=self.vision_site_id,
-        )
+        if vision_evidence is None:
+            vision_evidence = await self.vision_evidence_resolver(
+                request.vision_context,
+                resolved,
+                vision_catalog=self.vision_catalog,
+                vision_site_id=self.vision_site_id,
+            )
         if vision_evidence.error_code is not None:
             return RequestContextResolution(
                 text_emotion=text_emotion,
@@ -128,6 +152,7 @@ class RequestContextResolver:
             vision=request.vision_context,
             query_rewriter=self.query_rewriter,
             intent_router=self.intent_router,
+            confirmed_visual_title=vision_evidence.confirmed_title,
         )
         return RequestContextResolution(
             text_emotion=text_emotion,
@@ -152,3 +177,13 @@ class RequestContextResolver:
         except Exception:
             logger.exception("Visitor memory read failed; continuing without memory.")
             return None
+
+
+def _sanitize_stale_selection(resolved: ResolvedInteraction, stale) -> ResolvedInteraction:
+    """Never echo a rejected stored selection back as an active scope or subject."""
+    selection = resolved.selection
+    if selection.attraction_id == stale.attraction_id:
+        selection = selection.model_copy(
+            update={"mode": "free_chat", "attraction_id": None, "route_id": None}
+        )
+    return replace(resolved, selection=selection, scope=None, active_subject=None)

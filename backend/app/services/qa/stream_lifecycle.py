@@ -5,6 +5,7 @@ from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 import logging
 from time import monotonic
+from app.services.qa.stream_events import cancel_and_wait_tasks, sse_producer_cleanup, create_tracked_stream_worker
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +21,15 @@ async def stream_response_scope(
     except GeneratorExit:
         # Closing an SSE async generator injects GeneratorExit at its yield;
         # let this async context manager finish normally after cleanup.
-        await cancel_audio()
+        with sse_producer_cleanup():
+            await cancel_audio()
     except BaseException:
-        await cancel_audio()
+        with sse_producer_cleanup():
+            await cancel_audio()
         raise
     finally:
-        await producers.close()
+        with sse_producer_cleanup():
+            await producers.close()
 
 
 class AudioTaskGroup:
@@ -46,28 +50,20 @@ class AudioTaskGroup:
 
     def schedule(self, sentence: str, *, notify=None) -> asyncio.Task[None]:
         previous = self._tasks[-1] if self._tasks else None
-        task = asyncio.create_task(
+        task = create_tracked_stream_worker(
             self._worker(sentence, previous=previous, semaphore=self._semaphore, notify=notify)
         )
         self._tasks.append(task)
         return task
 
     async def cancel(self) -> None:
-        for task in self._tasks:
-            if not task.done():
-                task.cancel()
-        if self._tasks:
-            await asyncio.gather(*self._tasks, return_exceptions=True)
+        await cancel_and_wait_tasks(*self._tasks)
 
 
 async def cancel_and_join(*tasks: asyncio.Task[object] | None) -> None:
     """Cancel unfinished stream workers and wait until every worker has exited."""
     active = [task for task in tasks if task is not None]
-    for task in active:
-        if not task.done():
-            task.cancel()
-    if active:
-        await asyncio.gather(*active, return_exceptions=True)
+    await cancel_and_wait_tasks(*active)
 
 
 class StreamProducerGroup:
@@ -79,7 +75,7 @@ class StreamProducerGroup:
         self._tts_session = None
 
     def start_llm(self, source: AsyncIterable[object]) -> asyncio.Task[None]:
-        task = asyncio.create_task(
+        task = create_tracked_stream_worker(
             forward_events(self._queue, source, "llm", "llm_error", "llm_done")
         )
         self._tasks.append(task)
@@ -87,7 +83,7 @@ class StreamProducerGroup:
 
     def start_tts(self, session, finish_requested: asyncio.Event) -> asyncio.Task[None]:
         self._tts_session = session
-        task = asyncio.create_task(forward_tts_events(session, self._queue, finish_requested))
+        task = create_tracked_stream_worker(forward_tts_events(session, self._queue, finish_requested))
         self._tasks.append(task)
         return task
 

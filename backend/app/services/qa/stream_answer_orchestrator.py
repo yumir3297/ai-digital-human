@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import aclosing
 from dataclasses import dataclass
 
 from app.schemas.chat import ChatRequest
@@ -9,7 +8,7 @@ from app.services.qa.guided_selector import ResolvedInteraction
 from app.services.qa.stream_answer_completion_factory import StreamAnswerCompletionFactory
 from app.services.qa.stream_answer_generation_factory import StreamAnswerGenerationFactory
 from app.services.qa.stream_answer_run import StreamAnswerRun
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 from app.services.rag.base import RetrievedDocument
 
 
@@ -109,6 +108,6 @@ class StreamAnswerOrchestrator:
             generation_run=generation_run,
             completion_factory=completion_factory.build,
         )
-        async with aclosing(answer_run.events()) as events:
+        async with SSEClosing(answer_run.events()) as events:
             async for event in events:
                 yield event

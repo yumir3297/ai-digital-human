@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.core.config import Settings
 from app.core.deps import get_app_settings
+from app.services.provider_budget import get_active_provider_budget
 
 router = APIRouter()
 
@@ -280,6 +281,12 @@ async def get_current_weather(
     cached = _CACHE.get(cache_key)
     if cached and now_ts - cached[0] < settings.qweather_cache_ttl_seconds:
         return cached[1]
+
+    budget = get_active_provider_budget()
+    if settings.provider_budget_enabled or (budget is not None and budget.enabled):
+        result["reason"] = "budget_generation_disabled"
+        result["message"] = "预算验收模式下暂不请求实时天气。"
+        return result
 
     base_url = f"https://{settings.qweather_api_host}"
     headers = {"X-QW-Api-Key": settings.qweather_api_key}

@@ -18,10 +18,12 @@ from app.core.config import Settings
 from app.core.exceptions import AppError, NotFoundError
 from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_workspace import (
+    DocumentBlock,
     ImportBatch,
     ImportConflict,
     ImportJob,
     KnowledgeRevision,
+    RevisionEvidence,
     SourceDocument,
     SourceDocumentVersion,
 )
@@ -102,7 +104,8 @@ class KnowledgeImportService:
                 source=payload.source,
                 aliases="|".join(payload.aliases),
                 metadata_json=payload.metadata_json,
-                content_hash=hashlib.sha256(payload.content.encode("utf-8")).hexdigest(),
+                # This is a human-authored draft, not a parser baseline.
+                content_hash=None,
                 page_start=incoming.page_start,
                 page_end=incoming.page_end,
                 section_path=incoming.section_path,
@@ -308,9 +311,15 @@ class KnowledgeImportService:
 
     async def _save_drafts(self, job_id: str, owner: str, sections: list[ParsedSection]) -> None:
         await self.session.begin()
-        job = await self.session.get(ImportJob, job_id)
-        if job is None or job.lease_owner != owner or job.state != "processing":
+        # Fence the lease inside the same write transaction as all imported rows.
+        # A stale worker must not write after another worker has reclaimed the job.
+        claim = await self.session.execute(update(ImportJob).where(
+            ImportJob.id == job_id, ImportJob.lease_owner == owner,
+            ImportJob.state == "processing", ImportJob.lease_until > datetime.now(UTC),
+        ).values(stage="saving"))
+        if claim.rowcount != 1:
             raise AppError("Import lease expired before draft creation.", error_code="import_lease_lost", status_code=409)
+        job = await self.session.get(ImportJob, job_id)
         version = await self.session.get(SourceDocumentVersion, job.document_version_id)
         if version is None:
             raise NotFoundError("The source document version no longer exists.")
@@ -323,20 +332,65 @@ class KnowledgeImportService:
             .order_by(KnowledgeRevision.created_at.desc())
         )
         previous_by_identity: dict[str, KnowledgeRevision] = {}
+        # Older versions assigned a content hash to human merges. Exclude the
+        # revision IDs recorded by conflict resolution, including legacy rows
+        # that predate document-block evidence. Never infer source status from
+        # the hash alone for those known human-authored revisions.
+        resolutions = await self.session.scalars(
+            select(ImportConflict.resolution_json).where(
+                ImportConflict.state == "resolved", ImportConflict.resolution_json.is_not(None)
+            )
+        )
+        merged_revision_ids: set[str] = set()
+        for raw in resolutions:
+            try:
+                resolution = json.loads(raw)
+                if isinstance(resolution, dict) and resolution.get("choice") == "merge" and isinstance(resolution.get("revision_id"), str):
+                    merged_revision_ids.add(resolution["revision_id"])
+            except (TypeError, ValueError):
+                continue
         for previous_revision in source_revisions_result.scalars().all():
+            if previous_revision.id in merged_revision_ids:
+                continue
             identity = self._revision_identity(previous_revision)
             if identity and identity not in previous_by_identity:
                 previous_by_identity[identity] = previous_revision
 
-        for section in sections:
+        # Lock every existing target in a stable order before processing source
+        # order, so concurrent imports cannot acquire the same entries in
+        # opposite orders. Re-read under the lock before deciding conflicts.
+        target_ids = sorted({
+            previous_by_identity[identity].knowledge_entry_id
+            for section in sections
+            if (identity := self._section_identity(section)) in previous_by_identity
+        })
+        locked_entries = {}
+        for entry_id in target_ids:
+            entry = await self.session.scalar(
+                select(KnowledgeEntry).where(KnowledgeEntry.id == entry_id)
+                .with_for_update().execution_options(populate_existing=True)
+            )
+            if entry is not None:
+                locked_entries[entry_id] = entry
+
+        for index, section in enumerate(sections, start=1):
+            content_hash = hashlib.sha256(section.content.encode("utf-8")).hexdigest()
+            block = DocumentBlock(
+                id=str(uuid4()), document_version_id=version.id, block_index=index,
+                block_type="text", title=section.title, content=section.content,
+                content_hash=content_hash,
+                locator_json=json.dumps({"page_start": section.page_start, "page_end": section.page_end,
+                                         "section_path": section.section_path,
+                                         "extraction_method": section.extraction_method}, ensure_ascii=False),
+            )
+            self.session.add(block)
             identity = self._section_identity(section)
             previous_revision = previous_by_identity.get(identity)
             entry = (
-                await self.session.get(KnowledgeEntry, previous_revision.knowledge_entry_id)
+                locked_entries.get(previous_revision.knowledge_entry_id)
                 if previous_revision is not None
                 else None
             )
-            content_hash = hashlib.sha256(section.content.encode("utf-8")).hexdigest()
             if previous_revision is not None and previous_revision.content_hash == content_hash:
                 continue
 
@@ -380,6 +434,8 @@ class KnowledgeImportService:
             )
             self.session.add(revision)
             await self.session.flush()
+            self.session.add(RevisionEvidence(id=str(uuid4()), revision_id=revision.id,
+                                              document_block_id=block.id, quote=section.content[:500]))
             if previous_revision is not None and entry.draft_revision_id not in {
                 None,
                 previous_revision.id,
@@ -434,23 +490,32 @@ class KnowledgeImportService:
         return section_identity(ParsedSection(title=revision.title, content=revision.content, section_path=revision.section_path))
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        job = await self.session.get(ImportJob, job_id)
-        if job is None or job.lease_owner != owner:
-            return
         error_code = getattr(error, "error_code", "parse_failed")
         message = getattr(error, "message", str(error))
-        job.state = "failed"
-        job.stage = "needs_ocr" if error_code == "needs_ocr" else "failed"
-        job.error = f"{error_code}: {message}"[:4000]
-        job.lease_owner = None
-        job.lease_until = None
-        if job.document_version_id:
-            version = await self.session.get(SourceDocumentVersion, job.document_version_id)
-            if version is not None:
-                version.parse_status = "needs_ocr" if error_code == "needs_ocr" else "failed"
-                version.parse_error = job.error
+        stage = "needs_ocr" if error_code == "needs_ocr" else "failed"
+        error_message = f"{error_code}: {message}"[:4000]
+        # Claim failure in the same transaction as the version update. A read
+        # followed by an ORM write would allow a reclaimed lease to be clobbered.
+        result = await self.session.execute(
+            update(ImportJob)
+            .where(ImportJob.id == job_id, ImportJob.state == "processing",
+                   ImportJob.lease_owner == owner, ImportJob.lease_until > datetime.now(UTC))
+            .values(state="failed", stage=stage, error=error_message,
+                    lease_owner=None, lease_until=None)
+            .returning(ImportJob.batch_id, ImportJob.document_version_id)
+        )
+        claimed = result.one_or_none()
+        if claimed is None:
+            await self.session.rollback()
+            return
+        batch_id, version_id = claimed
+        if version_id:
+            version = await self.session.get(SourceDocumentVersion, version_id)
+            if version is not None and version.parse_status != "succeeded":
+                version.parse_status = stage
+                version.parse_error = error_message
         await self.session.commit()
-        await self._refresh_batch_state(job.batch_id)
+        await self._refresh_batch_state(batch_id)
 
     async def get_batch(self, batch_id: str) -> ImportBatchResult:
         batch = await self.session.get(ImportBatch, batch_id)

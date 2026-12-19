@@ -5,6 +5,7 @@ import logging
 
 from app.services.qa.stream_mux import StreamMuxState
 from app.services.qa.streaming_tts_buffer import StreamingTTSBuffer
+from app.services.provider_budget import ProviderBudgetExceeded
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ class StreamingTTSController:
             return False
         try:
             await self._session.send_text(chunk)
+        except ProviderBudgetExceeded:
+            raise
         except Exception:
             logger.exception("Streaming TTS send failed; switching to HTTP fallback")
             self._state.tts_failed = True
@@ -60,6 +63,8 @@ class StreamingTTSController:
             await self._session.finish()
             self._finish_requested.set()
             self._state.tts_finish_sent = True
+        except ProviderBudgetExceeded:
+            raise
         except Exception:
             logger.exception("Streaming TTS finish failed; switching to HTTP fallback")
             self._state.tts_failed = True

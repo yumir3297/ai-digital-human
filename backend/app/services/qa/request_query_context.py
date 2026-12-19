@@ -22,6 +22,7 @@ def resolve_request_query_context(
     vision: VisionContext | None,
     query_rewriter: QueryRewriter,
     intent_router: IntentRouter,
+    confirmed_visual_title: str | None = None,
 ) -> RequestQueryContext:
     """Build retrieval/rewrite context while keeping intent on the raw query."""
     rewrite_context = None if vision is not None else request.context
@@ -32,7 +33,11 @@ def resolve_request_query_context(
         )
 
     retrieval_query = request.query
-    if vision is not None:
+    if vision is not None and _vision_hint_allowed(
+        resolved,
+        vision,
+        confirmed_visual_title=confirmed_visual_title,
+    ):
         hint = vision.retrieval_query.strip()[:1000]
         if hint and hint not in retrieval_query:
             retrieval_query = f"{retrieval_query}\n{hint}"
@@ -44,3 +49,20 @@ def resolve_request_query_context(
         normalized_query=normalized_query,
         intent_decision=intent_decision,
     )
+
+
+def _vision_hint_allowed(
+    resolved: ResolvedInteraction,
+    vision: VisionContext,
+    *,
+    confirmed_visual_title: str | None,
+) -> bool:
+    """Keep image search hints only for the current authoritative target.
+
+    An explicit query attraction wins over a conflicting image. Visual detail is
+    retained for an explicit query only when the catalog lookup already matched
+    that same attraction; otherwise the image must not steer the retrieval target.
+    """
+    if resolved.resolution_source != "query":
+        return True
+    return vision.confirmation is not None and confirmed_visual_title is not None

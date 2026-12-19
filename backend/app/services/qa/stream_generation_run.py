@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 from app.services.qa.stream_generation_finalizer import (
     FinalizedStreamGeneration,
     finalize_stream_generation,
@@ -30,7 +29,7 @@ class StreamGenerationRun:
 
     async def events(self):
         stream_turn, streaming_requested = self.turn_factory.create(**self.turn_kwargs)
-        async with aclosing(stream_turn.events()) as source:
+        async with SSEClosing(stream_turn.events()) as source:
             async for event in source:
                 yield event
 

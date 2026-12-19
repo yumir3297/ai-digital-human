@@ -6,7 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import require_admin_token
 from app.core.config import Settings
-from app.core.deps import get_app_settings, get_db_session
+from app.core.deps import (
+    SessionFactory,
+    get_app_settings,
+    get_db_session,
+    get_stream_db_session_factory,
+)
 from app.repositories.guide_loop import GuideLoopRepository
 from app.schemas.guide_loop import GuideLoopCaseRead, ObservationCreate, ObservationRead
 from app.schemas.chat import ChatRequest
@@ -25,13 +30,21 @@ async def replay_visitor_stream(
     payload: "ChatRequest", request: Request,
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
+    session_factory: SessionFactory = Depends(get_stream_db_session_factory),
 ):
     # Reuse the actual visitor pipeline behind an admin-authenticated endpoint;
     # do not expose the anonymous tourist API on the admin site.
     if payload.guide_loop is None or not payload.text_only:
         raise HTTPException(status_code=422, detail="GuideLoop context and text-only replay are required")
     from app.api.chat import _stream_chat
-    return await _stream_chat(payload, request, session, settings)
+    return await _stream_chat(
+        payload,
+        request,
+        session,
+        settings,
+        session_factory=session_factory,
+        close_request_session=request.scope.get("route") is None,
+    )
 
 
 @router.post("/observations", response_model=ObservationRead, status_code=status.HTTP_201_CREATED)

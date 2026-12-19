@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing, sse_producer_cleanup
 
 
 class AudioEventDelivery:
@@ -15,10 +15,12 @@ class AudioEventDelivery:
 
     async def events(self) -> AsyncIterator[StreamEvent]:
         try:
-            async for event in self.drainer.events():
-                yield event
+            async with SSEClosing(self.drainer.events()) as events:
+                async for event in events:
+                    yield event
         except BaseException:
-            await self.cancel_audio()
+            with sse_producer_cleanup():
+                await self.cancel_audio()
             raise
 
         self.visibility_changed = self.drainer.visibility_changed

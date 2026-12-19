@@ -50,8 +50,7 @@ from app.schemas.blind_spot import (
 from app.services.data_import.importer import ProcessedDataImporter
 from app.services.qa.runtime import get_runtime_faq_stats, reload_runtime_faq_matcher
 from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
-from app.services.rag.embedder import SentenceTransformerEmbedder
-from app.services.rag.index_builder import RAGIndexBuilder
+from app.services.rag.index_publication import rebuild_managed_index
 from app.services.rag.vector_store import ChromaVectorStore
 from app.services.display_assets import DisplayAssetService
 from app.schemas.display_assets import TouristDisplaySettings
@@ -221,32 +220,11 @@ async def build_rag_index(
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> RAGIndexBuildResponse:
-    generation_repository = KnowledgeGenerationRepository(session)
-    state = await generation_repository.get()
-    building_generation = state.generation
-    vector_store = ChromaVectorStore(settings.chroma_persist_root, settings.rag_collection_name)
-    report = await RAGIndexBuilder(
-        KnowledgeChunkRepository(session),
-        SentenceTransformerEmbedder(settings.embedding_model_name, cache_dir=settings.model_cache_root),
-        vector_store,
-        batch_size=settings.rag_index_batch_size,
-    ).build(activate=False)
-    await session.refresh(state)
-    if not report.prepared_generation_name:
-        raise AppError("RAG index builder returned no prepared collection.", error_code="rag_preparation_missing")
-    if not await generation_repository.mark_indexed(building_generation):
-        await session.rollback()
-        vector_store.discard_prepared(report.prepared_generation_name)
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Knowledge changed during index build. The prior index remains active; retry the rebuild.",
-        )
     try:
-        vector_store.activate_prepared(report.prepared_generation_name)
-        await session.commit()
-    except Exception:
-        await session.rollback()
-        vector_store.discard_prepared(report.prepared_generation_name)
+        report = await rebuild_managed_index(session, settings)
+    except AppError as error:
+        if error.error_code == "rag_generation_conflict":
+            raise HTTPException(status_code=409, detail=error.message) from error
         raise
 
     return RAGIndexBuildResponse(
@@ -264,12 +242,20 @@ async def build_rag_index(
 @router.get("/knowledge-index-status", response_model=KnowledgeIndexStatus)
 async def knowledge_index_status(
     session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
 ) -> KnowledgeIndexStatus:
     state = await KnowledgeGenerationRepository(session).get()
+    current = False
+    if state.generation == state.indexed_generation:
+        try:
+            store = ChromaVectorStore(settings.chroma_persist_root, settings.rag_collection_name)
+            current = store.is_current(state.generation)
+        except Exception:
+            logging.getLogger(__name__).warning("Cannot verify RAG publication", exc_info=True)
     return KnowledgeIndexStatus(
         knowledge_generation=state.generation,
         indexed_generation=state.indexed_generation,
-        current=state.generation == state.indexed_generation,
+        current=current,
     )
 
 
@@ -385,7 +371,7 @@ async def update_avatar_config(
     await session.refresh(config)
 
     # 如果修改的是当前激活的角色，后台预生成欢迎语音频
-    if config.is_active and settings.tts_ready:
+    if config.is_active and settings.tts_ready and not settings.provider_budget_enabled:
         _schedule_welcome_audio_regeneration(config)
 
     return _to_avatar_config_response(config)
@@ -396,6 +382,8 @@ async def preview_avatar_voice(
     payload: AvatarVoicePreviewRequest,
     settings: Settings = Depends(get_app_settings),
 ) -> AvatarVoicePreviewResponse:
+    if settings.provider_budget_enabled:
+        raise HTTPException(status_code=503, detail="预算验收模式下暂不支持音色试听。")
     if payload.voice_type not in VALID_VOICE_TYPES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -450,7 +438,7 @@ async def activate_avatar_config(
     await session.refresh(config)
 
     # 后台预生成欢迎语音频
-    if settings.tts_ready:
+    if settings.tts_ready and not settings.provider_budget_enabled:
         _schedule_welcome_audio_regeneration(config)
 
     return AvatarConfigActivateResponse(
@@ -473,6 +461,8 @@ async def regenerate_welcome_audio(
     settings: Settings = Depends(get_app_settings),
 ):
     """Pre-generate welcome TTS audio for the currently active avatar config."""
+    if settings.provider_budget_enabled:
+        raise HTTPException(status_code=503, detail="预算验收模式下暂不支持生成欢迎语音。")
     result = await session.execute(
         select(AvatarConfig).where(AvatarConfig.is_active.is_(True))
     )

@@ -47,7 +47,7 @@
     <div class="map-live">
       <div class="map-live-item">
         <span class="k">天气信息</span>
-        <span class="v">{{ weather ? `${weather.icon} ${weather.temp}°C ${weather.description}` : '正在获取…' }}</span>
+        <span class="v">{{ weather ? `${weather.icon} ${weather.temp}°C ${weather.description}` : weatherLoading ? '正在获取…' : '暂无天气数据' }}</span>
       </div>
       <div class="map-live-item">
         <span class="k">景区颜色提示</span>
@@ -134,6 +134,7 @@ import { createLatestRequest } from "../../utils/latestRequest";
 const props = defineProps({
   busy: { type: Boolean, default: false },
   weather: { type: Object, default: null },
+  weatherLoading: { type: Boolean, default: false },
   scenicColor: { type: Object, default: null },
   colorLabel: { type: String, default: "" },
   speechRate: { type: Number, default: 1 },
@@ -382,8 +383,14 @@ const narrationRequests = createLatestRequest();
 const narrationIsPlaying = computed(() => Boolean(
   activeNarrationSession
   && audio.activePlayback.value?.id === activeNarrationSession.id
-  && audio.isPlaying.value,
+  && audio.playbackActive.value,
 ));
+
+function updateNarrationProgress(request, sessionId, value) {
+  if (!request.isCurrent() || activeNarrationSession?.id !== sessionId) return;
+  const bounded = Math.min(Math.max(Number(value) || 0, 0), 1);
+  narrationProgress.value = Math.max(narrationProgress.value, bounded);
+}
 
 function claimNarrationSession() {
   let session;
@@ -440,7 +447,7 @@ async function playNarration(spot, { automatic = false } = {}) {
       data.duration_ms || 60000,
       () => { if (request.isCurrent() && activeNarrationSession?.id === playbackSession.id) finishNarration(playbackSession.id); },
       speechText(data.text),
-      (p) => { if (request.isCurrent() && activeNarrationSession?.id === playbackSession.id) narrationProgress.value = p; },
+      (p) => updateNarrationProgress(request, playbackSession.id, p),
       { allowBrowserSpeech: true, sessionId: playbackSession.id, rate: props.speechRate,
         onOutcome: ({ outcome, mode }) => {
           // Browser fallback reads only a shortened excerpt; count only a full
@@ -457,7 +464,7 @@ async function playNarration(spot, { automatic = false } = {}) {
       Math.max(fallback.length * 180, 1200),
       () => { if (request.isCurrent() && activeNarrationSession?.id === playbackSession.id) finishNarration(playbackSession.id); },
       speechText(fallback),
-      (p) => { if (request.isCurrent() && activeNarrationSession?.id === playbackSession.id) narrationProgress.value = p; },
+      (p) => updateNarrationProgress(request, playbackSession.id, p),
       { allowBrowserSpeech: true, sessionId: playbackSession.id, rate: props.speechRate },
     );
   }

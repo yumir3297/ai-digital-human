@@ -56,6 +56,8 @@ const props = defineProps({
   gestureKey: { type: Number, default: 0 },
   action: { type: String, default: "" },
   actionKey: { type: Number, default: 0 },
+  cancelKey: { type: Number, default: 0 },
+  deterministic: { type: Boolean, default: false },
   cameraOffsetY: { type: Number, default: 0 },
   avatarState: { type: String, default: "idle" },
   courtyard: { type: Boolean, default: false },
@@ -436,7 +438,7 @@ async function tryUpgradeAvatarToVrm(preset) {
     loading.value = false;
     const queuedAction = queuedExplicitAction;
     queuedExplicitAction = "";
-    if (queuedAction) requestAvatarAction(queuedAction, { explicit: true });
+    if (queuedAction) requestAvatarAction(queuedAction.definition.name, queuedAction);
     else scheduleStateAvatarAction();
     emit("loaded", {
       preset,
@@ -714,7 +716,7 @@ function stopAvatarAction(reason = "completed") {
   activeAvatarAction = null;
   activeActionName.value = "";
   naturalMotionResumeTime = performance.now() + 350;
-  emit("action-end", { action: action.definition.name, reason });
+  emit("action-end", { action: action.definition.name, reason, requestId: action.requestId });
   // 高优先级动作可能覆盖了状态动作；自然结束后按最新状态重新评估一次。
   if (reason === "completed") scheduleStateAvatarAction();
 }
@@ -728,17 +730,21 @@ function clearPendingAvatarAction() {
   pendingAvatarAction = null;
 }
 
+function finishActionSettle() {
+  settleState?.items.forEach(({ bone, to }) => bone.quaternion.copy(to));
+  settleState = null;
+}
+
 function cancelAvatarActions({ clearQueue = true } = {}) {
   clearPendingAvatarAction();
-  settleState = null;
+  finishActionSettle();
   stopAvatarAction("cancelled");
   if (clearQueue) queuedExplicitAction = "";
 }
 
-function startAvatarAction(definition, clip = null, stateKey = "") {
+function startAvatarAction({ definition, stateKey, requestId }, clip) {
   const parts = avatarParts;
   if (parts?.__avatarKind !== "vrm" || !parts.__vrm?.humanoid) return false;
-  settleState = null;
 
   let samples = [];
   const actionBones = new Set();
@@ -760,6 +766,8 @@ function startAvatarAction(definition, clip = null, stateKey = "") {
   }
 
   if (activeAvatarAction) stopAvatarAction("interrupted");
+  // 抢占时先恢复旧动作的骨骼，避免把过渡中的姿势保存为新动作的起始姿势。
+  finishActionSettle();
   const restBones = new Map();
   actionBones.forEach((bone) => {
     restBones.set(bone, {
@@ -783,10 +791,11 @@ function startAvatarAction(definition, clip = null, stateKey = "") {
     durationMs: Math.max(durationMs, 500),
     clipDurationSeconds: clip?.duration || 0,
     stateKey,
+    requestId,
   };
   activeActionName.value = definition.name;
   avatarActionCooldowns.set(definition.name, performance.now());
-  emit("action-start", { action: definition.name, label: definition.label });
+  emit("action-start", { action: definition.name, label: definition.label, requestId });
   return true;
 }
 
@@ -899,7 +908,7 @@ async function executeAvatarActionRequest(request) {
     return;
   }
   if (avatarParts?.__avatarKind !== "vrm") {
-    if (request.explicit) queuedExplicitAction = request.definition.name;
+    if (request.explicit) queuedExplicitAction = request;
     pendingAvatarAction = null;
     return;
   }
@@ -921,13 +930,14 @@ async function executeAvatarActionRequest(request) {
     if (request.token !== avatarActionRequestToken) return;
     if (request.expectedState && resolveMotionState() !== request.expectedState) return;
     if (activeAvatarAction && request.definition.priority <= activeAvatarAction.definition.priority) return;
-    const started = startAvatarAction(request.definition, clip, request.stateKey);
+    const started = startAvatarAction(request, clip);
     if (started && request.stateKey) {
       lastStateAvatarActions.set(request.stateKey, request.definition.name);
     }
   } catch (actionError) {
+    if (request.token !== avatarActionRequestToken) return;
     console.warn(`[avatar-action] ${request.definition.name} 加载或播放失败`, actionError);
-    emit("action-error", { action: request.definition.name, error: actionError });
+    emit("action-error", { action: request.definition.name, error: actionError, requestId: request.requestId });
   } finally {
     if (pendingAvatarAction?.token === request.token) pendingAvatarAction = null;
   }
@@ -963,6 +973,7 @@ function requestAvatarAction(name, options = {}) {
   const request = {
     definition,
     explicit,
+    requestId: options.requestId,
     expectedState: options.expectedState || "",
     stateKey: options.stateKey || "",
     token: avatarActionRequestToken,
@@ -980,10 +991,10 @@ function requestAvatarAction(name, options = {}) {
 }
 
 function scheduleStateAvatarAction(state = resolveMotionState()) {
-  if (pendingAvatarAction?.explicit) return;
   if (activeAvatarAction?.stateKey && activeAvatarAction.stateKey !== state) {
     stopAvatarAction("state-changed");
   }
+  if (pendingAvatarAction?.explicit) return;
   const trigger = getStateAction(state);
   if (!trigger) {
     if (pendingAvatarAction && !pendingAvatarAction.explicit) clearPendingAvatarAction();
@@ -1011,6 +1022,7 @@ function selectStateAvatarAction(state, trigger) {
     return lastStartedAt === undefined || now - lastStartedAt >= definition.cooldownMs;
   });
   if (!candidates.length) return "";
+  if (props.deterministic || candidates.length === 1) return candidates[0].action;
 
   // 观察动作表现较强，不允许连续两次出现；普通思考动作可以连续，才能维持 70/30 权重。
   if (lastAction === "think_observe") {
@@ -1651,13 +1663,20 @@ watch(() => props.gestureKey, () => {
   if (props.gesture === "wave") gestureWaveUntil = performance.now() * 0.001 + 2.2;
 });
 
-watch([() => props.action, () => props.actionKey], ([action]) => {
-  if (action) requestAvatarAction(action, { explicit: true });
-});
-
-watch([() => props.avatarState, () => props.isSpeaking], () => {
-  scheduleStateAvatarAction();
-});
+// 父组件可能在同一批更新中取消上一轮并请求下一轮的同名动作。
+watch(
+  [() => props.cancelKey, () => props.action, () => props.actionKey, () => props.avatarState, () => props.isSpeaking],
+  ([cancelKey, action, key, state, speaking], [oldCancel, oldAction, oldKey, oldState, oldSpeaking]) => {
+    if (cancelKey !== oldCancel) {
+      cancelAvatarActions();
+      avatarActionCooldowns.clear();
+    }
+    if (action && (action !== oldAction || key !== oldKey)) {
+      requestAvatarAction(action, { explicit: true, requestId: key });
+    }
+    if (state !== oldState || speaking !== oldSpeaking) scheduleStateAvatarAction();
+  },
+);
 </script>
 
 <style>

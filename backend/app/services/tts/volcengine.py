@@ -35,6 +35,8 @@ import websockets
 
 from app.services.tts.base import BaseTTSService, TTSAudio
 from app.services.tts.streaming import StreamingTTSEvent
+from app.services.qa.stream_events import sse_producer_cleanup
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 logger = logging.getLogger(__name__)
 
@@ -152,8 +154,12 @@ def parse_frame(frame: bytes) -> dict:
 
     # 错误帧：header + error_code(4B) + error_size(4B) + error_message(UTF8)
     if message_type == _MESSAGE_TYPE_ERROR:
+        if len(frame) < 12:
+            raise ValueError("火山 TTS 错误帧过短")
         error_code = struct.unpack(">i", frame[4:8])[0]
         error_size = struct.unpack(">I", frame[8:12])[0]
+        if len(frame) < 12 + error_size:
+            raise ValueError("火山 TTS 错误帧内容不完整")
         error_message = frame[12 : 12 + error_size].decode("utf-8", errors="replace")
         return {
             "event": error_code,
@@ -182,13 +188,21 @@ def parse_frame(frame: bytes) -> dict:
         and event not in (Event.START_CONNECTION, Event.FINISH_CONNECTION)
     )
     if carries_session:
+        if len(frame) < payload_start + 4:
+            raise ValueError("火山 TTS 会话帧过短")
         sid_len = struct.unpack(">I", frame[payload_start : payload_start + 4])[0]
+        if len(frame) < payload_start + 4 + sid_len:
+            raise ValueError("火山 TTS 会话标识不完整")
         session_id = frame[payload_start + 4 : payload_start + 4 + sid_len].decode(
             "utf-8", errors="replace"
         )
         payload_start += 4 + sid_len
 
+    if len(frame) < payload_start + 4:
+        raise ValueError("火山 TTS 帧缺少内容长度")
     payload_len = struct.unpack(">I", frame[payload_start : payload_start + 4])[0]
+    if len(frame) < payload_start + 4 + payload_len:
+        raise ValueError("火山 TTS 帧内容不完整")
     payload = frame[payload_start + 4 : payload_start + 4 + payload_len]
 
     if compression == _COMPRESSION_GZIP:
@@ -255,6 +269,7 @@ class VolcengineTTSService(BaseTTSService):
         format: str = "pcm",
         sample_rate: int = 24000,
         enable_subtitle: bool = True,
+        require_budget_scope: bool = False,
     ) -> None:
         self._app_id = app_id
         self._access_key = access_key
@@ -264,6 +279,7 @@ class VolcengineTTSService(BaseTTSService):
         self._format = format
         self._sample_rate = sample_rate
         self._enable_subtitle = enable_subtitle
+        self._require_budget_scope = require_budget_scope
 
     def _build_auth_headers(self) -> dict[str, str]:
         headers: dict[str, str] = {"X-Api-Resource-Id": self._resource_id}
@@ -292,11 +308,27 @@ class VolcengineTTSService(BaseTTSService):
         if not text or not text.strip():
             return TTSAudio(base64_audio="", duration_ms=0, provider="volcengine")
 
+        budget = None
+        reserved = False
         try:
+            budget = get_active_provider_budget()
+            if self._require_budget_scope and (budget is None or not budget.enabled):
+                raise ProviderBudgetExceeded("enabled provider budget scope is required")
+            if budget is not None:
+                budget.reserve_tts(len(text))
+                reserved = True
             pcm = await self._synthesize_pcm(text)
+        except ProviderBudgetExceeded:
+            raise
         except Exception:
+            if reserved:
+                budget.stop()
             logger.exception("火山 TTS 合成失败，降级为空音频")
             return TTSAudio(base64_audio="", duration_ms=0, provider="volcengine_unavailable")
+        except BaseException:
+            if reserved:
+                budget.stop()
+            raise
 
         playable_audio = _pcm_to_wav(pcm, self._sample_rate) if self._format == "pcm" else pcm
         return TTSAudio(
@@ -315,6 +347,7 @@ class VolcengineTTSService(BaseTTSService):
             close_timeout=5,
         )
         pcm = bytearray()
+        session_finished = False
         try:
             await ws.send(create_start_connection_frame())
             await ws.send(create_start_session_frame(session_id, self._build_start_session_meta()))
@@ -338,6 +371,7 @@ class VolcengineTTSService(BaseTTSService):
                 if event == Event.TTS_RESPONSE:
                     pcm.extend(parsed["payload"])
                 elif event == Event.SESSION_FINISHED:
+                    session_finished = True
                     break
                 elif event in (Event.SESSION_FAILED, Event.CONNECTION_FAILED):
                     detail = _decode_json_payload(parsed["payload"]).get("message", "")
@@ -348,11 +382,14 @@ class VolcengineTTSService(BaseTTSService):
             except Exception:
                 pass
         finally:
-            try:
-                await ws.close()
-            except Exception:
-                pass
+            with sse_producer_cleanup():
+                try:
+                    await ws.close()
+                except Exception:
+                    pass
 
+        if not session_finished:
+            raise RuntimeError("火山 TTS 会话未正常完成")
         if not pcm:
             raise RuntimeError("火山 TTS 未返回音频数据")
         return bytes(pcm)
@@ -384,6 +421,7 @@ class VolcengineStreamingTTSSession:
         access_key: str | None = None,
         resource_id: str | None = None,
         enable_subtitle: bool = True,
+        require_budget_scope: bool = False,
     ) -> None:
         self._api_key = api_key
         self._app_id = app_id
@@ -393,6 +431,7 @@ class VolcengineStreamingTTSSession:
         self._sample_rate = sample_rate
         self._format = format
         self._enable_subtitle = enable_subtitle
+        self._require_budget_scope = require_budget_scope
 
         self._session_id = uuid.uuid4().hex
         self._ws = None
@@ -405,6 +444,9 @@ class VolcengineStreamingTTSSession:
         self._timeline_end_ms = 0
         self._characters = 0
         self._current_sentence_text = ""
+        self._budget = None
+        self._session_finished = False
+        self._text_reserved = False
 
     # ── 公开 API ──
 
@@ -412,6 +454,20 @@ class VolcengineStreamingTTSSession:
         """建立 WebSocket 连接，握手并等待 SESSION_STARTED。"""
         if self._connected:
             return
+
+        self._budget = get_active_provider_budget()
+        if self._require_budget_scope and (self._budget is None or not self._budget.enabled):
+            raise ProviderBudgetExceeded("enabled provider budget scope is required")
+        try:
+            await self._connect_session()
+        except BaseException:
+            if self._budget is not None:
+                self._budget.stop()
+            with sse_producer_cleanup():
+                await self.close()
+            raise
+
+    async def _connect_session(self) -> None:
 
         try:
             self._ws = await websockets.connect(
@@ -433,12 +489,14 @@ class VolcengineStreamingTTSSession:
                 create_start_session_frame(self._session_id, self._build_start_session_meta())
             )
         except Exception as exc:
-            await self.close()
+            with sse_producer_cleanup():
+                await self.close()
             raise RuntimeError(f"火山 TTS 会话握手失败: {exc}") from exc
 
         started = await self._wait_for_session_started(timeout=10)
         if not started:
-            await self.close()
+            with sse_producer_cleanup():
+                await self.close()
             raise RuntimeError("火山 TTS 会话启动超时或失败")
 
     async def send_text(self, text: str) -> None:
@@ -447,7 +505,21 @@ class VolcengineStreamingTTSSession:
             raise RuntimeError("火山流式 TTS 会话尚未就绪")
         if not text:
             return
-        await self._ws.send(create_task_request_frame(text, self._session_id))
+        budget = get_active_provider_budget()
+        if (self._require_budget_scope or (self._budget is not None and self._budget.enabled)) and (
+            budget is None or not budget.enabled or budget is not self._budget
+        ):
+            raise ProviderBudgetExceeded("original enabled provider budget scope is required")
+        if budget is not None:
+            budget.reserve_tts(len(text))
+            self._budget = budget
+            self._text_reserved = True
+        try:
+            await self._ws.send(create_task_request_frame(text, self._session_id))
+        except BaseException:
+            if budget is not None:
+                budget.stop()
+            raise
 
     async def finish(self) -> None:
         """通知服务端文本发送完毕。"""
@@ -455,7 +527,13 @@ class VolcengineStreamingTTSSession:
             return
         try:
             await self._ws.send(create_finish_session_frame(self._session_id))
+        except asyncio.CancelledError:
+            if self._budget is not None:
+                self._budget.stop()
+            raise
         except Exception:
+            if self._budget is not None:
+                self._budget.stop()
             logger.exception("火山 TTS finish_session 发送失败")
 
     def try_receive(self) -> StreamingTTSEvent | None:
@@ -478,6 +556,8 @@ class VolcengineStreamingTTSSession:
 
     async def close(self) -> None:
         """关闭 WebSocket 连接。"""
+        if self._text_reserved and not self._session_finished and self._budget is not None:
+            self._budget.stop()
         self._connected = False
         self._task_started = False
         if self._receive_task and not self._receive_task.done():
@@ -555,6 +635,8 @@ class VolcengineStreamingTTSSession:
                 StreamingTTSEvent(type="error", data="火山 TTS 连接异常中断")
             )
         finally:
+            if not self._session_finished and self._budget is not None:
+                self._budget.stop()
             # 不翻转 _connected：用户会话仍视为活跃，只有 close() 才结束会话。
             # 服务端收尾（FINISHED/FAILED/断连）通过 done/error 事件与 _loop_dead 呈现。
             self._task_started = False
@@ -566,6 +648,8 @@ class VolcengineStreamingTTSSession:
 
         # 协议级错误帧
         if parsed.get("error_message"):
+            if self._budget is not None:
+                self._budget.stop()
             logger.error("火山 TTS 协议错误 %s: %s", event, parsed["error_message"])
             self._queue.put_nowait(
                 StreamingTTSEvent(type="error", data=parsed["error_message"])
@@ -578,6 +662,8 @@ class VolcengineStreamingTTSSession:
             return
 
         if event == Event.CONNECTION_FAILED:
+            if self._budget is not None:
+                self._budget.stop()
             detail = _decode_json_payload(parsed["payload"]).get("message", "")
             self._queue.put_nowait(
                 StreamingTTSEvent(type="error", data=detail or "火山 TTS 连接被拒绝")
@@ -630,11 +716,14 @@ class VolcengineStreamingTTSSession:
             return
 
         if event == Event.SESSION_FINISHED:
+            self._session_finished = True
             self._task_started = False
             self._emit_done()
             return
 
         if event == Event.SESSION_FAILED:
+            if self._budget is not None:
+                self._budget.stop()
             payload = _decode_json_payload(parsed["payload"])
             detail = (
                 payload.get("message")
@@ -720,6 +809,7 @@ class VolcengineStreamingTTSService:
         access_key: str | None = None,
         resource_id: str | None = None,
         enable_subtitle: bool = True,
+        require_budget_scope: bool = False,
     ) -> None:
         self._api_key = api_key
         self._app_id = app_id
@@ -729,6 +819,7 @@ class VolcengineStreamingTTSService:
         self._sample_rate = sample_rate
         self._format = format
         self._enable_subtitle = enable_subtitle
+        self._require_budget_scope = require_budget_scope
 
     def create_session(self) -> VolcengineStreamingTTSSession:
         return VolcengineStreamingTTSSession(
@@ -740,6 +831,7 @@ class VolcengineStreamingTTSService:
             access_key=self._access_key,
             resource_id=self._resource_id,
             enable_subtitle=self._enable_subtitle,
+            require_budget_scope=self._require_budget_scope,
         )
 
     async def synthesize_stream(self, text: str):
@@ -759,7 +851,8 @@ class VolcengineStreamingTTSService:
                 if event.type != "task_started":
                     yield event
         finally:
-            await session.close()
+            with sse_producer_cleanup():
+                await session.close()
 
 
 __all__ = [

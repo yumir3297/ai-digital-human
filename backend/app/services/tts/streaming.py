@@ -17,6 +17,8 @@ import uuid
 from dataclasses import dataclass
 
 import websockets
+from app.services.qa.stream_events import sse_producer_cleanup
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +75,9 @@ class StreamingTTSSession:
 
     async def connect(self) -> None:
         """建立 WebSocket 连接并发送 run-task。"""
+        budget = get_active_provider_budget()
+        if budget is not None and budget.enabled:
+            raise ProviderBudgetExceeded("Bailian streaming TTS is unsupported under provider budget")
         if self._connected:
             return
 
@@ -116,11 +121,15 @@ class StreamingTTSSession:
         # 等待 task-started
         started = await self._wait_for_task_started(timeout=10)
         if not started:
-            await self.close()
+            with sse_producer_cleanup():
+                await self.close()
             raise RuntimeError("流式 TTS 任务启动超时或失败")
 
     async def send_text(self, text: str) -> None:
         """发送待合成文本片段。可多次调用。"""
+        budget = get_active_provider_budget()
+        if budget is not None and budget.enabled:
+            raise ProviderBudgetExceeded("Bailian streaming TTS is unsupported under provider budget")
         if not self._connected or not self._task_started:
             raise RuntimeError("流式 TTS 会话尚未就绪")
         if not text:
@@ -370,4 +379,5 @@ class StreamingTTSService:
                 if event.type not in ("task_started",):
                     yield event
         finally:
-            await session.close()
+            with sse_producer_cleanup():
+                await session.close()

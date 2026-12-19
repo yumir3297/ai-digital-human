@@ -14,7 +14,7 @@ import logging
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +24,7 @@ from app.core.deps import get_app_settings, get_db_session
 from app.repositories.knowledge_generation import KnowledgeGenerationRepository
 from app.schemas.chat import ChatRequest
 from app.services.knowledge.visibility import VisibilityService
+from app.services.provider_budget import provider_budget_scope
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -93,6 +94,10 @@ async def _generate(
         return _degraded(attraction, "pipeline_unavailable")
 
     text = ""
+    terminal_seen = False
+    terminal_ok = False
+    terminal_reason = "llm_incomplete"
+    failed = False
     try:
         request = ChatRequest(
             query=NARRATION_PROMPT.format(name=attraction),
@@ -100,10 +105,47 @@ async def _generate(
             text_only=True,
         )
         async for event in pipeline.stream_chat(request):
-            if event.type == "text" and event.data.get("is_complete"):
-                text = event.data.get("text") or text
+            data = event.data or {}
+            if event.type == "text":
+                # 只暂存完整文本；文本是否可作为讲解仍由可靠 terminal 决定。
+                if data.get("is_complete"):
+                    text = data.get("text") or text
+                continue
+            if event.type == "done":
+                terminal_seen = True
+                # fast path 与 LLM 路径都会以 done 收尾。只有显式标记 complete
+                # 且未降级的 terminal 才能证明整段讲解已可靠生成。
+                terminal_ok = (
+                    data.get("completion") == "complete"
+                    and not bool(data.get("degraded", False))
+                )
+                if terminal_ok:
+                    terminal_reason = ""
+                elif data.get("degraded"):
+                    terminal_reason = "llm_unavailable"
+                else:
+                    terminal_reason = "llm_incomplete"
+                continue
+            if event.type == "error":
+                failed = True
+                terminal_ok = False
+                terminal_reason = "llm_unavailable"
     except Exception:
         logger.exception("Narration generation failed for %s", attraction)
+        failed = True
+        terminal_ok = False
+        terminal_reason = "llm_unavailable"
+
+    if failed or not terminal_seen or not terminal_ok:
+        reason = "llm_unavailable" if failed else (terminal_reason or "llm_incomplete")
+        logger.info(
+            "Narration rejected for %s: terminal_seen=%s terminal_ok=%s reason=%s",
+            attraction,
+            terminal_seen,
+            terminal_ok,
+            reason,
+        )
+        return _degraded(attraction, reason)
 
     text = _clean(text)
     if not text:
@@ -135,6 +177,7 @@ async def _generate(
 @router.post("/narration", summary="生成景点自动讲解文本与语音")
 async def create_narration(
     payload: NarrationRequest,
+    request: Request,
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> dict[str, Any]:
@@ -156,7 +199,8 @@ async def create_narration(
         cached = _NARRATION_CACHE.get(key)
         if cached is not None:
             return {**cached, "cached": True}
-        result = await _generate(session, settings, attraction, payload.tts_voice)
+        with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+            result = await _generate(session, settings, attraction, payload.tts_voice)
         if hasattr(session, "execute") and await VisibilityService(session).read_epoch() != epoch:
             return _degraded(attraction, "knowledge_updated")
         if result["available"]:

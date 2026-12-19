@@ -16,6 +16,7 @@ from app.services.asr.base import BaseASRService
 from app.services.asr.stub import StubASRService
 from app.services.idempotency import IdempotencyCapacityExceeded, IdempotencyConflict, idempotency_coordinator
 from app.services.audio_duration import AudioProbeError, AudioProbeUnavailable, probe_audio_duration
+from app.services.provider_budget import provider_budget_scope
 
 
 router = APIRouter()
@@ -31,6 +32,8 @@ def get_asr_service(settings: Settings = Depends(get_settings)) -> BaseASRServic
 
         return VolcengineASRService(settings=settings)
     if settings.asr_provider == "bailian":
+        if settings.provider_budget_enabled:
+            raise HTTPException(status_code=503, detail="预算验收模式下暂不支持百炼 ASR。")
         from app.services.asr.bailian import BailianASRService
 
         return BailianASRService(settings=settings)
@@ -96,7 +99,8 @@ async def transcribe_audio(
             payload: bytes | str = content
             if getattr(asr_service, "requires_public_audio_url", False):
                 payload = _prepare_public_audio_url(content, request, settings)
-            result = await asr_service.transcribe(payload)
+            with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
+                result = await asr_service.transcribe(payload)
             return {
                 "text": result.text,
                 "confidence": result.confidence,

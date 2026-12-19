@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sys
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -10,12 +11,21 @@ import httpx
 
 from app.core.config import Settings
 from app.services.llm.base import BaseLLMService
+from app.services.llm.completion_policy import completion_mode_options
 from app.services.llm.prompt_builder import EvidencePromptBuilder
 from app.services.llm.types import LLMStreamEvent, LLMUsage
+from app.services.qa.stream_events import SSECleanupContext, SSEClosing, sse_producer_cleanup
 from app.services.rag.base import RetrievedDocument
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 
 logger = logging.getLogger(__name__)
+
+
+class _EmptyAnswer(RuntimeError):
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+        super().__init__(reason)
 
 
 class OpenAICompatibleLLMService(BaseLLMService):
@@ -65,19 +75,31 @@ class OpenAICompatibleLLMService(BaseLLMService):
             return
 
         emitted_content = False
+        cancelling_at_start = asyncio.current_task().cancelling()
         try:
-            async for event in self._stream_provider(
+            async with SSEClosing(self._stream_provider(
                 query,
                 documents,
                 persona=persona,
                 audience=audience,
                 memory=memory,
-            ):
-                if event.type == "content" and event.text:
-                    emitted_content = True
-                yield event
+            )) as events:
+                async for event in events:
+                    if event.type == "content" and event.text:
+                        emitted_content = True
+                    yield event
+        except ProviderBudgetExceeded:
+            raise
         except Exception as exc:
-            logger.warning("LLM provider failed with %s; using evidence fallback.", type(exc).__name__)
+            if asyncio.current_task().cancelling() > cancelling_at_start:
+                raise asyncio.CancelledError() from exc
+            if isinstance(exc, TimeoutError) and exc.__cause__ is not None:
+                logger.warning(
+                    "LLM provider timed out; response close failed with %s.",
+                    type(exc.__cause__).__name__,
+                )
+            else:
+                logger.warning("LLM provider failed with %s; using evidence fallback.", type(exc).__name__)
             if emitted_content:
                 yield LLMStreamEvent(
                     type="content",
@@ -100,6 +122,32 @@ class OpenAICompatibleLLMService(BaseLLMService):
         audience: str | None = None,
         memory: str | None = None,
     ) -> AsyncIterator[LLMStreamEvent]:
+        budget = get_active_provider_budget()
+        if self.settings.provider_budget_enabled and (budget is None or not budget.enabled):
+            raise ProviderBudgetExceeded("enabled provider budget scope is required")
+        if budget is not None:
+            budget.reserve_llm(self.settings.llm_max_tokens)
+        completed = False
+        try:
+            async with SSEClosing(self._stream_provider_reserved(
+                query, documents, persona=persona, audience=audience, memory=memory,
+            )) as events:
+                async for event in events:
+                    yield event
+            completed = True
+        finally:
+            if not completed and budget is not None:
+                budget.stop()
+
+    async def _stream_provider_reserved(
+        self,
+        query: str,
+        documents: list[RetrievedDocument],
+        *,
+        persona: str | None = None,
+        audience: str | None = None,
+        memory: str | None = None,
+    ) -> AsyncIterator[LLMStreamEvent]:
         prompt = self.prompt_builder.build(
             query,
             documents,
@@ -109,6 +157,7 @@ class OpenAICompatibleLLMService(BaseLLMService):
         )
         client = self._client or self._build_client()
         semaphore = self._get_semaphore(self.settings.llm_max_concurrency)
+        mode_options = completion_mode_options(self.settings.llm_provider)
         payload = {
             "model": self.settings.llm_model,
             "messages": prompt.messages,
@@ -116,11 +165,14 @@ class OpenAICompatibleLLMService(BaseLLMService):
             "stream_options": {"include_usage": True},
             "temperature": self.settings.llm_temperature,
             "max_tokens": self.settings.llm_max_tokens,
+            **mode_options,
         }
 
         async with semaphore:
-            async with asyncio.timeout(self.settings.llm_total_timeout_seconds):
-                async with client.stream(
+            budget = get_active_provider_budget()
+            async with asyncio.timeout(self.settings.llm_total_timeout_seconds) as total_timeout:
+                read_timeout = None
+                async with SSECleanupContext(client.stream(
                     "POST",
                     self._chat_completions_url(self.settings.llm_base_url),
                     headers={
@@ -128,29 +180,101 @@ class OpenAICompatibleLLMService(BaseLLMService):
                         "Content-Type": "application/json",
                     },
                     json=payload,
-                ) as response:
+                )) as response:
+                    # httpx also closes a fully consumed response from inside
+                    # aiter_raw(), before the surrounding context exits.
+                    original_close = response.aclose
+
+                    async def marked_close():
+                        with sse_producer_cleanup():
+                            pending_exception = sys.exception()
+                            current = asyncio.current_task()
+                            cancelling_before = current.cancelling()
+                            timeout_already_expired = total_timeout.expired() or (
+                                read_timeout is not None and read_timeout.expired()
+                            ) or isinstance(pending_exception, TimeoutError)
+                            # Timeout callbacks cancel the current task, even
+                            # during marked cleanup. Pause only our own timers;
+                            # close must remain in this task's original Context.
+                            deadlines = []
+                            for timer in (total_timeout, read_timeout):
+                                if timer is not None and not timer.expired() and timer.when() is not None:
+                                    deadline = timer.when()
+                                    timer.reschedule(None)
+                                    deadlines.append((timer, deadline))
+                            close_error = None
+                            try:
+                                await original_close()
+                            except BaseException as exc:
+                                close_error = exc
+                            finally:
+                                now = asyncio.get_running_loop().time()
+                                expired = False
+                                for timer, deadline in deadlines:
+                                    if deadline <= now:
+                                        expired = True
+                                    else:
+                                        timer.reschedule(deadline)
+                            external_cancel = current.cancelling() > cancelling_before or (
+                                isinstance(pending_exception, asyncio.CancelledError)
+                                and (not timeout_already_expired or cancelling_before > 1)
+                            )
+                            if isinstance(close_error, asyncio.CancelledError):
+                                raise close_error
+                            if external_cancel:
+                                raise asyncio.CancelledError() from close_error
+                            if expired or timeout_already_expired:
+                                raise TimeoutError("LLM deadline exceeded during response close") from close_error
+                            if close_error is not None:
+                                raise close_error
+
+                    response.aclose = marked_close
                     response.raise_for_status()
                     iterator = self._iter_sse_payloads(response.aiter_lines()).__aiter__()
                     loop = asyncio.get_running_loop()
                     first_token_deadline = loop.time() + self.settings.llm_first_token_timeout_seconds
                     received_content = False
+                    received_done = False
+                    finish_reason = None
+                    received_valid_usage = False
 
                     while True:
                         timeout = self.settings.llm_read_timeout_seconds
                         if not received_content:
-                            timeout = max(0.01, first_token_deadline - loop.time())
+                            timeout = first_token_deadline - loop.time()
+                            if timeout <= 0:
+                                raise TimeoutError("LLM first visible answer deadline exceeded.")
                         try:
-                            raw_payload = await asyncio.wait_for(iterator.__anext__(), timeout=timeout)
+                            try:
+                                async with asyncio.timeout(timeout) as read_timeout:
+                                    raw_payload = await iterator.__anext__()
+                            finally:
+                                read_timeout = None
                         except StopAsyncIteration:
                             break
                         if raw_payload == "[DONE]":
+                            received_done = True
                             break
                         chunk = self._parse_payload(raw_payload)
                         if chunk is None:
                             continue
 
                         usage = self._parse_usage(chunk.get("usage"))
+                        raw_usage = chunk.get("usage")
+                        if budget is not None and budget.enabled and raw_usage is not None:
+                            if not isinstance(raw_usage, dict) or not all(
+                                type(raw_usage.get(key)) is int and raw_usage[key] >= 0
+                                for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                            ) or raw_usage["completion_tokens"] > self.settings.llm_max_tokens:
+                                raise RuntimeError("LLM stream usage is invalid or exceeds reservation.")
+                        if isinstance(raw_usage, dict) and all(
+                            type(raw_usage.get(key)) is int and raw_usage[key] >= 0
+                            for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+                        ):
+                            received_valid_usage = True
                         if usage is not None:
+                            if budget is not None:
+                                budget.record_llm_usage(usage.completion_tokens)
                             yield LLMStreamEvent(type="usage", usage=usage)
 
                         choices = chunk.get("choices") or []
@@ -158,19 +282,26 @@ class OpenAICompatibleLLMService(BaseLLMService):
                             continue
                         choice = choices[0]
                         delta = choice.get("delta") or {}
-                        text = str(delta.get("content") or "")
-                        if text:
+                        text = delta.get("content")
+                        if isinstance(text, str) and text and (received_content or text.strip()):
                             received_content = True
                             yield LLMStreamEvent(type="content", text=text)
-                        finish_reason = choice.get("finish_reason")
-                        if finish_reason:
-                            yield LLMStreamEvent(
-                                type="finish",
-                                finish_reason=str(finish_reason),
-                            )
+                        reason = choice.get("finish_reason")
+                        if isinstance(reason, str) and reason:
+                            finish_reason = reason
+                            if not mode_options and received_content and (budget is None or not budget.enabled or reason == "stop"):
+                                yield LLMStreamEvent(type="finish", finish_reason=reason)
 
                     if not received_content:
-                        raise RuntimeError("LLM stream completed without answer content.")
+                        raise _EmptyAnswer("output_limit" if finish_reason == "length" else "empty_answer")
+                    if mode_options and not received_done:
+                        raise RuntimeError("DeepSeek stream ended without its completion marker.")
+                    if budget is not None and budget.enabled and not (
+                        received_done and finish_reason == "stop" and received_valid_usage
+                    ):
+                        raise RuntimeError("LLM stream completion or usage is uncertain.")
+                if mode_options and finish_reason is not None:
+                    yield LLMStreamEvent(type="finish", finish_reason=finish_reason)
 
     async def _stream_fallback(
         self,
@@ -258,6 +389,8 @@ class OpenAICompatibleLLMService(BaseLLMService):
 
     @staticmethod
     def _error_reason(exc: Exception) -> str:
+        if isinstance(exc, _EmptyAnswer):
+            return exc.reason
         if isinstance(exc, httpx.HTTPStatusError):
             return f"http_{exc.response.status_code}"
         if isinstance(exc, (httpx.TimeoutException, TimeoutError)):

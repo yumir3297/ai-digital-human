@@ -40,6 +40,8 @@ async def _generate_itinerary_proposal(
     payload: ItineraryProposalInput, context: ToolContext,
 ) -> ItineraryProposalOutput:
     settings = get_settings()
+    if settings.provider_budget_enabled:
+        raise ToolStepError("provider_unavailable", external_outcome="not_started")
     synthetic = settings.llm_provider == "demo_synthetic"
     if synthetic:
         url = urlsplit(settings.llm_base_url)

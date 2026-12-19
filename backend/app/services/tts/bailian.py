@@ -3,8 +3,10 @@ import logging
 from typing import Any
 
 import httpx
+from app.services.qa.stream_events import SSECleanupContext
 
 from app.services.tts.base import BaseTTSService, TTSAudio
+from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
 
 logger = logging.getLogger(__name__)
@@ -34,6 +36,10 @@ class BailianTTSService(BaseTTSService):
         if not text.strip():
             return TTSAudio(base64_audio="", duration_ms=0, provider="bailian")
 
+        budget = get_active_provider_budget()
+        if budget is not None and budget.enabled:
+            raise ProviderBudgetExceeded("Bailian TTS is unsupported under provider budget")
+
         if self.use_compatible_api:
             return await self._synthesize_compatible(text)
         return await self._synthesize_native(text)
@@ -52,7 +58,7 @@ class BailianTTSService(BaseTTSService):
         }
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+            async with SSECleanupContext(httpx.AsyncClient(timeout=self.timeout_seconds)) as client:
                 response = await client.post(self.base_url, json=payload, headers=headers)
                 response.raise_for_status()
                 audio_data = base64.b64encode(response.content).decode("ascii")
@@ -118,7 +124,7 @@ class BailianTTSService(BaseTTSService):
         }
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+            async with SSECleanupContext(httpx.AsyncClient(timeout=self.timeout_seconds)) as client:
                 response = await client.post(self.base_url, json=payload, headers=headers)
                 response.raise_for_status()
                 if response.headers.get("content-type", "").lower().startswith("audio/"):

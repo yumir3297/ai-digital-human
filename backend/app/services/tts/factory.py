@@ -35,6 +35,8 @@ def build_tts_service(
     voice_override: str | None = None,
 ) -> BaseTTSService:
     """构建非流式 TTS 服务；provider 未配置凭据时抛出 ValueError。"""
+    if settings.provider_budget_enabled and settings.tts_provider == "bailian":
+        raise ValueError("预算验收模式下暂不支持百炼 TTS")
     if settings.tts_provider == "volcengine":
         from app.services.tts.volcengine import VolcengineTTSService
 
@@ -48,6 +50,7 @@ def build_tts_service(
             voice=voice_override or resolve_voice_for_provider(settings, preset),
             format=settings.volcengine_tts_format,
             sample_rate=settings.volcengine_tts_sample_rate,
+            require_budget_scope=settings.provider_budget_enabled,
         )
     if settings.tts_provider == "bailian":
         from app.services.tts.bailian import BailianTTSService
@@ -70,6 +73,8 @@ def build_streaming_tts_service(
     preset: str | None = None,
 ) -> "VolcengineStreamingTTSService | StreamingTTSService | None":
     """构建流式 TTS 服务工厂；provider 不支持或凭据缺失时返回 None（管线自动降级）。"""
+    if settings.provider_budget_enabled and settings.tts_provider == "bailian":
+        return None
     if settings.tts_provider == "volcengine":
         if not settings.volcengine_tts_ready:
             return None
@@ -86,6 +91,7 @@ def build_streaming_tts_service(
             format="pcm",
             sample_rate=settings.volcengine_tts_sample_rate,
             enable_subtitle=True,
+            require_budget_scope=settings.provider_budget_enabled,
         )
     if settings.tts_provider == "bailian" and settings.tts_api_key:
         from app.services.tts.streaming import StreamingTTSService

@@ -22,6 +22,7 @@ from app.db.bootstrap import bootstrap_avatar_configs, bootstrap_experience_demo
 from app.db.deployment import legacy_frontend_dist, migrate_database, prepare_startup_database
 from app.db.session import AsyncSessionLocal
 from app.services.knowledge.jobs import run_import_worker, run_publication_worker
+from app.services.provider_budget import ProviderBudget
 from app.models import (  # noqa: F401
     AvatarConfig,
     BehaviorSummary,
@@ -71,6 +72,12 @@ async def _bootstrap_on_startup(settings, *, include_demo: bool = False) -> None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
+    # The experimental in-process budget and SQLite ledger cannot protect an
+    # acceptance run against rollback, multiple workers, or account charges.
+    # Do not let their configuration be mistaken for a deployable guard.
+    if settings.provider_budget_enabled:
+        raise RuntimeError("Provider budget acceptance mode is not safe to start: durable budget control is not available.")
+    app.state.provider_budget = ProviderBudget.from_settings(settings)
     security_failures = settings.production_security_failures
     if security_failures:
         raise RuntimeError(
@@ -134,6 +141,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
+    app.state.provider_budget = ProviderBudget.from_settings(settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_cors_origins,

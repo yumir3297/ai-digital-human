@@ -121,10 +121,21 @@ class FAQMatcher:
         return self.exact_index.get(self._normalize(query))
 
     def match_fuzzy(self, query: str) -> FAQEntry | None:
+        return self._match_fuzzy(query, self.semantic_gate.decide(query).allowed_entry_ids)
+
+    def _match_fuzzy(self, query: str, allowed_ids: frozenset[str]) -> FAQEntry | None:
         normalized = self._normalize(query)
+        if not allowed_ids:
+            # Generic aliases lack entity metadata. Allow only a trailing
+            # question particle, still as a non-exact candidate for GuideMatch.
+            stem = normalized.rstrip("呢吗呀啊？?")
+            entry = self.exact_index.get(stem) if stem and stem != normalized else None
+            return entry if entry and entry.category == "general" else None
         best_score = 0.0
         best_entry: FAQEntry | None = None
         for entry in self.entries:
+            if entry.id not in allowed_ids:
+                continue
             for alias in entry.aliases:
                 score = SequenceMatcher(None, normalized, self._normalize(alias)).ratio()
                 if score > best_score:
@@ -136,19 +147,22 @@ class FAQMatcher:
         del embedding_fn
         if self.semantic_index is None:
             return None
-        decision = self.semantic_gate.decide(query)
-        if not decision.allowed:
+        return self._match_semantic(query, self.semantic_gate.decide(query).allowed_entry_ids)
+
+    def _match_semantic(self, query: str, allowed_ids: frozenset[str]) -> FAQSemanticMatch | None:
+        if self.semantic_index is None or not allowed_ids:
             return None
-        return self.semantic_index.match(query, allowed_entry_ids=decision.allowed_entry_ids)
+        return self.semantic_index.match(query, allowed_entry_ids=allowed_ids)
 
     def match(self, query: str, embedding_fn=None) -> FAQMatchResult:
         exact = self.match_exact(query)
         if exact:
             return FAQMatchResult(is_hit=True, level="exact", entry=exact)
-        fuzzy = self.match_fuzzy(query)
+        allowed_ids = self.semantic_gate.decide(query).allowed_entry_ids
+        fuzzy = self._match_fuzzy(query, allowed_ids)
         if fuzzy:
             return FAQMatchResult(is_hit=True, level="fuzzy", entry=fuzzy)
-        semantic = self.match_semantic(query, embedding_fn)
+        semantic = self._match_semantic(query, allowed_ids)
         if semantic:
             return FAQMatchResult(is_hit=True, level="semantic", entry=semantic.entry, matched_alias=semantic.alias)
         return FAQMatchResult(is_hit=False)

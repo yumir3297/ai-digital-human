@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { access, copyFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+async function fileExists(path) {
+  try { await access(path); return true; } catch { return false; }
+}
+
+test("public asset staging excludes tester pages and adds the worklet only for tourists", async () => {
+  const fixtureRoot = await mkdtemp(resolve(tmpdir(), "guide-public-assets-"));
+  try {
+    await mkdir(resolve(fixtureRoot, "scripts"));
+    await copyFile(resolve(root, "scripts/prepare-public.mjs"), resolve(fixtureRoot, "scripts/prepare-public.mjs"));
+    await symlink(resolve(root, "public"), resolve(fixtureRoot, "public"), "dir");
+    const run = (target) => {
+      const result = spawnSync(process.execPath, ["scripts/prepare-public.mjs", target], { cwd: fixtureRoot, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+    };
+    run("tourist");
+    const touristStage = resolve(fixtureRoot, ".public-tourist");
+    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png", "assets/slides/灵山大佛.png", "recorder-worklet.js", "favicon.svg"]) {
+      assert.ok(await fileExists(resolve(touristStage, file)), `missing tourist asset ${file}`);
+    }
+    for (const file of ["motion-tester.html", "map-tester.html"]) assert.ok(!(await fileExists(resolve(touristStage, file))), `tester leaked: ${file}`);
+    run("admin");
+    const adminStage = resolve(fixtureRoot, ".public-admin");
+    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png", "favicon.svg"]) {
+      assert.ok(await fileExists(resolve(adminStage, file)), `missing admin asset ${file}`);
+    }
+    for (const file of ["motion-tester.html", "map-tester.html", "recorder-worklet.js"]) {
+      assert.ok(!(await fileExists(resolve(adminStage, file))), `admin leaked ${file}`);
+    }
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});

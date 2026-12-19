@@ -11,6 +11,10 @@
     "build:tourist": "node scripts/prepare-public.mjs tourist && vite build --config vite.tourist.config.js",
     "build:admin": "node scripts/prepare-public.mjs admin && vite build --config vite.admin.config.js",
     "build:legacy": "vite build --config vite.config.js",
+    "test": "node --test tests/*.test.js tests/*.test.mjs",
+    "test:map": "node --test tests/guide-map-layout.test.mjs tests/map-coordinate-audit.test.mjs tests/map-data-labels.test.mjs tests/map-markers.test.mjs tests/geolocation-coordinates.test.mjs",
+    "test:offline": "node --test tests/offline-build.test.mjs",
+    "test:offline-e2e": "node tests/e2e/offline.e2e.mjs",
     "preview": "npm run preview:legacy",
     "preview:legacy": "vite preview --config vite.config.js",
     "preview:tourist": "vite preview --config vite.tourist.config.js",
@@ -33,6 +37,8 @@
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "@vitejs/plugin-vue": "^6.0.1",
+    "@vue/compiler-sfc": "^3.5.18",
+    "playwright-core": "^1.65.1",
     "vite": "^7.1.2"
   }
 }

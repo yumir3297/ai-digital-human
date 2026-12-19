@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Header, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,19 @@ from app.schemas.knowledge_workspace import ImportBatchRead, ImportConflictRead,
 from app.services.knowledge.imports import ImportBatchResult, KnowledgeImportService
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
+
+
+@router.post("/revisions/{revision_id}/evidence-backfill")
+async def backfill_evidence_gate(
+    revision_id: str,
+    settings: Settings = Depends(get_app_settings),
+) -> None:
+    """Reserve an authenticated endpoint without enabling experimental writes."""
+    if not settings.knowledge_evidence_backfill_enabled:
+        raise HTTPException(status_code=404, detail="Not found")
+    # Do not invoke the experimental service until provenance, audit retention,
+    # lock ordering and failure handling have passed their release gates.
+    raise HTTPException(status_code=503, detail="Evidence backfill is not available")
 
 
 async def _to_read(batch: ImportBatchResult, session: AsyncSession) -> ImportBatchRead:

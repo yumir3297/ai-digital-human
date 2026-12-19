@@ -643,6 +643,23 @@ export function isFarewellText(text) {
 }
 
 const NEGATIVE_SPEECH_PATTERN = /不能|不可以|禁止|不允许|无法|没有检索到|证据不足|暂不|请勿|不要|抱歉/;
+const DIRECTION_SPEECH_PATTERN = /路线|方向|前方|后方|左侧|右侧|向左|向右|往左|往右|入口|出口|沿着|到达|前往|步行|乘坐|接驳/;
+
+// 只根据实际收到的讲解文本选动作，使用角色已有的引景和提醒动作。
+export function matchRouteAction(text, preset = "modern") {
+  const sentence = typeof text === "string" ? text.trim() : "";
+  const negative = sentence.match(new RegExp(NEGATIVE_SPEECH_PATTERN, "g"));
+  const route = sentence.match(new RegExp(DIRECTION_SPEECH_PATTERN, "g"));
+  if (!negative && !route) {
+    return { action: "", source: "none", reason: sentence ? "no_match" : "empty_text", matchedTerms: [] };
+  }
+  return {
+    action: getAvatarIntentAction(negative ? "remind" : "explain", preset),
+    source: negative ? "negation" : "route",
+    reason: negative ? (route ? "negation_overrides_route" : "negative_semantics") : "route_direction",
+    matchedTerms: [...new Set(negative || route)],
+  };
+}
 
 // 只保留强调；已下架的引导手势不参与自动讲解。
 const NARRATION_GESTURES = Object.freeze([
@@ -700,7 +717,7 @@ export const MIXAMO_TO_VRM_BONES = Object.freeze({
 });
 
 export function getAvatarAction(name) {
-  return AVATAR_ACTIONS[name] || null;
+  return ACTIVE_ACTION_SET.has(name) ? AVATAR_ACTIONS[name] : null;
 }
 
 export function getStateAction(state) {

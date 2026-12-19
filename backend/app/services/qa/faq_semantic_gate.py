@@ -44,6 +44,14 @@ INTENT_TERMS = {
     "introduction": ("介绍", "是什么", "特色", "亮点", "看点", "好玩", "值得看", "内容", "体验"),
 }
 
+COMPLEX_QUERY_TERMS = (
+    "顺序", "先看", "先参观", "再去", "然后", "接着", "路线", "行程", "安排", "规划",
+    "攻略", "推荐", "怎么逛", "怎么玩", "怎么游", "怎么去", "多久", "多长时间", "时间够",
+    "来得及", "小时", "半日", "一日", "半天", "老人", "老年", "长辈", "腿脚", "体力",
+    "轮椅", "婴儿车", "亲子", "小孩", "孩子", "预算", "、", "；", ";", "以及", "还有",
+    "并且", "同时", "顺便",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class FAQSemanticGateDecision:
@@ -106,9 +114,17 @@ class FAQSemanticGate:
         if any(term in normalized for term in UNSUPPORTED_TERMS):
             return FAQSemanticGateDecision(frozenset(), None, None, "unsupported_domain")
 
-        entity = self._find_entity(normalized)
+        if any(term in normalized for term in COMPLEX_QUERY_TERMS):
+            return FAQSemanticGateDecision(frozenset(), None, None, "complex_query")
+        entities = {entity for term, entity in self._entity_terms if term in normalized}
+        if len(entities) > 1:
+            return FAQSemanticGateDecision(frozenset(), None, None, "multi_entity_query")
+        entity = next(iter(entities), None)
         if entity:
-            intent = self._classify_spot_intent(normalized)
+            intents = self._spot_intents(normalized)
+            if len(intents) > 1:
+                return FAQSemanticGateDecision(frozenset(), entity, None, "multi_intent_query")
+            intent = next(iter(intents), None)
             if intent is None:
                 return FAQSemanticGateDecision(frozenset(), entity, None, "unknown_spot_intent")
             ids = frozenset(self._spot_entries.get((entity, intent), set()))
@@ -167,11 +183,13 @@ class FAQSemanticGate:
         return None
 
     @staticmethod
+    def _spot_intents(query: str) -> list[str]:
+        return [intent for intent, terms in INTENT_TERMS.items() if any(term in query for term in terms)]
+
+    @staticmethod
     def _classify_spot_intent(query: str) -> str | None:
-        for intent in ("parameters", "opening", "location", "introduction"):
-            if any(term in query for term in INTENT_TERMS[intent]):
-                return intent
-        return None
+        intents = FAQSemanticGate._spot_intents(query)
+        return intents[0] if intents else None
 
     @staticmethod
     def _is_visit_time_query(query: str) -> bool:

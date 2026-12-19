@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import aclosing
 
 from app.schemas.chat import ChatRequest
 from app.services.emotion import EmotionResponsePolicy
 from app.services.qa.guided_selector import ResolvedInteraction
 from app.services.qa.answer_styler import no_evidence_reply
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +40,7 @@ class NoEvidenceAnswerHandler:
             except Exception:
                 logger.exception("Knowledge blind spot recording failed")
 
-        async with aclosing(
+        async with SSEClosing(
             self.fast_path_answer_factory.events(
                 request=request,
                 normalized_query=normalized_query,

@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import aclosing
 
 from app.schemas.chat import ChatRequest
 from app.services.emotion import EmotionResponsePolicy, apply_answer_prefix
 from app.services.qa.guided_selector import ResolvedInteraction
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 
 
 class FastPathAnswerFactory:
@@ -88,6 +87,6 @@ class FastPathAnswerFactory:
             followups_event=lambda: self.followup_event_builder(resolved),
             done_event=done_event,
         )
-        async with aclosing(answer_events) as events:
+        async with SSEClosing(answer_events) as events:
             async for event in events:
                 yield event

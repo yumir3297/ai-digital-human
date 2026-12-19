@@ -20,7 +20,7 @@
     <main class="guide-layout">
       <dialog ref="toolDialogRef" id="guide-tools" class="tool-sheet" :class="{ 'map-task': activeTool === 'map' }" aria-labelledby="tool-title" @cancel.prevent="closeTool" @click="handleDialogBackdrop($event, closeTool)">
         <header class="tool-sheet-header"><h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起导览工具" @click="closeTool"><span>收起</span><GuideIcon name="close" /></button></header>
-        <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
+        <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, weatherLoading, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
       <section class="guide-scene" aria-label="数字人导游">
         <GardenAtmosphere v-if="useCourtyardStage" :blocked="guideSafety.hold || inputBusy || voiceCaptureStarting || audioPlayer.isPlaying.value" />
@@ -30,7 +30,7 @@
           <div class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
         </div>
         <div class="avatar-stage">
-          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :courtyard="useCourtyardStage" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
+          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :cancel-key="avatar.roundId.value" :deterministic="avatar.isDeterministic.value" :courtyard="useCourtyardStage" @action-start="avatar.handleActionLifecycle('start', $event)" @action-end="avatar.handleActionLifecycle('end', $event)" @action-error="avatar.handleActionLifecycle('error', $event)" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
           <AvatarDisplay v-else :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
           <div v-if="activeSubtitle" class="avatar-subtitle" aria-hidden="true">
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
@@ -101,7 +101,7 @@
           <form v-show="textInputExpanded" class="query-form" @submit.prevent="handleSubmit">
             <label for="tourist-query" class="sr-only">向数字人导游提问</label>
             <textarea ref="queryInputRef" id="tourist-query" v-model="query" class="input-field" rows="2" :placeholder="voiceMode ? '正在录音，点击下方结束语音…' : '输入问题或游览计划…'" :disabled="chatStore.streaming || voiceMode || transcribing" @keydown.enter.exact.prevent="handleSubmit" autocomplete="off" name="tourist-query"></textarea>
-            <button v-if="chatStore.streaming" type="button" class="send-btn stop-btn" aria-label="停止回答" @click="chatStore.stopOutput()"><span class="stop-square"></span></button>
+            <button v-if="chatStore.streaming" type="button" class="send-btn stop-btn" aria-label="停止回答" @click="stopAudioOutput"><span class="stop-square"></span></button>
             <button v-else type="submit" class="send-btn" :disabled="!query.trim() || voiceMode || transcribing || speechListening || isRecording" aria-label="发送问题"><GuideIcon name="send" /></button>
           </form>
           <div class="composer-actions">
@@ -344,7 +344,7 @@ import { useScenicBackground } from "../../composables/useScenicBackground";
 import { useVisitorConfig } from "../../composables/useVisitorConfig.js";
 import { fetchWelcomeAudio, replayChatAnswer } from "../../api/chat";
 import { DEFAULT_AVATAR_PRESET } from "../../utils/avatarConfig";
-import { GUIDE_PERSONA, useAvatar } from "../../composables/useAvatar";
+import { GUIDE_PERSONA, isAvatarAudioActive, resolveAvatarDisplayState, useAvatar } from "../../composables/useAvatar";
 import { useWeather } from "../../composables/useWeather";
 import { isItineraryEditIntent } from "../../utils/itineraryIntent.js";
 import { resolvePublishedAttraction } from "../../utils/toolAttraction.js";
@@ -421,9 +421,10 @@ const {
   abort: abortSpeechRecognition,
   dismissHint: dismissBrowserHint,
 } = useSpeechRecognition();
-const avatar = useAvatar();
-const { weather, scenicColor, displayText: weatherCaption, colorLabel: weatherColorLabel, startPolling: startWeather, stopPolling: stopWeather } = useWeather();
+const avatar = useAvatar({ deterministic: new URLSearchParams(window.location.search).get("demo") === "1" });
+const { weather, loading: weatherLoading, scenicColor, displayText: weatherCaption, colorLabel: weatherColorLabel, startPolling: startWeather, stopPolling: stopWeather } = useWeather();
 const audioPlayer = useAudioPlayer();
+let replayRound = null;
 const chatReplay = createChatReplayController({
   requestReplay: replayChatAnswer,
   audioPlayer,
@@ -431,21 +432,22 @@ const chatReplay = createChatReplayController({
   getVoice: () => avatarConfig.value.voiceType,
   getRate: () => speechRate.value,
   onMode: (_message, mode) => {
-    if (mode !== "silent") {
-      activeAudioSegments.value += 1;
-      avatar.setState("speaking");
-    }
+    if (mode === "silent" || avatar.roundId.value !== replayRound) return;
+    activeAudioSegments.value = 1;
+    avatar.setState("speaking", replayRound);
   },
   onProgress: (_message, progress, elapsedMs, durationMs, timeline) => {
-    speechProgress.value = progress;
-    speechElapsedMs.value = elapsedMs;
+    if (avatar.roundId.value !== replayRound) return;
+    speechProgress.value = Math.max(speechProgress.value, Math.min(Math.max(progress, 0), 1));
+    speechElapsedMs.value = Math.max(speechElapsedMs.value, elapsedMs);
     speechDurationMs.value = durationMs;
     if (timeline) visemeTimeline.value = timeline;
   },
   onEnded: () => {
+    if (avatar.roundId.value !== replayRound) return;
     activeAudioSegments.value = Math.max(activeAudioSegments.value - 1, 0);
     if (activeAudioSegments.value === 0) {
-      avatar.setState("idle");
+      avatar.setState("idle", replayRound);
       speechProgress.value = 0;
       speechElapsedMs.value = 0;
       speechDurationMs.value = 0;
@@ -456,9 +458,17 @@ const chatReplay = createChatReplayController({
 });
 const avatarState = avatar.currentState;
 const mapNarrationActive = computed(() => audioPlayer.activePlayback.value?.owner === "map-narration");
-const digitalHumanSpeaking = computed(() => mapNarrationActive.value || avatarState.value === "speaking" || avatarState.value === "happy");
-const digitalHumanSpeechSync = computed(() => mapNarrationActive.value || activeAudioSegments.value > 0);
-const digitalHumanAvatarState = computed(() => mapNarrationActive.value ? "speaking" : avatarState.value);
+const audioActuallyPlaying = computed(() => audioPlayer.playbackActive.value);
+const avatarAudioActive = computed(() => isAvatarAudioActive({
+  playbackActive: audioPlayer.playbackActive.value,
+}));
+const digitalHumanSpeaking = computed(() => avatarAudioActive.value);
+const digitalHumanSpeechSync = computed(() => avatarAudioActive.value);
+const digitalHumanAvatarState = computed(() => resolveAvatarDisplayState({
+  avatarState: avatarState.value,
+  emotion: avatar.currentEmotion.value,
+  audioActive: avatarAudioActive.value,
+}));
 const avatarError = ref(false);
 const avatarLoaded = ref(false);
 
@@ -551,7 +561,16 @@ const styleOptions = [
   { key: 'expert', label: '专业' },
 ]
 let greetingTimer = null;
+let welcomeRequestToken = 0;
 let pageActive = true;
+
+function cancelWelcomeAudio() {
+  welcomeRequestToken += 1;
+  if (greetingTimer !== null) {
+    window.clearTimeout(greetingTimer);
+    greetingTimer = null;
+  }
+}
 
 
 function handleHotline(type) {
@@ -771,16 +790,11 @@ watch(
 watch(
   () => chatStore.streaming,
   (streaming) => {
-    if (!streaming && activeAudioSegments.value === 0) {
-      setTimeout(() => {
-        if (
-          activeAudioSegments.value === 0
-          && (avatar.currentState.value === "speaking" || avatar.currentState.value === "thinking")
-        ) {
-          avatar.setState("idle");
-        }
-      }, 600);
-    }
+    if (streaming || activeAudioSegments.value !== 0) return;
+    avatar.scheduleIdle(600, avatar.roundId.value, {
+      states: ["speaking", "thinking"],
+      canIdle: () => activeAudioSegments.value === 0,
+    });
   },
 );
 
@@ -833,39 +847,51 @@ onMounted(() => {
 
   if (chatStore.messages.length === 0) {
     greetingTimer = window.setTimeout(async () => {
-      if (chatStore.messages.length === 0) {
-        const greeting = welcomeText.value || `您好！我是${touristSettings.value.brand_name}的${avatarDisplayName.value}，很高兴陪您一起游览。`;
-        chatStore.messages.push({
-          role: "assistant",
-          content: greeting,
-          isWelcome: true,
-        });
-        avatar.triggerAction("welcome_invite");
-        // 使用百炼预生成的欢迎语音频
-        try {
-          const audio = await fetchWelcomeAudio();
-          if (!pageActive || chatStore.streaming || chatStore.messages.length !== 1) return;
-          if (audio && audio.base64_audio) {
-            avatar.setState("speaking");
-            audioPlayer.enqueue(
-              audio.base64_audio,
-              audio.duration_ms || greeting.length * 200,
-              () => { avatar.setState("idle"); },
-              "", // no text fallback — use the pre-generated audio only
-              (progress, elapsedMs, durationMs, timeline) => {
-                speechProgress.value = progress;
-                speechElapsedMs.value = elapsedMs;
-                speechDurationMs.value = durationMs;
-                if (timeline) visemeTimeline.value = timeline;
-              },
-              { rate: speechRate.value, volume: 0.8 },
-            );
-          }
-        } catch {
-          // 百炼音频不可用时静默降级，不播放
-        }
-      }
       greetingTimer = null;
+      if (!pageActive || guideSafety.hold || chatStore.messages.length !== 0) return;
+      const requestToken = ++welcomeRequestToken;
+      const round = avatar.roundId.value;
+      const greeting = welcomeText.value || `您好！我是${touristSettings.value.brand_name}的${avatarDisplayName.value}，很高兴陪您一起游览。`;
+      chatStore.messages.push({
+        role: "assistant",
+        content: greeting,
+        isWelcome: true,
+      });
+      avatar.triggerAction("welcome_invite", { roundId: round });
+      // 使用百炼预生成的欢迎语音频
+      try {
+        const audio = await fetchWelcomeAudio();
+        if (
+          !pageActive
+          || guideSafety.hold
+          || requestToken !== welcomeRequestToken
+          || avatar.roundId.value !== round
+          || chatStore.streaming
+          || chatStore.messages.length !== 1
+        ) return;
+        if (audio && audio.base64_audio) {
+          avatar.setState("speaking", round);
+          audioPlayer.enqueue(
+            audio.base64_audio,
+            audio.duration_ms || greeting.length * 200,
+            () => {
+              if (requestToken !== welcomeRequestToken || avatar.roundId.value !== round) return;
+              avatar.setState("idle", round);
+            },
+            "", // no text fallback — use the pre-generated audio only
+            (progress, elapsedMs, durationMs, timeline) => {
+              if (requestToken !== welcomeRequestToken || avatar.roundId.value !== round) return;
+              speechProgress.value = Math.max(speechProgress.value, Math.min(Math.max(progress, 0), 1));
+              speechElapsedMs.value = Math.max(speechElapsedMs.value, elapsedMs);
+              speechDurationMs.value = durationMs;
+              if (timeline) visemeTimeline.value = timeline;
+            },
+            { rate: speechRate.value, volume: 0.8 },
+          );
+        }
+      } catch {
+        // 百炼音频不可用时静默降级，不播放
+      }
     }, 800);
   }
 });
@@ -878,9 +904,8 @@ onBeforeUnmount(() => {
   visionCaptureGuard.cancel();
   transcriptionRequests.cancel();
   stopCamera();
-  if (greetingTimer) {
-    window.clearTimeout(greetingTimer);
-  }
+  cancelWelcomeAudio();
+  try { chatReplay.cancel(); } catch {}
   try { chatStore.stopOutput(); } catch {}
   try { abortSpeechRecognition(); } catch {}
   if (isRecording.value) {
@@ -936,7 +961,21 @@ function continuePendingIntentAsEdit() {
   if (value) requestItineraryProposal(value);
 }
 
+function resetSpeechPlayback() {
+  activeAudioSegments.value = 0;
+  speechProgress.value = 0;
+  speechElapsedMs.value = 0;
+  speechDurationMs.value = 0;
+  visemeTimeline.value = null;
+  chatStore.clearSubtitleWords();
+}
+
 function stopAudioOutput() {
+  cancelWelcomeAudio();
+  chatReplay.cancel();
+  avatar.beginRound();
+  resetSpeechPlayback();
+  avatar.setState("idle");
   const active = audioPlayer.activePlayback.value;
   if (active?.owner === "map-narration") audioPlayer.stop(active.id);
   else chatStore.stopOutput();
@@ -959,13 +998,21 @@ function askFirstQuestion() {
 
 function retryLastAnswer() {
   if (guideSafety.hold) return;
+  cancelWelcomeAudio();
+  chatReplay.cancel();
+  const round = avatar.beginRound();
+  resetSpeechPlayback();
+  avatar.setState("thinking", round);
   return chatStore.retryLastMessage({
     ttsConfig: { playbackRate: speechRate.value },
+    ...avatarChatCallbacks(round),
   });
 }
 
 function replayAnswer(message) {
   if (guideSafety.hold) return;
+  resetSpeechPlayback();
+  replayRound = avatar.roundId.value;
   return chatReplay.replay(message);
 }
 
@@ -990,7 +1037,11 @@ function submitQuery(rawQuery, extraOptions = {}) {
   // 讲解方式不再拼进问题文本：前缀会污染 raw_query / 检索 / FAQ 匹配 / 缓存键。
   // 改为随请求发送 audience，由服务端注入 system prompt。
   const finalQuery = value;
-  avatar.setState("thinking");
+  cancelWelcomeAudio();
+  chatReplay.cancel();
+  const round = avatar.beginRound();
+  resetSpeechPlayback();
+  avatar.setState("thinking", round);
   avatar.handleUserQuery(value, avatarConfig.value.modelKey);
   try {
     chatStore.sendMessage(finalQuery, interactionStore.selectionPayload, {
@@ -1006,22 +1057,37 @@ function submitQuery(rawQuery, extraOptions = {}) {
         interactionStore.loaded = false;
         interactionStore.bootstrap.attractions = [];
       },
-      onThinking: () => avatar.setState("thinking"),
+      ...avatarChatCallbacks(round),
+      ...extraOptions,
+    });
+  } catch {
+    avatarError.value = true;
+  }
+  query.value = "";
+  activeTab.value = "chat";
+}
+
+function avatarChatCallbacks(round) {
+  const current = () => avatar.roundId.value === round;
+  return {
+      onThinking: () => avatar.setState("thinking", round),
       onAvatar: (payload) => {
         try {
-          avatar.handleAvatarEvent(payload, avatarConfig.value.modelKey);
+          avatar.handleAvatarEvent(payload, avatarConfig.value.modelKey, round);
         } catch {
           avatarError.value = true;
         }
       },
       onAudioStart: () => {
+        if (!current()) return;
         activeAudioSegments.value += 1;
-        avatar.setState("speaking");
+        avatar.setState("speaking", round);
       },
       onAudioEnded: () => {
+        if (!current()) return;
         activeAudioSegments.value = Math.max(activeAudioSegments.value - 1, 0);
         if (activeAudioSegments.value === 0) {
-          avatar.setState("idle");
+          avatar.setState("idle", round);
           speechProgress.value = 0;
           speechElapsedMs.value = 0;
           speechDurationMs.value = 0;
@@ -1030,27 +1096,23 @@ function submitQuery(rawQuery, extraOptions = {}) {
         }
       },
       onPlaybackStopped: () => {
+        if (!current()) return;
         activeAudioSegments.value = 0;
         speechProgress.value = 0;
         speechElapsedMs.value = 0;
         speechDurationMs.value = 0;
         visemeTimeline.value = null;
         chatStore.clearSubtitleWords();
-        if (!mapNarrationActive.value) avatar.setState("idle");
+        if (!mapNarrationActive.value) avatar.setState("idle", round);
       },
       onSpeechProgress: (progress, elapsedMs, timeline, actualDurationMs) => {
-        speechProgress.value = progress;
-        speechElapsedMs.value = elapsedMs;
+        if (!current()) return;
+        speechProgress.value = Math.max(speechProgress.value, Math.min(Math.max(progress, 0), 1));
+        speechElapsedMs.value = Math.max(speechElapsedMs.value, elapsedMs);
         speechDurationMs.value = actualDurationMs;
         visemeTimeline.value = timeline;
       },
-      ...extraOptions,
-    });
-  } catch {
-    avatarError.value = true;
-  }
-  query.value = "";
-  activeTab.value = "chat";
+  };
 }
 
 function isAmbiguousItineraryIntent(value) {
@@ -1529,7 +1591,8 @@ const textDialogRef = ref(null);
 const voiceStageStatus = computed(() => {
   if (transcribing.value) return "正在识别你的问题…";
   if (speechListening.value || isRecording.value) return "正在聆听，请说出你的问题";
-  if (audioPlayer.isPlaying.value) return "正在为你讲解";
+  if (audioActuallyPlaying.value) return "正在为你讲解";
+  if (audioPlayer.isPlaying.value) return "正在准备语音…";
   if (chatStore.streaming) return "正在准备讲解…";
   if (chatStore.userStopped) return "讲解已停止，可以继续提问";
   if (chatStore.voiceFallback) return "语音暂不可用，可查看文字讲解";
@@ -1738,6 +1801,7 @@ watch(() => route.query.tool, () => {
 });
 watch(() => guideSafety.hold, (hold) => {
   if (!hold) return;
+  stopAudioOutput();
   interruptVoiceCapture();
   assistExpanded.value = false;
   textExpanded.value = false;

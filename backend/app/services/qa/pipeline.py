@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import logging
-from contextlib import aclosing
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
 from time import perf_counter
@@ -37,7 +36,7 @@ from app.services.qa.guided_selector import (
     ResolvedInteraction,
     build_selection_cache_key,
 )
-from app.services.qa.intent_router import IntentRouter
+from app.services.qa.intent_router import IntentRouter, is_comparison_query, is_navigation_query
 from app.services.qa.route_constraints import explicit_route_hours as _explicit_route_hours
 from app.services.qa.request_profile import resolve_narration_audience as _resolve_narration_audience
 from app.services.qa.request_context_resolver import RequestContextResolver
@@ -48,7 +47,7 @@ from app.services.qa.speech_event_adapter import (
     handle_streaming_tts_event as adapt_streaming_tts_event,
     words_to_viseme_timeline as build_words_viseme_timeline,
 )
-from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_events import StreamEvent, SSEClosing
 from app.services.qa.final_answer_speech_emitter import FinalAnswerSpeechEmitter
 from app.services.qa.fast_path_answer_coordinator import FastPathAnswerCoordinator
 from app.services.qa.stream_completion import StreamCompletionCoordinator
@@ -275,7 +274,7 @@ class QAPipeline:
             )
         )
         try:
-            async with aclosing(self._stream_chat(request)) as events:
+            async with SSEClosing(self._stream_chat(request)) as events:
                 async for event in events:
                     yield event
         finally:
@@ -306,14 +305,35 @@ class QAPipeline:
         query_context = context.query_context
         assert query_context is not None
         vision = request.vision_context
+        intent_decision = query_context.intent_decision
+
+        clarification_answer = resolved.clarification
+        if clarification_answer is None and _requires_unconfirmed_visual_confirmation(
+            request,
+            resolved,
+            confirmed_visual_title,
+        ):
+            clarification_answer = _UNCONFIRMED_VISUAL_LOCATION_REPLY
+        navigation_query = is_navigation_query(request.query)
 
         guide_loop_result = None
-        if self.guide_loop_session is not None and request.guide_loop is not None:
+        skip_guide_loop = bool(
+            clarification_answer is not None
+            or navigation_query
+            or intent_decision.intent == "static_route"
+            or is_comparison_query(request.query)
+            or (resolved.scope is not None and len(resolved.scope.entry_ids) > 1)
+        )
+        if not skip_guide_loop and self.guide_loop_session is not None and request.guide_loop is not None:
             from app.services.guide_loop.publication import resolve_public_answer
             guide_loop_result = await resolve_public_answer(
                 self.guide_loop_session, poi_id=request.guide_loop.poi_id, query=request.query,
             )
-        elif self.guide_loop_session is not None and self.guide_loop_visitor_enabled and resolved.scope and resolved.scope.source_entry_id:
+        elif (not skip_guide_loop and self.guide_loop_session is not None
+              and self.guide_loop_visitor_enabled
+              and resolved.scope and resolved.selection.mode == "attraction"
+              and resolved.selection.attraction_id is not None
+              and resolved.scope.source_entry_id == resolved.selection.attraction_id):
             from app.services.guide_loop.publication import resolve_visitor_answer
             guide_loop_result = await resolve_visitor_answer(
                 self.guide_loop_session, entry_id=resolved.scope.source_entry_id, query=request.query,
@@ -338,9 +358,8 @@ class QAPipeline:
 
         retrieval_query = query_context.retrieval_query
         normalized_query = query_context.normalized_query
-        intent_decision = query_context.intent_decision
         if guide_loop_result and guide_loop_result["decision"] in {"answer", "clarify", "unavailable"}:
-            async with aclosing(self.fast_path_answer_factory.events(
+            async with SSEClosing(self.fast_path_answer_factory.events(
                 request=request, normalized_query=normalized_query,
                 answer=guide_loop_result["answer"], sources=guide_loop_result.get("sources", []),
                 hit_level=f"guide_loop_{guide_loop_result['decision']}", start=start,
@@ -358,15 +377,33 @@ class QAPipeline:
             },
         )
 
+        if clarification_answer is not None:
+            async with SSEClosing(
+                self.fast_path_answer_factory.events(
+                    request=request,
+                    normalized_query=normalized_query,
+                    answer=clarification_answer,
+                    sources=[],
+                    hit_level="rag_insufficient",
+                    start=start,
+                    resolved=resolved,
+                    response_policy=self._active_response_policy,
+                    expected_epoch=request_epoch,
+                )
+            ) as answer_events:
+                async for event in answer_events:
+                    yield event
+            return
+
         deterministic_answer = await self.deterministic_answer_resolver.resolve(
             request,
-            vision_present=vision is not None,
+            vision_present=confirmed_visual_title is not None,
             intent=intent_decision.intent,
         )
         if deterministic_answer is not None:
             if deterministic_answer.status_text is not None:
                 yield StreamEvent(type="status", data={"text": deterministic_answer.status_text})
-            async with aclosing(
+            async with SSEClosing(
                 self.fast_path_answer_factory.events(
                     request=request,
                     normalized_query=normalized_query,
@@ -392,7 +429,7 @@ class QAPipeline:
         )
         yield StreamEvent(type="status", data={"text": "正在查找答案..."})
 
-        scoped_attraction = resolved.scope is not None and resolved.scope.source_entry_id is not None
+        scoped_attraction = resolved.scope is not None and bool(resolved.scope.entry_ids)
         knowledge_path = await self.answer_knowledge_path_resolver.resolve(
             normalized_query=normalized_query,
             audience=audience,
@@ -412,7 +449,7 @@ class QAPipeline:
             if not await self._epoch_is_current(request_epoch):
                 yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
                 return
-            async with aclosing(
+            async with SSEClosing(
                 self.fast_path_answer_factory.events(
                     request=request,
                     normalized_query=normalized_query,
@@ -439,7 +476,7 @@ class QAPipeline:
         if cached is not None:
             if cached.answer is None:
                 raise RuntimeError("current cached answer is missing its resolved text")
-            async with aclosing(
+            async with SSEClosing(
                 self.fast_path_answer_factory.events(
                     request=request,
                     normalized_query=normalized_query,
@@ -465,7 +502,7 @@ class QAPipeline:
             faq_sources=faq_sources,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
         )
-        async with aclosing(evidence_run.events()) as evidence_events:
+        async with SSEClosing(evidence_run.events()) as evidence_events:
             async for event in evidence_events:
                 yield event
         evidence_outcome = evidence_run.outcome
@@ -477,7 +514,7 @@ class QAPipeline:
         sources = evidence_outcome.sources
 
         if not documents:
-            async with aclosing(
+            async with SSEClosing(
                 self.no_evidence_answer_handler.events(
                     request=request,
                     normalized_query=normalized_query,
@@ -499,7 +536,7 @@ class QAPipeline:
             audience=audience,
             memory=self._memory_prompt,
             confirmed_visual_title=confirmed_visual_title,
-            vision_context_present=vision is not None,
+            vision_context_present=vision is not None and resolved.resolution_source != "query",
             faq_documents_present=faq_documents is not None,
             cache_allowed=cache_allowed,
             llm_hit_level=llm_hit_level,
@@ -513,7 +550,7 @@ class QAPipeline:
             cache_key=cache_key,
             resolved=resolved,
         )
-        async with aclosing(self.stream_answer_orchestrator.events(answer_context)) as answer_events:
+        async with SSEClosing(self.stream_answer_orchestrator.events(answer_context)) as answer_events:
             async for event in answer_events:
                 yield event
 
@@ -651,3 +688,39 @@ class QAPipeline:
             type="followups",
             data={"items": self.followup_suggestions.generate(resolved)},
         )
+
+
+_UNCONFIRMED_VISUAL_LOCATION_REPLY = (
+    "当前图片里的景点身份还没有确认，无法仅凭未确认照片判断位置、路线或如何前往。"
+    "请先确认或选择具体景点后再提问。"
+)
+_PHOTO_REFERENCE_MARKERS = (
+    "照片", "图片", "图中", "图里", "这张图", "这张照片", "拍的", "相片",
+)
+_VISUAL_REFERENCE_MARKERS = _PHOTO_REFERENCE_MARKERS + (
+    "这里", "这儿", "这边", "这个景点", "这个建筑", "这个地方", "这是",
+    "它在", "它是", "它", "这座", "那边",
+)
+_VISUAL_LOCATION_MARKERS = (
+    "哪里", "哪儿", "在哪", "哪个景点", "哪一个景点", "什么景点", "什么地方",
+    "哪座", "哪栋", "什么建筑", "是哪", "怎么走", "怎么去", "怎么到",
+    "怎么前往", "如何走", "如何去", "如何到", "导航", "位置", "方向",
+    "入口", "出口", "路线",
+)
+
+
+def _requires_unconfirmed_visual_confirmation(request, resolved, confirmed_visual_title) -> bool:
+    if request.vision_context is None or confirmed_visual_title is not None:
+        return False
+    query = request.query or ""
+    explicit_photo_reference = any(marker in query for marker in _PHOTO_REFERENCE_MARKERS)
+    if (
+        not explicit_photo_reference
+        and resolved.resolution_source == "query"
+        and resolved.scope is not None
+        and bool(resolved.scope.entry_ids)
+    ):
+        return False
+    if not any(marker in query for marker in _VISUAL_REFERENCE_MARKERS):
+        return False
+    return any(marker in query for marker in _VISUAL_LOCATION_MARKERS)

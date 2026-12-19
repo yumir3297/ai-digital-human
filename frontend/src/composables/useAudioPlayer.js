@@ -8,10 +8,17 @@ function normalizePlaybackRate(value) {
   return Math.min(Math.max(rate, 0.8), 1.5);
 }
 
+function normalizeVolume(value) {
+  const volume = Number(value);
+  if (!Number.isFinite(volume)) return 0.8;
+  return Math.min(Math.max(volume, 0), 1);
+}
+
 export function useAudioPlayer() {
   if (sharedAudioPlayer) return sharedAudioPlayer;
 
   const isPlaying = ref(false);
+  const playbackActive = ref(false);
   const queue = ref([]);
   const mouthEnergy = ref(0);
   const mouthAnalysisActive = ref(false);
@@ -30,15 +37,52 @@ export function useAudioPlayer() {
   let analyserData = null;
   let mouthRaf = null;
   let lastMouth = 0;
+  let bufferContextCleanup = null;
+  let pcmContextCleanup = null;
+  let pcmStateTimer = null;
+  let pcmOptions = null;
+  const boundContexts = new WeakSet();
+  const contextStateListeners = new Set();
 
   const checkSupported = typeof window !== "undefined" && typeof window.AudioContext !== "undefined";
   const isSupported = ref(checkSupported);
   const speechSynthSupported = typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined";
 
+  function notifyContextStateChange() {
+    for (const listener of [...contextStateListeners]) {
+      try { listener(); } catch {}
+    }
+  }
+
+  function bindContextState(ctx) {
+    if (!ctx || boundContexts.has(ctx)) return;
+    boundContexts.add(ctx);
+    if (typeof ctx.addEventListener === "function") {
+      ctx.addEventListener("statechange", notifyContextStateChange);
+    } else {
+      ctx.onstatechange = notifyContextStateChange;
+    }
+  }
+
+  function addContextStateListener(listener) {
+    contextStateListeners.add(listener);
+    return () => contextStateListeners.delete(listener);
+  }
+
+  function setPlaybackActive(active, playbackOptions) {
+    const next = active === true;
+    if (playbackActive.value === next) return;
+    playbackActive.value = next;
+    if (typeof playbackOptions?.onPlaybackActiveChange === "function") {
+      try { playbackOptions.onPlaybackActiveChange(next); } catch {}
+    }
+  }
+
   function ensureContext() {
     if (!audioContext && checkSupported) {
       try { audioContext = new AudioContext(); } catch { isSupported.value = false; }
     }
+    if (audioContext) bindContextState(audioContext);
     return audioContext;
   }
 
@@ -121,7 +165,7 @@ export function useAudioPlayer() {
       currentSource = source;
       source.buffer = audioBuffer;
       const playbackRate = normalizePlaybackRate(playbackOptions.rate);
-      const volume = Math.min(Math.max(playbackOptions.volume ?? 0.8, 0), 1);
+      const volume = normalizeVolume(playbackOptions.volume);
       const gainNode = ctx.createGain();
       source.playbackRate.value = playbackRate;
       gainNode.gain.value = volume;
@@ -134,29 +178,73 @@ export function useAudioPlayer() {
       startMouthLoop();
 
       const startTime = ctx.currentTime;
-      const contentDuration = audioBuffer.duration;
-      const playbackDuration = contentDuration / playbackRate;
+      const contentDurationMs = audioBuffer.duration * 1000;
+      const playbackDurationMs = (audioBuffer.duration / playbackRate) * 1000;
       let progressTimer = null;
+      let started = false;
+      let ended = false;
+      let scheduledNotified = false;
+      let lastElapsedMs = 0;
+      let lastProgress = 0;
+      let removeContextListener = null;
+      const cleanup = () => {
+        removeContextListener?.();
+        removeContextListener = null;
+        if (bufferContextCleanup === cleanup) bufferContextCleanup = null;
+      };
+      const reportActive = () => {
+        if (generation !== stopGeneration || !started || ended) return;
+        const audible = ctx.state === "running";
+        if (audible) {
+          setPlaybackActive(true, playbackOptions);
+          if (!scheduledNotified) {
+            scheduledNotified = true;
+            playbackOptions.onScheduled?.();
+          }
+        } else {
+          setPlaybackActive(false, playbackOptions);
+        }
+      };
+      removeContextListener = addContextStateListener(reportActive);
+      bufferContextCleanup = cleanup;
       if (onProgress) {
         progressTimer = setInterval(() => {
-          if (generation !== stopGeneration) return;
-          const elapsed = Math.min(Math.max((ctx.currentTime - startTime) * 1000 * playbackRate, 0), contentDuration * 1000);
-          onProgress(Math.min(elapsed / (contentDuration * 1000), 1), elapsed, contentDuration * 1000);
+          if (generation !== stopGeneration || !started || ended) return;
+          if (ctx.state !== "running") return;
+          const rawElapsed = Math.max((ctx.currentTime - startTime) * 1000 * playbackRate, 0);
+          const elapsed = Math.min(contentDurationMs, Math.max(lastElapsedMs, rawElapsed));
+          lastElapsedMs = elapsed;
+          const progress = contentDurationMs > 0
+            ? Math.max(lastProgress, Math.min(elapsed / contentDurationMs, 1))
+            : 1;
+          lastProgress = progress;
+          onProgress(progress, elapsed, contentDurationMs);
         }, 30);
       }
       source.onended = () => {
         if (currentSource === source) currentSource = null;
         source.disconnect();
         gainNode.disconnect();
-        if (generation === stopGeneration) stopMouthLoop();
+        ended = true;
+        cleanup();
+        if (generation === stopGeneration) {
+          setPlaybackActive(false, playbackOptions);
+          stopMouthLoop();
+        }
         if (progressTimer) {
           clearInterval(progressTimer);
-          if (generation === stopGeneration) onProgress?.(1, contentDuration * 1000, contentDuration * 1000);
+          progressTimer = null;
+          if (generation === stopGeneration) {
+            lastProgress = 1;
+            lastElapsedMs = contentDurationMs;
+            onProgress?.(1, contentDurationMs, contentDurationMs);
+          }
         }
-        resolve(playbackDuration * 1000);
+        resolve(playbackDurationMs);
       };
       source.start(0);
-      if (ctx.state === "running") playbackOptions.onScheduled?.();
+      started = true;
+      reportActive();
     });
   }
 
@@ -208,34 +296,87 @@ export function useAudioPlayer() {
       utterance.lang = "zh-CN";
       utterance.rate = normalizePlaybackRate(playbackOptions.rate);
       utterance.pitch = 1.1;
-      utterance.volume = Math.min(Math.max(playbackOptions.volume ?? 0.8, 0), 1);
-      const startTime = Date.now();
+      utterance.volume = normalizeVolume(playbackOptions.volume);
+      const startedAt = Date.now();
       const playbackRate = normalizePlaybackRate(playbackOptions.rate);
       const contentDuration = Math.max(durationMs || text.length * 180, 800);
-      const estimatedPlaybackDuration = contentDuration / playbackRate;
       const visemeTimeline = generateFrontendVisemeTimeline(text, contentDuration);
       let progressTimer = null;
       let settled = false;
-      const reportProgress = (p) => {
+      let speechPlaying = false;
+      let speechStartedAt = 0;
+      let speechAccumulatedMs = 0;
+      let lastProgress = 0;
+      let lastElapsedMs = 0;
+      const playedWallMs = () => speechAccumulatedMs
+        + (speechPlaying ? Math.max(Date.now() - speechStartedAt, 0) : 0);
+      const stopProgressTimer = () => {
+        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+      };
+      const reportProgress = (p, forcedElapsedMs) => {
         if (generation !== stopGeneration || settled) return;
-        const boundedProgress = Math.min(Math.max(p, 0), 1);
-        const elapsedContentMs = boundedProgress >= 1
-          ? contentDuration
-          : Math.min((Date.now() - startTime) * playbackRate, contentDuration);
-        onProgress?.(boundedProgress, elapsedContentMs, contentDuration, visemeTimeline);
+        const boundedProgress = Math.min(Math.max(Number(p) || 0, 0), 1);
+        const rawElapsed = forcedElapsedMs != null
+          ? forcedElapsedMs
+          : Math.min(playedWallMs() * playbackRate, contentDuration);
+        const elapsedContentMs = Math.min(contentDuration, Math.max(lastElapsedMs, rawElapsed));
+        const progress = Math.max(lastProgress, boundedProgress);
+        lastElapsedMs = elapsedContentMs;
+        lastProgress = progress;
+        onProgress?.(progress, elapsedContentMs, contentDuration, visemeTimeline);
+      };
+      const startProgressTimer = () => {
+        if (progressTimer || settled) return;
+        progressTimer = setInterval(() => reportProgress(Math.min(playedWallMs() * playbackRate / contentDuration, 1)), 50);
       };
       const finish = (d) => {
         if (settled) return;
-        if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
-        if (generation === stopGeneration) { stopMouthLoop(); reportProgress(1); }
+        stopProgressTimer();
+        if (generation === stopGeneration) {
+          speechPlaying = false;
+          setPlaybackActive(false, playbackOptions);
+          stopMouthLoop();
+          reportProgress(1, contentDuration);
+        }
         settled = true;
         if (currentUtterance === utterance) currentUtterance = null;
         if (currentUtteranceFinish === finish) currentUtteranceFinish = null;
         resolve(d);
       };
-      utterance.onstart = () => { if (generation !== stopGeneration || settled) return; reportProgress(0); progressTimer = setInterval(() => reportProgress((Date.now() - startTime) / estimatedPlaybackDuration), 50); };
+      utterance.onstart = () => {
+        if (generation !== stopGeneration || settled) return;
+        speechAccumulatedMs = 0;
+        speechStartedAt = Date.now();
+        speechPlaying = true;
+        if (window.speechSynthesis?.paused === true) {
+          speechPlaying = false;
+          speechAccumulatedMs = 0;
+          setPlaybackActive(false, playbackOptions);
+        } else {
+          setPlaybackActive(true, playbackOptions);
+          startProgressTimer();
+        }
+        reportProgress(0, 0);
+      };
+      utterance.onpause = () => {
+        if (generation !== stopGeneration || settled) return;
+        if (speechPlaying) {
+          speechAccumulatedMs += Math.max(Date.now() - speechStartedAt, 0);
+          speechPlaying = false;
+        }
+        stopProgressTimer();
+        setPlaybackActive(false, playbackOptions);
+      };
+      utterance.onresume = () => {
+        if (generation !== stopGeneration || settled) return;
+        if (speechPlaying || window.speechSynthesis?.paused === true) return;
+        speechStartedAt = Date.now();
+        speechPlaying = true;
+        setPlaybackActive(true, playbackOptions);
+        startProgressTimer();
+      };
       utterance.onboundary = (e) => { if (generation === stopGeneration && !settled && text.length > 0 && Number.isFinite(e.charIndex)) reportProgress(e.charIndex / text.length); };
-      utterance.onend = () => finish(Date.now() - startTime);
+      utterance.onend = () => finish(Date.now() - startedAt);
       utterance.onerror = () => finish(0);
       waitForChineseVoice().then((zhVoice) => { if (generation !== stopGeneration) { finish(0); return; } if (zhVoice) utterance.voice = zhVoice; currentUtterance = utterance; currentUtteranceFinish = finish; window.speechSynthesis.speak(utterance); });
     });
@@ -298,6 +439,7 @@ export function useAudioPlayer() {
     }
     if (generation === stopGeneration) {
       isPlaying.value = false;
+      setPlaybackActive(false);
       stopMouthLoop();
     }
   }
@@ -308,7 +450,10 @@ export function useAudioPlayer() {
     playbackSession = null;
     activePlayback.value = null;
     stopGeneration += 1;
+    setPlaybackActive(false);
     stopMouthLoop();
+    bufferContextCleanup?.();
+    bufferContextCleanup = null;
     if (currentSource) { try { currentSource.stop(); } catch {} currentSource = null; }
     if (currentUtterance) {
       const finishUtterance = currentUtteranceFinish;
@@ -331,10 +476,13 @@ export function useAudioPlayer() {
   let pcmOnProgress = null;
   let pcmOnAudioEnded = null;
   let pcmOnScheduled = null;
+  let pcmOnStarted = null;
+  let pcmStartedNotified = false;
   let pcmProgressTimer = null;
   let pcmEndTimer = null;
   let pcmTimeline = [];
   let pcmPlaybackRate = 1;
+  let pcmVolume = 0.8;
   let pcmRunId = 0;
   let pcmBufferPolicy = null;
   let pcmOnBufferEvent = null;
@@ -350,14 +498,22 @@ export function useAudioPlayer() {
     if (stopSources && pcmStream?.sources) {
       pcmStream.sources.forEach((source) => { try { source.stop(); } catch {} });
     }
+    pcmContextCleanup?.();
+    pcmContextCleanup = null;
+    if (pcmStateTimer) { clearTimeout(pcmStateTimer); pcmStateTimer = null; }
     pcmStream = null;
     pcmAccumulatedMs = 0;
     pcmOnProgress = null;
     pcmOnAudioEnded = null;
     pcmOnScheduled = null;
+    pcmOnStarted = null;
+    pcmStartedNotified = false;
     pcmTimeline = [];
     pcmPlaybackRate = 1;
+    pcmVolume = 0.8;
+    pcmOptions = null;
     isPCMStreaming.value = false;
+    setPlaybackActive(false);
     if (pcmProgressTimer) { clearInterval(pcmProgressTimer); pcmProgressTimer = null; }
     if (pcmEndTimer) { clearTimeout(pcmEndTimer); pcmEndTimer = null; }
   }
@@ -372,20 +528,29 @@ export function useAudioPlayer() {
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const dataView = new DataView(bytes.buffer);
-
-      // 16-bit PCM samples
-      const totalSamples = Math.floor(bytes.length / (bits / 8));
-      const audioBuffer = ctx.createBuffer(channels, totalSamples, sampleRate);
-      const channelData = audioBuffer.getChannelData(0);
+      const bytesPerSample = bits / 8;
+      const frameCount = Math.floor(bytes.length / (bytesPerSample * channels));
+      if (frameCount <= 0) return null;
+      const audioBuffer = ctx.createBuffer(channels, frameCount, sampleRate);
 
       if (bits === 16) {
-        for (let i = 0; i < totalSamples; i++) {
-          channelData[i] = dataView.getInt16(i * 2, true) / 32768.0;
+        for (let channel = 0; channel < channels; channel++) {
+          const channelData = audioBuffer.getChannelData(channel);
+          for (let frame = 0; frame < frameCount; frame++) {
+            const offset = (frame * channels + channel) * 2;
+            channelData[frame] = dataView.getInt16(offset, true) / 32768.0;
+          }
         }
       } else if (bits === 8) {
-        for (let i = 0; i < totalSamples; i++) {
-          channelData[i] = (bytes[i] - 128) / 128.0;
+        for (let channel = 0; channel < channels; channel++) {
+          const channelData = audioBuffer.getChannelData(channel);
+          for (let frame = 0; frame < frameCount; frame++) {
+            const offset = frame * channels + channel;
+            channelData[frame] = (bytes[offset] - 128) / 128.0;
+          }
         }
+      } else {
+        return null;
       }
 
       return audioBuffer;
@@ -393,21 +558,117 @@ export function useAudioPlayer() {
   }
 
   function startPCMStream(onProgress, onAudioEnded, onScheduled, options = {}) {
+    if (
+      onScheduled !== null
+      && typeof onScheduled === "object"
+      && Object.keys(options).length === 0
+    ) {
+      options = onScheduled;
+      onScheduled = null;
+    }
     if (!isCurrentPlaybackSession(options.sessionId)) return false;
     resetPCMStream(true);
-    if (!ensureContext()) return false;
+    const ctx = ensureContext();
+    if (!ctx || ctx.state === "closed") return false;
     pcmBufferPolicy = options.adaptive ? createAdaptiveAudioBuffer() : null;
     pcmPlaybackRate = normalizePlaybackRate(options.rate);
+    pcmVolume = normalizeVolume(options.volume);
     pcmOnBufferEvent = options.onBufferEvent || null;
     pcmOnUnavailable = options.onUnavailable || null;
     pcmOnProgress = onProgress;
     pcmOnAudioEnded = onAudioEnded;
     pcmOnScheduled = onScheduled;
+    pcmOnStarted = options.onStarted || null;
+    pcmStartedNotified = false;
     pcmAccumulatedMs = 0;
+    pcmOptions = options;
+    // Opening the PCM stream is only a request to play. isPlaying becomes true
+    // once a decoded chunk is actually scheduled on a running context.
     isPCMStreaming.value = true;
-    isPlaying.value = true;
-    startMouthLoop();
+    const runId = pcmRunId;
+    pcmContextCleanup = addContextStateListener(() => {
+      if (runId !== pcmRunId || !isPCMStreaming.value || !pcmStream) return;
+      syncPCMPlaybackState(runId);
+    });
     return true;
+  }
+
+  function pcmElapsedMs(stream, currentTime) {
+    if (!stream) return 0;
+    let elapsed = 0;
+    for (const segment of stream.segments) {
+      if (currentTime <= segment.startTime) break;
+      const playedUntil = Math.min(currentTime, segment.endTime);
+      elapsed += Math.max(playedUntil - segment.startTime, 0) * 1000 * pcmPlaybackRate;
+      if (currentTime < segment.endTime) break;
+    }
+    return Math.min(Math.max(elapsed, 0), pcmAccumulatedMs);
+  }
+
+  function schedulePCMStateSync(runId) {
+    if (runId !== pcmRunId || !pcmStream) return;
+    if (pcmStateTimer) { clearTimeout(pcmStateTimer); pcmStateTimer = null; }
+    const ctx = ensureContext();
+    if (!ctx) return;
+    const currentTime = ctx.currentTime;
+    let nextBoundary = null;
+    for (const segment of pcmStream.segments) {
+      if (segment.ended) continue;
+      let boundary = null;
+      if (currentTime < segment.startTime) boundary = segment.startTime;
+      else if (currentTime < segment.endTime) boundary = segment.endTime;
+      if (boundary != null && (nextBoundary == null || boundary < nextBoundary)) nextBoundary = boundary;
+    }
+    if (nextBoundary == null) return;
+    const delayMs = Math.max((nextBoundary - currentTime) * 1000, 0) + 1;
+    pcmStateTimer = setTimeout(() => {
+      pcmStateTimer = null;
+      if (runId !== pcmRunId || !pcmStream) return;
+      syncPCMPlaybackState(runId);
+    }, delayMs);
+  }
+
+  function syncPCMPlaybackState(runId) {
+    if (runId !== pcmRunId || !isPCMStreaming.value || !pcmStream) return;
+    const ctx = ensureContext();
+    if (!ctx) return;
+    const currentTime = ctx.currentTime;
+    const running = ctx.state === "running";
+    const audible = running && pcmStream.segments.some(
+      (segment) => !segment.ended && currentTime >= segment.startTime && currentTime < segment.endTime,
+    );
+    if (audible) {
+      isPlaying.value = true;
+      if (!mouthAnalysisActive.value) startMouthLoop();
+      setPlaybackActive(true, pcmOptions);
+      if (!pcmStartedNotified) {
+        pcmStartedNotified = true;
+        pcmOnScheduled?.();
+        pcmOnStarted?.();
+      }
+    } else {
+      setPlaybackActive(false, pcmOptions);
+    }
+    schedulePCMStateSync(runId);
+  }
+
+  function finishPCMStream(runId) {
+    if (runId !== pcmRunId || !isPCMStreaming.value) return;
+    if (pcmEndTimer) { clearTimeout(pcmEndTimer); pcmEndTimer = null; }
+    stopMouthLoop();
+    if (pcmProgressTimer) { clearInterval(pcmProgressTimer); pcmProgressTimer = null; }
+    isPlaying.value = false;
+    const onAudioEnded = pcmOnAudioEnded;
+    setPlaybackActive(false, pcmOptions);
+    resetPCMStream(false);
+    onAudioEnded?.();
+  }
+
+  function handlePCMSourceEnded(runId) {
+    if (runId !== pcmRunId || !pcmStream) return;
+    if (pcmStream.endRequested && pcmStream.sources.size === 0) {
+      finishPCMStream(runId);
+    }
   }
 
   function feedPCMChunk(base64String, sampleRate = 24000, channels = 1, bits = 16, sessionId = null) {
@@ -418,6 +679,7 @@ export function useAudioPlayer() {
     if (ctx.state === "suspended" && !pcmResumeTimer) {
       const failResume = () => {
         if (runId !== pcmRunId) return;
+        if (pcmResumeTimer) { clearTimeout(pcmResumeTimer); pcmResumeTimer = null; }
         const onUnavailable = pcmOnUnavailable;
         resetPCMStream(true);
         isPlaying.value = false;
@@ -429,6 +691,7 @@ export function useAudioPlayer() {
         if (runId !== pcmRunId) return;
         if (ctx.state !== "running") { failResume(); return; }
         if (pcmResumeTimer) { clearTimeout(pcmResumeTimer); pcmResumeTimer = null; }
+        if (pcmStream) syncPCMPlaybackState(runId);
       }).catch(failResume);
     }
 
@@ -438,6 +701,7 @@ export function useAudioPlayer() {
     if (pcmEndTimer) { clearTimeout(pcmEndTimer); pcmEndTimer = null; }
 
     const chunkDurationMs = (audioBuffer.length / sampleRate) * 1000;
+    const chunkPlaybackDuration = audioBuffer.duration / pcmPlaybackRate;
 
     if (!pcmStream) {
       // 第一个块：从当前时间开始播放
@@ -445,29 +709,40 @@ export function useAudioPlayer() {
       source.buffer = audioBuffer;
       source.playbackRate.value = pcmPlaybackRate;
       const gainNode = ctx.createGain();
-      gainNode.gain.value = 0.8;
+      gainNode.gain.value = pcmVolume;
       source.connect(gainNode);
       gainNode.connect(ctx.destination);
       const analyser = ensureAnalyser();
       if (analyser) source.connect(analyser);
-      source.start(0);
-      if (ctx.state === "running") pcmOnScheduled?.();
+      const startAt = ctx.currentTime;
+      const endAt = startAt + chunkPlaybackDuration;
+      source.start(startAt);
 
       pcmStream = {
-        startTime: ctx.currentTime,
-        nextTime: ctx.currentTime + audioBuffer.duration / pcmPlaybackRate,
+        startTime: startAt,
+        nextTime: endAt,
         lastSource: source,
         sources: new Set([source]),
+        segments: [{ source, startTime: startAt, endTime: endAt, durationMs: chunkDurationMs, ended: false }],
+        endRequested: false,
+        lastElapsedMs: 0,
+        lastProgress: 0,
       };
 
       // 进度上报
       if (pcmOnProgress) {
         pcmProgressTimer = setInterval(() => {
           if (runId !== pcmRunId || !pcmStream) return;
-          const elapsedMs = Math.min(Math.max((ctx.currentTime - pcmStream.startTime) * 1000 * pcmPlaybackRate, 0), pcmAccumulatedMs);
+          syncPCMPlaybackState(runId);
+          if (ctx.state !== "running") return;
+          const rawElapsed = pcmElapsedMs(pcmStream, ctx.currentTime);
+          const elapsedMs = Math.min(pcmAccumulatedMs, Math.max(pcmStream.lastElapsedMs, rawElapsed));
+          pcmStream.lastElapsedMs = elapsedMs;
           const durationMs = Math.max(pcmAccumulatedMs, pcmTimeline.at(-1)?.end || 0, 1);
+          const progress = Math.max(pcmStream.lastProgress, Math.min(elapsedMs / durationMs, 1));
+          pcmStream.lastProgress = progress;
           pcmOnProgress(
-            Math.min(elapsedMs / durationMs, 1),
+            progress,
             elapsedMs,
             durationMs,
             pcmTimeline,
@@ -478,17 +753,21 @@ export function useAudioPlayer() {
       source.onended = () => {
         source.disconnect();
         gainNode.disconnect();
-        if (runId !== pcmRunId) return;
-        pcmStream?.sources?.delete(source);
-        if (pcmStream?.lastSource === source) pcmStream.lastSource = null;
+        if (runId !== pcmRunId || !pcmStream) return;
+        pcmStream.sources.delete(source);
+        const segment = pcmStream.segments.find((item) => item.source === source);
+        if (segment) segment.ended = true;
+        if (pcmStream.lastSource === source) pcmStream.lastSource = null;
+        syncPCMPlaybackState(runId);
+        handlePCMSourceEnded(runId);
       };
     } else {
-      // 后续块：在前一块结束后播放
+      // 后续块：在前一块结束后播放；网络抖动导致错过原定时间时从当前时间重新排期。
       const source = ctx.createBufferSource();
       source.buffer = audioBuffer;
       source.playbackRate.value = pcmPlaybackRate;
       const gainNode = ctx.createGain();
-      gainNode.gain.value = 0.8;
+      gainNode.gain.value = pcmVolume;
       source.connect(gainNode);
       gainNode.connect(ctx.destination);
       const analyser = ensureAnalyser();
@@ -500,26 +779,30 @@ export function useAudioPlayer() {
       if (gapMs > 1) {
         pcmOnBufferEvent?.({ gapMs, extraBufferMs: Math.max(scheduledTime - Math.max(ctx.currentTime, pcmStream.nextTime), 0) * 1000 });
       }
-      // A network stall must not cause later chunks to overlap or advance
-      // subtitles through time in which no audio was available.
-      pcmStream.startTime += Math.max(scheduledTime - pcmStream.nextTime, 0);
+      const endTime = scheduledTime + chunkPlaybackDuration;
       source.start(scheduledTime);
-      pcmStream.nextTime = scheduledTime + audioBuffer.duration / pcmPlaybackRate;
+      pcmStream.nextTime = endTime;
       pcmStream.lastSource = source;
       pcmStream.sources.add(source);
+      pcmStream.segments.push({ source, startTime: scheduledTime, endTime, durationMs: chunkDurationMs, ended: false });
 
       source.onended = () => {
         source.disconnect();
         gainNode.disconnect();
-        if (runId !== pcmRunId) return;
-        pcmStream?.sources?.delete(source);
-        if (pcmStream?.lastSource === source) {
+        if (runId !== pcmRunId || !pcmStream) return;
+        pcmStream.sources.delete(source);
+        const segment = pcmStream.segments.find((item) => item.source === source);
+        if (segment) segment.ended = true;
+        if (pcmStream.lastSource === source) {
           pcmStream.lastSource = null;
         }
+        syncPCMPlaybackState(runId);
+        handlePCMSourceEnded(runId);
       };
     }
 
     pcmAccumulatedMs += chunkDurationMs;
+    syncPCMPlaybackState(runId);
     return true;
   }
 
@@ -535,36 +818,49 @@ export function useAudioPlayer() {
     if (!isPCMStreaming.value) return;
     const runId = pcmRunId;
     const ctx = ensureContext();
-    if (pcmEndTimer) clearTimeout(pcmEndTimer);
-    const checkDrained = () => {
-      if (runId !== pcmRunId) return;
+    if (pcmEndTimer) { clearTimeout(pcmEndTimer); pcmEndTimer = null; }
+    if (!pcmStream || pcmStream.sources.size === 0) {
+      finishPCMStream(runId);
+      return;
+    }
+    pcmStream.endRequested = true;
+    // Primary completion is the final scheduled source's onended event. Some
+    // engines can drop onended; fall back only after the audio clock has
+    // actually reached the scheduled end, so a resume after suspension cannot
+    // cut off a still-playing source (nor can a wall-clock timer outrun a
+    // paused AudioContext).
+    const safetyCheck = () => {
+      if (runId !== pcmRunId || !pcmStream) return;
+      pcmEndTimer = null;
       if (ctx?.state === "suspended") {
         // Wall-clock time can pass while AudioContext time is stopped. Keep
         // the scheduled sources available for explicit stop or resume.
-        pcmEndTimer = setTimeout(checkDrained, 250);
+        pcmEndTimer = setTimeout(safetyCheck, 250);
         return;
       }
-      const remainingMs = pcmStream && ctx
-        ? Math.max((pcmStream.nextTime - ctx.currentTime) * 1000, 0)
-        : 0;
-      if (remainingMs > 1 && ctx?.state !== "closed") {
-        pcmEndTimer = setTimeout(checkDrained, Math.max(remainingMs + 80, 120));
+      if (!pcmStream.sources.size || ctx?.state === "closed") {
+        finishPCMStream(runId);
         return;
       }
-      pcmEndTimer = null;
-      stopMouthLoop();
-      if (pcmProgressTimer) { clearInterval(pcmProgressTimer); pcmProgressTimer = null; }
-      isPlaying.value = false;
-      const onAudioEnded = pcmOnAudioEnded;
-      resetPCMStream(ctx?.state === "closed");
-      onAudioEnded?.();
+      const currentTime = ctx?.currentTime ?? 0;
+      const remainingMs = Math.max((pcmStream.nextTime - currentTime) * 1000, 0);
+      if (remainingMs > 0) {
+        // Still playing after resume/clock advance: wait for real onended,
+        // with a new fallback just after the remaining audio duration. Always
+        // add at least the safety margin so tiny remainders cannot busy-loop.
+        pcmEndTimer = setTimeout(safetyCheck, Math.max(Math.ceil(remainingMs), 0) + 2000);
+        return;
+      }
+      finishPCMStream(runId);
     };
-    const remainingMs = pcmStream && ctx ? Math.max((pcmStream.nextTime - ctx.currentTime) * 1000, 0) : 0;
-    pcmEndTimer = setTimeout(checkDrained, Math.max(remainingMs + 80, 120));
+    const remainingMs = pcmStream && ctx
+      ? Math.max((pcmStream.nextTime - ctx.currentTime) * 1000, 0)
+      : 0;
+    pcmEndTimer = setTimeout(safetyCheck, Math.max(remainingMs + 2000, 2000));
   }
 
   sharedAudioPlayer = {
-    queue, isPlaying, isSupported, mouthEnergy, mouthAnalysisActive, isPCMStreaming, activePlayback,
+    queue, isPlaying, playbackActive, isSupported, mouthEnergy, mouthAnalysisActive, isPCMStreaming, activePlayback,
     claimPlayback, isCurrentPlaybackSession, enqueue, flush, stop, unlock,
     // PCM 流式播放
     startPCMStream, feedPCMChunk, updatePCMVisemeTimeline, endPCMStream,
