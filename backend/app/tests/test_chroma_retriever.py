@@ -128,6 +128,8 @@ def test_vector_rag_falls_back_when_collection_is_empty() -> None:
     assert fallback.calls == [("question", "normalized", 3, None)]
     assert embedder.embedded_texts == []
     assert service.last_mode == "fallback:empty_collection"
+    assert service.last_fallback_used is True
+    assert service.last_fallback_reason == "empty_collection"
 
 
 def test_vector_rag_falls_back_when_query_fails() -> None:

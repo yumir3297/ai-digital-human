@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -38,6 +39,60 @@ from app.models import (  # noqa: F401
     VisitorFeedback,
 )
 from app.schemas.common import HealthResponse
+
+
+logger = logging.getLogger(__name__)
+
+
+SUPPORTED_ASR_PROVIDERS = frozenset({"local_sensevoice", "bailian", "qwen"})
+SUPPORTED_VISION_PROVIDERS = frozenset({"qwen"})
+
+
+def configuration_failures(settings) -> list[str]:
+    """Return deployment configuration failures without probing paid providers.
+
+    Unsupported providers must not look healthy while their API endpoints
+    silently fall back to a stub implementation. Network reachability remains
+    a separate smoke test; this helper only checks the local contract.
+    """
+    failures: list[str] = []
+
+    llm_provider = settings.llm_provider.strip().lower()
+    asr_provider = settings.asr_provider.strip().lower()
+    tts_provider = settings.tts_provider.strip().lower()
+    vision_provider = settings.vision_provider.strip().lower()
+
+    if llm_provider == "":
+        failures.append("llm_provider_unknown:")
+    elif llm_provider != "stub" and not settings.llm_api_key.strip():
+        failures.append(f"{settings.llm_provider}_api_key_missing")
+
+    if asr_provider != "stub":
+        if asr_provider not in SUPPORTED_ASR_PROVIDERS:
+            failures.append(f"asr_provider_unknown:{settings.asr_provider}")
+        elif not settings.asr_api_key.strip() and asr_provider != "local_sensevoice":
+            failures.append("asr_api_key_missing")
+
+    if tts_provider != "stub":
+        if tts_provider not in {"bailian", "volcengine"}:
+            failures.append(f"tts_provider_unknown:{settings.tts_provider}")
+        elif not settings.tts_ready:
+            failures.append("tts_credential_missing")
+
+    if vision_provider != "stub":
+        if vision_provider not in SUPPORTED_VISION_PROVIDERS:
+            failures.append(f"vision_provider_unknown:{settings.vision_provider}")
+        elif not all(
+            value.strip()
+            for value in (
+                settings.vision_api_key,
+                settings.vision_base_url,
+                settings.vision_model,
+            )
+        ):
+            failures.append("vision_configuration_incomplete")
+
+    return failures
 
 
 class SPAStaticFiles(StaticFiles):
@@ -81,8 +136,13 @@ async def lifespan(_: FastAPI):
     # 预加载模型，避免首次请求冷启动
     from app.api.chat import get_cached_embedder, get_cached_reranker
     from app.services.qa.runtime import get_runtime_faq_matcher
-    # 预加载 embedder（~512MB）
-    embedder = get_cached_embedder(settings.embedding_model_name, str(settings.model_cache_root))
+    # 预加载 embedder（~512MB）。本地回退模式不依赖它；缺少可选 RAG
+    # 依赖时继续启动，让请求级 build_pipeline 使用仓库检索回退并暴露运行指标。
+    embedder = None
+    try:
+        embedder = get_cached_embedder(settings.embedding_model_name, str(settings.model_cache_root))
+    except Exception as exc:
+        logger.warning("Embedding model preload unavailable; repository RAG fallback remains active: %s", exc)
 
     # 预加载 reranker（~1GB）
     get_cached_reranker(
@@ -138,9 +198,7 @@ def create_app() -> FastAPI:
             except Exception:
                 failures.append("database_unavailable")
 
-        for provider, key in ((settings.llm_provider, settings.llm_api_key), (settings.asr_provider, settings.asr_api_key), (settings.tts_provider, settings.tts_api_key)):
-            if provider != "stub" and not key:
-                failures.append(f"{provider}_api_key_missing")
+        failures.extend(configuration_failures(settings))
         if settings.competition_mode and settings.admin_password == "admin123":
             failures.append("default_admin_password")
 

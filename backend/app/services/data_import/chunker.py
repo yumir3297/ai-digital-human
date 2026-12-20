@@ -16,6 +16,12 @@ class ChunkingConfig:
     max_chars: int = 520
     overlap_chars: int = 80
 
+    @classmethod
+    def for_profile(cls, profile: str) -> "ChunkingConfig":
+        if profile == "balanced":
+            return cls(max_chars=360, overlap_chars=60)
+        return cls()
+
 
 class KnowledgeChunker:
     def __init__(self, config: ChunkingConfig | None = None) -> None:

@@ -61,6 +61,8 @@ from app.services.qa.cache import QACache
 from app.services.qa.blind_spot_tracker import BlindSpotTracker
 from app.services.qa.faq_matcher import FAQMatchResult, FAQMatcher
 from app.services.qa.followup_suggestions import FollowUpSuggestionService
+from app.services.qa.guideloop import GuideLoop
+from app.services.qa.guidematch import GuideMatchScope
 from app.services.qa.guided_selector import (
     GuidedSelectionResolver,
     ResolvedInteraction,
@@ -69,6 +71,8 @@ from app.services.qa.guided_selector import (
 from app.services.qa.intent_router import IntentRouter
 from app.services.qa.stream_events import StreamEvent
 from app.services.qa.answer_styler import polish_answer, no_evidence_reply
+from app.services.evolution.policy import EvolutionRuntimePolicy
+from app.services.evolution.recorder import EvolutionSampleRecorder
 from app.services.recommend.engine import RecommendEngine
 from app.services.rag.base import BaseRAGService, RetrievedDocument, RetrievalScope
 from app.services.rag.query_rewriter import QueryRewriter
@@ -188,6 +192,13 @@ class QAPipeline:
         knowledge_repository: KnowledgeRepository | None = None,
         route_repository: RouteRepository | None = None,
         visibility_service=None,
+        guide_loop: GuideLoop | None = None,
+        guide_loop_mode: str = "assist",
+        guide_loop_enabled: bool = True,
+        evolution_policy: EvolutionRuntimePolicy | None = None,
+        evolution_recorder: EvolutionSampleRecorder | None = None,
+        llm_prompt_cost_micros_per_million: int = 0,
+        llm_completion_cost_micros_per_million: int = 0,
     ) -> None:
         self.query_rewriter = query_rewriter
         self.faq_matcher = faq_matcher
@@ -208,6 +219,14 @@ class QAPipeline:
         self.knowledge_repository = knowledge_repository
         self.route_repository = route_repository
         self.visibility_service = visibility_service
+        self.guide_loop = (guide_loop or GuideLoop()) if guide_loop_enabled else None
+        self.guide_loop_mode = guide_loop_mode
+        self.evolution_policy = evolution_policy or EvolutionRuntimePolicy()
+        self.evolution_recorder = evolution_recorder
+        self.llm_prompt_cost_micros_per_million = max(llm_prompt_cost_micros_per_million, 0)
+        self.llm_completion_cost_micros_per_million = max(llm_completion_cost_micros_per_million, 0)
+        self._active_guide_loop_data: dict | None = None
+        self._active_retrieval_runtime: dict = {}
         self.text_emotion_analyzer = TextEmotionAnalyzer()
         self.emotion_fusion = MultimodalEmotionFusion()
         self._active_emotion = self.emotion_fusion.fuse(None, None)
@@ -219,6 +238,8 @@ class QAPipeline:
 
     async def stream_chat(self, request: ChatRequest):
         start = perf_counter()
+        self._active_guide_loop_data = None
+        self._active_retrieval_runtime = {}
         request_epoch = await self.visibility_service.read_epoch() if self.visibility_service is not None else None
         text_emotion = self.text_emotion_analyzer.analyze(request.query)
         audio_emotion = None
@@ -279,6 +300,14 @@ class QAPipeline:
                 history_summary=request.context.history_summary if request.context else None,
             )
         normalized_query = self.query_rewriter.rewrite(request.query, rewrite_context)
+        normalized_query = self.evolution_policy.rewrite_query(
+            normalized_query,
+            active_subject=resolved.active_subject,
+        )
+        retrieval_scope = self.evolution_policy.scope(
+            resolved.scope,
+            subject_entry_id=resolved.selection.attraction_id,
+        )
         intent_decision = self.intent_router.detect(request.query, resolved.selection)
         yield StreamEvent(
             type="intent",
@@ -292,6 +321,15 @@ class QAPipeline:
         if intent_decision.intent == "static_route":
             static_route = await self._build_static_route_answer(request)
             if static_route is not None:
+                self._active_retrieval_runtime = self._retrieval_runtime(include_service_metrics=False)
+                self._active_retrieval_runtime.update(
+                    {
+                        "path": "static_route",
+                        "retrieval_executed": False,
+                        "cache_lookup": False,
+                        "cache_hit": False,
+                    }
+                )
                 answer, route_sources = static_route
                 yield StreamEvent(type="status", data={"text": "正在整理游览路线..."})
                 async for event in self._emit_final_answer(
@@ -315,9 +353,68 @@ class QAPipeline:
         yield StreamEvent(type="status", data={"text": "正在查找答案..."})
 
         faq_result = self.faq_matcher.match(normalized_query)
+        query_scope = GuideMatchScope(
+            poi_id=str(resolved.selection.attraction_id) if resolved.selection.attraction_id is not None else None,
+            audience=audience,
+            knowledge_epoch=request_epoch,
+        )
+        candidate_poi_id = await self._faq_candidate_poi_id(faq_result)
+        candidate_is_spot = bool(
+            faq_result.entry is not None
+            and faq_result.entry.category in {"景点介绍", "景点位置", "景点参数", "开放信息"}
+        )
+        if candidate_poi_id is None and self.knowledge_repository is None:
+            # Minimal local/test pipelines may intentionally omit the knowledge
+            # repository. Preserve their legacy FAQ behavior; the production
+            # pipeline always supplies the repository and stays conservative
+            # when a spot FAQ cannot be mapped to a published attraction.
+            candidate_poi_id = query_scope.poi_id
+        candidate_scope = GuideMatchScope(
+            poi_id=(candidate_poi_id if candidate_poi_id is not None else (None if candidate_is_spot else query_scope.poi_id)),
+            audience=audience,
+            knowledge_epoch=request_epoch,
+        )
+        if self.guide_loop is None:
+            guide_loop_decision = None
+            guide_loop_data = {
+                "name": "GuideLoop",
+                "mode": self.guide_loop_mode,
+                "action": "fallback_rag",
+                "reason": "disabled",
+                "effective": False,
+            }
+        else:
+            guide_loop_decision = self.guide_loop.evaluate_faq(
+                normalized_query,
+                faq_result,
+                audience=audience,
+                query_scope=query_scope,
+                candidate_scope=candidate_scope,
+            )
+            guide_loop_data = guide_loop_decision.to_event_data()
+            guide_loop_data["mode"] = self.guide_loop_mode
+            guide_loop_data["effective"] = self.guide_loop_mode == "assist"
+        yield StreamEvent(type="guide_loop", data=guide_loop_data)
+        self._active_guide_loop_data = guide_loop_data
+        self._active_retrieval_runtime = self._retrieval_runtime(include_service_metrics=False)
+        self._active_retrieval_runtime.update(
+            {
+                "path": "faq_candidate",
+                "retrieval_executed": False,
+                "cache_lookup": False,
+                "cache_hit": False,
+            }
+        )
         faq_documents: list[RetrievedDocument] | None = None
         faq_sources: list[dict] = []
-        if faq_result.is_hit:
+        allow_guide_decision = guide_loop_decision is None or self.guide_loop_mode in {"off", "observe", "shadow"} or guide_loop_decision.action in {"reuse", "style_with_evidence"}
+        guide_cache_allowed = not (
+            self.guide_loop_mode == "assist"
+            and faq_result.is_hit
+            and guide_loop_decision is not None
+            and guide_loop_decision.action in {"fallback_rag", "clarify"}
+        )
+        if faq_result.is_hit and allow_guide_decision:
             faq_sources = [
                 {
                     "evidence_id": f"证据{index}",
@@ -327,12 +424,13 @@ class QAPipeline:
                 }
                 for index, source in enumerate(faq_result.sources, start=1)
             ]
-            if get_audience_style(audience):
+            if (guide_loop_decision is not None and guide_loop_decision.action == "style_with_evidence") or get_audience_style(audience):
                 # 受众非默认（child/expert）：不能直接吐 FAQ 原文，否则"切讲解方式没反应"。
                 # 改为把 FAQ 原文当作唯一证据交给 LLM 换风格——只换说法、不动事实。
                 # adult/未指定仍走零延迟的原文快路径（get_audience_style 返回空串）。
                 faq_documents = [_faq_evidence_document(faq_result)]
             else:
+                self._active_retrieval_runtime["path"] = "faq_reuse"
                 styled_answer = polish_answer(faq_result.answer, request.persona, faq_sources)
                 if not await self._epoch_is_current(request_epoch):
                     yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
@@ -350,8 +448,17 @@ class QAPipeline:
                     yield event
                 return
 
-        cached = await self.qa_cache.get(cache_key, epoch=request_epoch)
+        cached = await self.qa_cache.get(cache_key, epoch=request_epoch) if guide_cache_allowed else None
         if cached:
+            self._active_retrieval_runtime = self._retrieval_runtime(include_service_metrics=False)
+            self._active_retrieval_runtime.update(
+                {
+                    "path": "cache_hit",
+                    "retrieval_executed": False,
+                    "cache_lookup": guide_cache_allowed,
+                    "cache_hit": True,
+                }
+            )
             if not await self._epoch_is_current(request_epoch):
                 yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
                 return
@@ -370,6 +477,15 @@ class QAPipeline:
             return
 
         if faq_documents is not None:
+            self._active_retrieval_runtime = self._retrieval_runtime(include_service_metrics=False)
+            self._active_retrieval_runtime.update(
+                {
+                    "path": "faq_evidence_rewrite",
+                    "retrieval_executed": False,
+                    "cache_lookup": guide_cache_allowed,
+                    "cache_hit": False,
+                }
+            )
             yield StreamEvent(type="status", data={"text": "正在按你的讲解方式改写..."})
             documents = faq_documents
             sources = faq_sources
@@ -379,11 +495,22 @@ class QAPipeline:
             if faq_sources:
                 yield StreamEvent(type="sources", data={"docs": faq_sources})
         else:
+            cache_lookup = guide_cache_allowed
             yield StreamEvent(type="status", data={"text": "正在检索景区知识..."})
             documents = await self.rag_service.retrieve(
                 request.query,
                 normalized_query=normalized_query,
-                scope=resolved.scope,
+                scope=retrieval_scope,
+                top_k=self.evolution_policy.top_k(),
+            )
+            self._active_retrieval_runtime = self._retrieval_runtime()
+            self._active_retrieval_runtime.update(
+                {
+                    "path": "rag",
+                    "retrieval_executed": True,
+                    "cache_lookup": cache_lookup,
+                    "cache_hit": False,
+                }
             )
             sources = [
                 self._doc_to_source(document, evidence_id=f"证据{index}")
@@ -407,7 +534,7 @@ class QAPipeline:
                     normalized_query=normalized_query,
                     category="rag_no_docs",
                 )
-                    logger.info("Blind spot recorded (RAG no docs): %s", normalized_query)
+                    logger.info("Blind spot recorded (RAG no docs)")
                 except Exception:
                     logger.exception("Knowledge blind spot recording failed")
             answer = no_evidence_reply(request.persona)
@@ -657,7 +784,7 @@ class QAPipeline:
                     normalized_query=normalized_query,
                     category="llm_fallback",
                 )
-                logger.info("Blind spot recorded (LLM degraded): %s", normalized_query)
+                logger.info("Blind spot recorded (LLM degraded)")
             except Exception:
                 logger.exception("Knowledge blind spot recording failed")
         if degraded_llm and faq_documents is not None:
@@ -682,6 +809,7 @@ class QAPipeline:
             latency_ms=latency_ms,
             request=request,
             active_subject=resolved.active_subject,
+            llm_usage=llm_usage,
         )
         if not await self._epoch_is_current(request_epoch):
             yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
@@ -702,7 +830,50 @@ class QAPipeline:
             total_ms=latency_ms,
             degraded=degraded_llm,
             provider="deepseek" if not degraded_llm else "evidence_fallback",
+            guide_runtime=self._active_guide_loop_data,
         )
+
+    def _retrieval_runtime(self, *, include_service_metrics: bool = True) -> dict:
+        runtime = {
+            "policy_version": self.evolution_policy.version,
+            "index_generation": self.evolution_policy.index_generation,
+            "candidate_k": self.evolution_policy.candidate_k(),
+            "top_k": self.evolution_policy.top_k(),
+            "scope_mode": self.evolution_policy.rules.get("scope_mode", "preserve_explicit"),
+            "reject_cross_scope": bool(self.evolution_policy.rules.get("reject_cross_scope", True)),
+            "reranker_policy": self.evolution_policy.reranker_mode(),
+            "chunk_profile": self.evolution_policy.chunk_profile(),
+            "service": type(self.rag_service).__name__,
+        }
+        if include_service_metrics:
+            for name in (
+                "last_mode",
+                "last_embedding_ms",
+                "last_vector_query_ms",
+                "last_repository_query_ms",
+                "last_rerank_ms",
+                "last_reranker_mode",
+                "last_fallback_used",
+                "last_fallback_reason",
+            ):
+                if hasattr(self.rag_service, name):
+                    runtime[name] = getattr(self.rag_service, name)
+        return runtime
+
+    async def _faq_candidate_poi_id(self, faq_result: FAQMatchResult) -> str | None:
+        entry = faq_result.entry
+        if entry is None or entry.category not in {"景点介绍", "景点位置", "景点参数", "开放信息"}:
+            return None
+        if self.knowledge_repository is None:
+            return None
+        try:
+            attractions = await self.knowledge_repository.list_by_category("景点信息")
+            candidate_text = faq_result.matched_alias or " ".join(entry.aliases)
+            attraction = GuidedSelectionResolver._find_attraction(candidate_text, attractions)
+            return str(attraction.id) if attraction is not None else None
+        except Exception:
+            logger.exception("FAQ candidate scope resolution failed; requiring conservative GuideMatch handling.")
+            return None
 
     async def _build_static_route_answer(self, request: ChatRequest) -> tuple[str, list[dict]] | None:
         """从后端预设路线模板中挑选一条路线作答，不依赖任何外部编排服务。"""
@@ -835,6 +1006,9 @@ class QAPipeline:
             yield StreamEvent(type="error", data={"message": "知识内容已更新，请重新提问。"})
             return
         answer = apply_answer_prefix(answer, self._active_response_policy)
+        # Inline citations are useful in the text transcript, but must not be
+        # spoken aloud or sent to the avatar as viseme text.
+        tts_text = answer
         answer = self._ensure_inline_citations(answer, sources)
         if sources:
             yield StreamEvent(type="sources", data={"docs": sources})
@@ -843,17 +1017,6 @@ class QAPipeline:
             return
         yield StreamEvent(type="text", data={"text": answer, "is_complete": True})
         if not request.text_only:
-            # 景点讲解（FAQ路径）用简短摘要做 TTS，避免长文本合成慢
-            tts_text = answer
-            if hit_level.startswith("faq_") and len(answer) > 150:
-                # 截断到前 150 字，在句号处断开
-                tts_text = answer[:150]
-                last_period = tts_text.rfind("。")
-                if last_period > 80:
-                    tts_text = tts_text[: last_period + 1]
-                else:
-                    tts_text = tts_text.rstrip() + "……"
-
             # TTS 和数字人驱动并行执行
             audio_task = self.tts_service.synthesize(tts_text)
             avatar_task = self.avatar_service.drive(tts_text)
@@ -894,6 +1057,7 @@ class QAPipeline:
             total_ms=latency_ms,
             degraded=hit_level in {"rag_insufficient", "rag_llm_fallback"},
             provider="local" if hit_level.startswith("faq_") or hit_level == "cache" else "rag",
+            guide_runtime=self._active_guide_loop_data,
         )
 
     async def _epoch_is_current(self, expected_epoch: int | None) -> bool:
@@ -913,6 +1077,8 @@ class QAPipeline:
         latency_ms: int,
         request: ChatRequest,
         active_subject: str | None = None,
+        cost_micros: int = 0,
+        llm_usage: LLMUsage | None = None,
     ) -> int:
         """Persist every completed branch before exposing its completion event."""
         create_kwargs = dict(
@@ -945,6 +1111,53 @@ class QAPipeline:
                 response_strategy=self._active_response_policy.label.value,
             )
         log = await self.chat_log_repository.create(**create_kwargs)
+        if self.evolution_recorder is not None:
+            try:
+                retrieval_runtime = dict(self._active_retrieval_runtime)
+                if llm_usage is not None:
+                    retrieval_runtime["llm_usage"] = {
+                        "prompt_tokens": llm_usage.prompt_tokens,
+                        "completion_tokens": llm_usage.completion_tokens,
+                        "total_tokens": llm_usage.total_tokens,
+                        "cached_tokens": llm_usage.cached_tokens,
+                    }
+                await self.evolution_recorder.record_interaction(
+                    chat_log_id=log.id,
+                    session_id=session_id,
+                    raw_query=raw_query,
+                    normalized_query=normalized_query,
+                    answer=answer,
+                    sources=sources,
+                    hit_level=hit_level,
+                    latency_ms=latency_ms,
+                    guide_runtime=self._active_guide_loop_data,
+                    retrieval_runtime=retrieval_runtime,
+                    scope={
+                        "active_subject": active_subject,
+                        "selection": getattr(request.selection, "model_dump", lambda **_: {})(),
+                    },
+                    knowledge_epoch=self.evolution_policy.knowledge_epoch,
+                    cost_micros=(
+                        cost_micros
+                        or (
+                            llm_usage.estimated_cost_micros(
+                                prompt_rate=self.llm_prompt_cost_micros_per_million,
+                                completion_rate=self.llm_completion_cost_micros_per_million,
+                            )
+                            if llm_usage is not None
+                            else 0
+                        )
+                    ),
+                    cache_hit=hit_level == "cache",
+                    fallback_used=(
+                        "fallback" in hit_level
+                        or hit_level in {"rag_insufficient", "pipeline_error"}
+                        or str(retrieval_runtime.get("last_mode", "")).startswith("fallback:")
+                        or bool(retrieval_runtime.get("last_fallback_used", False))
+                    ),
+                )
+            except Exception:
+                logger.exception("Dynamic evolution sample recording failed; preserving chat completion.")
         if self.visitor_repository is not None:
             try:
                 await self.visitor_repository.upsert(
@@ -975,8 +1188,9 @@ class QAPipeline:
         total_ms: int,
         degraded: bool = False,
         provider: str = "local",
+        guide_runtime: dict | None = None,
     ) -> StreamEvent:
-        return StreamEvent(
+        event = StreamEvent(
             type="done",
             data={
                 "chat_log_id": chat_log_id,
@@ -986,6 +1200,15 @@ class QAPipeline:
                 "provider": provider,
             },
         )
+        if guide_runtime is not None:
+            event.data["guide_runtime"] = {
+                "name": guide_runtime.get("name", "GuideLoop"),
+                "mode": guide_runtime.get("mode", "assist"),
+                "action": guide_runtime.get("action"),
+                "effective": guide_runtime.get("effective", False),
+                "reason": guide_runtime.get("reason"),
+            }
+        return event
 
     async def _queue_audio(self, sentence: str, queue: asyncio.Queue[StreamEvent]) -> None:
         audio = await self.tts_service.synthesize(sentence)

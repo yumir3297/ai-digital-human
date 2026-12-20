@@ -25,8 +25,11 @@ export async function syncOfficialData() {
   return data;
 }
 
-export async function rebuildVectorIndex() {
-  const { data } = await http.post("/admin/build-rag-index", null, { timeout: 120000 });
+export async function rebuildVectorIndex(chunkProfile = null) {
+  const { data } = await http.post("/admin/build-rag-index", null, {
+    timeout: 120000,
+    params: chunkProfile ? { chunk_profile: chunkProfile } : undefined,
+  });
   return data;
 }
 
@@ -86,4 +89,53 @@ export async function updateWelcomeText(text) {
 export async function updateTouristDisplaySettings(settings) {
   const { data } = await http.put("/admin/display-assets/tourist-settings", settings);
   return data.tourist_settings;
+}
+
+export async function fetchEvolutionOverview() {
+  const { data } = await http.get("/evolution/overview");
+  return data;
+}
+
+export async function fetchEvolutionSamples(params = {}) {
+  const { data } = await http.get("/evolution/samples", { params });
+  return data;
+}
+
+export async function fetchEvolutionCandidates(params = {}) {
+  const { data } = await http.get("/evolution/candidates", { params });
+  return data;
+}
+
+export async function generateEvolutionCandidates(limit = 20) {
+  const { data } = await http.post("/evolution/candidates/generate", { limit });
+  return data;
+}
+
+export async function evaluateEvolutionCandidate(id) {
+  const { data } = await http.post(`/evolution/candidates/${id}/evaluate`);
+  return data;
+}
+
+export async function reviewEvolutionCandidate(id, payload) {
+  const { data } = await http.post(`/evolution/candidates/${id}/review`, payload);
+  return data;
+}
+
+export async function publishEvolutionCandidate(id) {
+  const { data } = await http.post(`/evolution/candidates/${id}/publish`);
+  return data;
+}
+
+export async function fetchEvolutionReleases(params = {}) {
+  const { data } = await http.get("/evolution/releases", { params });
+  return data;
+}
+
+export async function rollbackEvolutionRelease(id) {
+  const { data } = await http.post(`/evolution/releases/${id}/rollback`);
+  return data;
+}
+
+export async function rebuildEvolutionIndex(profile) {
+  return rebuildVectorIndex(profile);
 }

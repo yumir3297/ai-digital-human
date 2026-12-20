@@ -1,0 +1,19 @@
+{
+  "mode": "offline_guidematch_comparison",
+  "case_count": 7,
+  "baseline": {
+    "accuracy": 0.5714,
+    "false_reuse": 1,
+    "errors": [
+      {"id": "gm-004", "expected": "distinct", "actual": "reuse"},
+      {"id": "gm-005", "expected": "clarify", "actual": "distinct"},
+      {"id": "gm-006", "expected": "clarify", "actual": "distinct"}
+    ]
+  },
+  "optimized": {
+    "accuracy": 1.0,
+    "false_reuse": 0,
+    "errors": []
+  },
+  "note": "Fixed local sample only; no model, network, or live visitor traffic."
+}

@@ -39,10 +39,57 @@ UNSUPPORTED_TERMS = (
 
 INTENT_TERMS = {
     "parameters": ("参数", "尺寸", "规模", "多高", "多宽", "多长", "多大", "高度", "宽度", "重量", "面积"),
-    "opening": ("开放", "开门", "关门", "几点", "什么时候可以", "可以进去", "能参观", "停止参观"),
+    "opening": (
+        "开放",
+        "开门",
+        "关门",
+        "几点",
+        "什么时候可以",
+        "可以进去",
+        "能参观",
+        "停止参观",
+    ),
     "location": ("位置", "哪里", "哪儿", "哪个地方", "哪个区域", "怎么走", "往哪里走", "什么地方"),
     "introduction": ("介绍", "是什么", "特色", "亮点", "看点", "好玩", "值得看", "内容", "体验"),
 }
+
+# Complex multi-requirement / itinerary / budget questions must not collapse
+# onto one short FAQ entry. Keep this list deliberately conservative.
+COMPLEX_QUERY_TERMS = (
+    "顺序",
+    "先看",
+    "先参观",
+    "再去",
+    "然后",
+    "接着",
+    "路线",
+    "行程",
+    "安排",
+    "规划",
+    "攻略",
+    "推荐",
+    "怎么逛",
+    "怎么玩",
+    "怎么游",
+    "怎么去",
+    "游览顺序",
+    "参观顺序",
+    "半日",
+    "一日",
+    "半天",
+    "老人",
+    "老年",
+    "长辈",
+    "腿脚",
+    "体力",
+    "轮椅",
+    "婴儿车",
+    "亲子",
+    "小孩",
+    "孩子",
+)
+MULTI_ASK_SEPARATORS = ("、", "；", ";")
+MULTI_ASK_CONJUNCTIONS = ("以及", "还有", "并且", "同时", "顺便")
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,10 +152,15 @@ class FAQSemanticGate:
             return FAQSemanticGateDecision(frozenset(), None, None, "empty_query")
         if any(term in normalized for term in UNSUPPORTED_TERMS):
             return FAQSemanticGateDecision(frozenset(), None, None, "unsupported_domain")
+        if self._is_complex_query(normalized):
+            return FAQSemanticGateDecision(frozenset(), None, None, "complex_query")
 
         entity = self._find_entity(normalized)
         if entity:
-            intent = self._classify_spot_intent(normalized)
+            intents = self._classify_spot_intents(normalized)
+            if len(intents) > 1:
+                return FAQSemanticGateDecision(frozenset(), entity, None, "multi_intent_query")
+            intent = next(iter(intents), None)
             if intent is None:
                 return FAQSemanticGateDecision(frozenset(), entity, None, "unknown_spot_intent")
             ids = frozenset(self._spot_entries.get((entity, intent), set()))
@@ -167,9 +219,28 @@ class FAQSemanticGate:
         return None
 
     @staticmethod
+    def _is_complex_query(query: str) -> bool:
+        if any(term in query for term in COMPLEX_QUERY_TERMS):
+            return True
+        if any(separator in query for separator in MULTI_ASK_SEPARATORS):
+            return True
+        if any(conjunction in query for conjunction in MULTI_ASK_CONJUNCTIONS):
+            return True
+        return False
+
+    @staticmethod
+    def _classify_spot_intents(query: str) -> set[str]:
+        return {
+            intent
+            for intent, terms in INTENT_TERMS.items()
+            if any(term in query for term in terms)
+        }
+
+    @staticmethod
     def _classify_spot_intent(query: str) -> str | None:
+        intents = FAQSemanticGate._classify_spot_intents(query)
         for intent in ("parameters", "opening", "location", "introduction"):
-            if any(term in query for term in INTENT_TERMS[intent]):
+            if intent in intents:
                 return intent
         return None
 

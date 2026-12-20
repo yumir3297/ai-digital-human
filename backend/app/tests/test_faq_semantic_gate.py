@@ -31,6 +31,15 @@ def test_gate_routes_unique_entity_suffix_and_intent() -> None:
     assert opening.allowed_entry_ids == frozenset({"opening"})
 
 
+def test_gate_keeps_simple_opening_duration_question_on_faq_path() -> None:
+    gate = build_gate()
+
+    decision = gate.decide("灵山大佛开放几个小时")
+
+    assert decision.reason == "spot_entity_and_intent"
+    assert decision.allowed_entry_ids == frozenset({"opening"})
+
+
 def test_gate_routes_global_overview_and_visit_time() -> None:
     gate = build_gate()
 

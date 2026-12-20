@@ -24,6 +24,7 @@ from app.schemas.insights import (
     VisitorGroups,
 )
 from app.services.experience_report import ExperienceReportService
+from app.services.evolution.recorder import EvolutionSampleRecorder
 from app.services.insights import build_emotion_insights
 
 
@@ -227,11 +228,25 @@ async def submit_feedback(payload: FeedbackCreate, db: AsyncSession = Depends(ge
             existing.reason_code = payload.reason_code
             existing.comment = payload.comment
             await db.commit()
+            await EvolutionSampleRecorder.attach_feedback(
+                db,
+                chat_log_id=payload.chat_log_id,
+                rating=payload.rating,
+                reason=payload.reason_code,
+                comment=payload.comment,
+            )
             return FeedbackResponse(id=existing.id, rating=existing.rating, message="评价已更新")
     feedback = VisitorFeedback(**payload.model_dump(), is_demo=False)
     db.add(feedback)
     await db.commit()
     await db.refresh(feedback)
+    await EvolutionSampleRecorder.attach_feedback(
+        db,
+        chat_log_id=payload.chat_log_id,
+        rating=payload.rating,
+        reason=payload.reason_code,
+        comment=payload.comment,
+    )
     return FeedbackResponse(id=feedback.id, rating=feedback.rating, message="感谢您的反馈")
 
 

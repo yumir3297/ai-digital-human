@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,10 @@ class Settings(BaseSettings):
     rag_collection_name: str = Field(default="scenic_knowledge_chunks")
     embedding_model_name: str = Field(default="BAAI/bge-small-zh-v1.5")
     faq_semantic_threshold: float = Field(default=0.60, ge=0.0, le=1.0)
+    guide_loop_enabled: bool = True
+    guide_loop_mode: Literal["off", "observe", "shadow", "assist"] = "assist"
+    guide_match_reuse_threshold: float = Field(default=0.72, ge=0.0, le=1.0)
+    guide_match_clarify_threshold: float = Field(default=0.56, ge=0.0, le=1.0)
     reranker_model_name: str = Field(default="BAAI/bge-reranker-base")
     reranker_batch_size: int = Field(default=8)
     reranker_max_length: int = Field(default=128)
@@ -48,6 +53,8 @@ class Settings(BaseSettings):
     llm_max_concurrency: int = Field(default=4, ge=1, le=32)
     llm_max_evidence_documents: int = Field(default=5, ge=1, le=10)
     llm_max_evidence_chars_per_document: int = Field(default=1800, ge=200, le=10000)
+    llm_prompt_cost_micros_per_million: int = Field(default=0, ge=0)
+    llm_completion_cost_micros_per_million: int = Field(default=0, ge=0)
     vision_provider: str = Field(default="stub")
     vision_api_key: str = Field(default="")
     vision_base_url: str = Field(default="")

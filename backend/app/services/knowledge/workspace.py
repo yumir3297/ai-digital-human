@@ -139,9 +139,14 @@ class KnowledgeWorkspaceService:
             raise AppError("This knowledge entry changed. Reload it before withdrawing.", error_code="knowledge_version_conflict", status_code=409)
 
         result = await self.session.execute(
-            update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
+            update(KnowledgeState)
+            .where(KnowledgeState.id == 1)
+            .values(
+                epoch=KnowledgeState.epoch + 1,
+                index_generation=KnowledgeState.index_generation + 1,
+            )
         )
         if result.rowcount == 0:
-            self.session.add(KnowledgeState(id=1, epoch=2))
+            self.session.add(KnowledgeState(id=1, epoch=2, index_generation=2))
         await self.session.execute(delete(QACacheEntry))
         await self.session.commit()

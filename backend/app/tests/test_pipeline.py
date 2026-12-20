@@ -14,6 +14,7 @@ from app.services.qa.intent_router import IntentRouter
 from app.services.qa.pipeline import QAPipeline
 from app.services.rag.base import RetrievalScope, RetrievedDocument
 from app.services.rag.query_rewriter import QueryRewriter
+from app.services.tts.base import TTSAudio
 from app.services.tts.stub import StubTTSService
 from app.services.tts.streaming import StreamingTTSEvent
 
@@ -286,6 +287,40 @@ def test_pipeline_passes_resolved_scope_and_uses_selection_cache_key() -> None:
     assert events[-1].type == "done"
     # 受众必须一路透传到 LLM（未指定 == adult）
     assert llm_service.received[-1]["audience"] == "adult"
+
+
+def test_pipeline_exposes_guideloop_decision_and_final_runtime_metadata() -> None:
+    matcher = FAQMatcher()
+    matcher.add([
+        FAQEntry(
+            "height",
+            "景点参数",
+            ["灵山大佛有多高"],
+            "灵山大佛通高88米。",
+            ["官方资料"],
+        )
+    ])
+    pipeline = _build_test_pipeline(faq_matcher=matcher)
+
+    events = _run_turn(pipeline, query="灵山大佛有多高")
+
+    guide_event = next(event for event in events if event.type == "guide_loop")
+    assert guide_event.data["name"] == "GuideLoop"
+    assert guide_event.data["guide_match"]["name"] == "GuideMatch"
+    done = events[-1]
+    assert done.type == "done"
+    assert done.data["guide_runtime"]["name"] == "GuideLoop"
+    assert done.data["guide_runtime"]["effective"] is True
+
+
+def test_pipeline_does_not_mark_missing_faq_as_guidematch_decision() -> None:
+    pipeline = _build_test_pipeline(faq_matcher=FAQMatcher())
+
+    events = _run_turn(pipeline, query="没有对应 FAQ 的问题")
+
+    guide_event = next(event for event in events if event.type == "guide_loop")
+    assert guide_event.data["action"] == "fallback_rag"
+    assert "guide_match" not in guide_event.data
 
 
 def test_pipeline_stops_streaming_and_does_not_cache_when_epoch_changes() -> None:
@@ -782,3 +817,49 @@ def test_faq_answer_survives_llm_outage_for_non_default_audience() -> None:
     assert events[-1].data["degraded"] is True
     assert events[-1].data["hit_level"] == "faq_exact_styled_llm_fallback"
     assert cache_repository.set_keys == [], "未按受众改写的答案不得写入受众专属缓存"
+
+
+class _RecordingTTSService:
+    def __init__(self):
+        self.texts = []
+
+    async def synthesize(self, text):
+        self.texts.append(text)
+        return TTSAudio(base64_audio="QUJD", duration_ms=1234, provider="recording")
+
+
+def test_faq_tts_uses_full_long_answer_without_ellipsis_truncation() -> None:
+    long_answer = (
+        "灵山大照壁位于景区入口处，面朝太湖，背靠景区核心区域，是进入灵山胜境的第一道视觉屏障与景观节点。"
+        "照壁采用优质青石精心雕刻，正面镌刻“灵山胜境”四字，背面为《小灵山》诗刻，"
+        "整体气势恢宏，细节精美，体现了江南石雕工艺与佛教文化的融合。"
+        "游客可在入园前驻足观赏并拍照留念，建议预留充足时间细看雕刻纹样与文字题刻。"
+        "这里是游览灵山胜境的起点，也是了解景区文化基调的重要窗口，您将由此开启完整的灵山之旅。"
+        "（本段为完整结尾标记，不应被截断）"
+    )
+    assert len(long_answer) > 150
+    matcher = FAQMatcher()
+    matcher.add([
+        FAQEntry(
+            id="faq-long",
+            category="景点介绍",
+            aliases=["灵山大照壁介绍"],
+            answer=long_answer,
+            sources=["景区官方资料"],
+        )
+    ])
+    tts = _RecordingTTSService()
+    pipeline = _build_test_pipeline(faq_matcher=matcher, tts_service=tts)
+
+    events = _run_turn(pipeline, query="灵山大照壁介绍", text_only=False)
+
+    text_event = next(event for event in events if event.type == "text")
+    audio_event = next(event for event in events if event.type == "audio")
+    assert len(tts.texts) == 1
+    assert tts.texts[0] != text_event.data["text"]
+    assert audio_event.data["text"] == tts.texts[0]
+    assert "本段为完整结尾标记" in tts.texts[0]
+    assert "[证据" not in tts.texts[0]
+    assert "[证据1]" in text_event.data["text"]
+    assert "……" not in tts.texts[0]
+    assert events[-1].type == "done"

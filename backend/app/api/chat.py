@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from time import perf_counter
 
 import logging
 from hashlib import sha256
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
+from app.db.session import AsyncSessionLocal
 from app.models.avatar_config import AvatarConfig
 from app.repositories.chat_log import ChatLogRepository
 from app.repositories.knowledge import KnowledgeRepository
@@ -31,11 +33,15 @@ from app.services.qa.cache import QACache
 from app.services.knowledge.visibility import VisibilityService
 from app.services.qa.blind_spot_tracker import BlindSpotTracker
 from app.services.qa.followup_suggestions import FollowUpSuggestionService
+from app.services.qa.guideloop import GuideLoop
+from app.services.qa.guidematch import GuideMatch
 from app.services.qa.guided_selector import GuidedSelectionResolver
 from app.services.qa.intent_router import IntentRouter
 from app.services.qa.pipeline import QAPipeline
 from app.services.qa.stream_events import StreamEvent
 from app.services.qa.runtime import get_runtime_faq_matcher
+from app.services.evolution.policy import EvolutionPolicyService
+from app.services.evolution.recorder import EvolutionSampleRecorder
 from app.services.rag.bm25_reranker import BM25Reranker
 from app.services.rag.cross_encoder_reranker import CrossEncoderReranker
 from app.services.rag.query_rewriter import QueryRewriter
@@ -145,6 +151,8 @@ def build_answer_cache_namespace(settings: Settings) -> str:
             f"max_tokens={settings.llm_max_tokens}",
             f"max_docs={settings.llm_max_evidence_documents}",
             f"max_doc_chars={settings.llm_max_evidence_chars_per_document}",
+            f"guide_mode={settings.guide_loop_mode if settings.guide_loop_enabled else 'off'}",
+            f"guide_policy={settings.guide_match_reuse_threshold}:{settings.guide_match_clarify_threshold}",
         )
     )
 
@@ -209,7 +217,16 @@ async def build_pipeline(
         )
     except Exception:
         logger.exception("Vector RAG initialization failed; using repository-backed fallback.")
+        fallback_rag.fallback_mode = True
+        fallback_rag.fallback_reason = "vector_initialization_error"
         rag_service = fallback_rag
+
+    evolution_policy = await EvolutionPolicyService(session).get_runtime_policy()
+    for service in {id(rag_service): rag_service, id(fallback_rag): fallback_rag}.values():
+        if hasattr(service, "candidate_k"):
+            service.candidate_k = evolution_policy.candidate_k()
+        if hasattr(service, "reranker_mode"):
+            service.reranker_mode = evolution_policy.reranker_mode()
 
     tts_service = StubTTSService()
     streaming_tts = None
@@ -245,36 +262,74 @@ async def build_pipeline(
         knowledge_repository=knowledge_repository,
         route_repository=route_repository,
         visibility_service=visibility_service,
+        guide_loop=(
+            GuideLoop(
+                GuideMatch(
+                    reuse_threshold=settings.guide_match_reuse_threshold,
+                    clarify_threshold=settings.guide_match_clarify_threshold,
+                )
+            )
+            if settings.guide_loop_enabled and settings.guide_loop_mode != "off"
+            else None
+        ),
+        guide_loop_mode=settings.guide_loop_mode,
+        guide_loop_enabled=settings.guide_loop_enabled and settings.guide_loop_mode != "off",
+        evolution_policy=evolution_policy,
+        evolution_recorder=EvolutionSampleRecorder(session),
+        llm_prompt_cost_micros_per_million=settings.llm_prompt_cost_micros_per_million,
+        llm_completion_cost_micros_per_million=settings.llm_completion_cost_micros_per_million,
     )
 
 
 @router.post("/stream")
 async def stream_chat(
     payload: ChatRequest,
-    session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> StreamingResponse:
-    print(f"[API] /stream received: query={payload.query!r}, session_id={payload.session_id}, input_mode={payload.input_mode}, text_only={payload.text_only}, selection={payload.selection}", flush=True)
     async def event_generator():
+        started_at = perf_counter()
+        pipeline = None
         # Send a first event before local model initialization. This keeps the
         # UI responsive during a cold start and proves that the SSE link works.
         yield StreamEvent(type="status", data={"text": "正在准备导览知识..."}).to_sse()
-        try:
-            pipeline = await build_pipeline(
-                session,
-                settings,
-                tts_voice_preset=payload.tts_voice,
-            )
-            async for event in pipeline.stream_chat(payload):
-                yield event.to_sse()
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Chat stream failed before completion")
-            yield StreamEvent(
-                type="error",
-                data={"message": "导览服务处理回答时发生错误，请稍后重试。"},
-            ).to_sse()
+        # FastAPI closes yield-dependencies before the response body is consumed,
+        # so the streaming response owns its session for the whole SSE lifecycle.
+        # The async context manager rolls back and checks the connection back in
+        # on normal completion, errors, and client disconnects/cancellation.
+        async with AsyncSessionLocal() as session:
+            try:
+                pipeline = await build_pipeline(
+                    session,
+                    settings,
+                    tts_voice_preset=payload.tts_voice,
+                )
+                async for event in pipeline.stream_chat(payload):
+                    yield event.to_sse()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Chat stream failed before completion")
+                try:
+                    await EvolutionSampleRecorder(session).record_failure(
+                        session_id=payload.session_id,
+                        raw_query=payload.query,
+                        latency_ms=int((perf_counter() - started_at) * 1000),
+                        retrieval_runtime=(
+                            {
+                                **pipeline._retrieval_runtime(),
+                                "path": "pipeline_error",
+                            }
+                            if pipeline is not None
+                            else None
+                        ),
+                        knowledge_epoch=(pipeline.evolution_policy.knowledge_epoch if pipeline is not None else None),
+                    )
+                except Exception:
+                    logger.exception("Dynamic evolution failure sample recording failed.")
+                yield StreamEvent(
+                    type="error",
+                    data={"message": "导览服务处理回答时发生错误，请稍后重试。"},
+                ).to_sse()
 
     return StreamingResponse(
         event_generator(),

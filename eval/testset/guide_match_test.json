@@ -1,0 +1,9 @@
+[
+  {"id":"gm-001","query":"灵山大佛在哪里","candidate":"灵山大佛在哪里","label":"reuse","poi_id":"13","candidate_poi_id":"13"},
+  {"id":"gm-002","query":"大佛在哪里呢","candidate":"灵山大佛在哪里","label":"reuse","poi_id":"13","candidate_poi_id":"13"},
+  {"id":"gm-003","query":"灵山大佛在哪里","candidate":"九龙灌浴在哪里","label":"distinct","poi_id":"13","candidate_poi_id":"15"},
+  {"id":"gm-004","query":"今天几点开门","candidate":"明天几点开门","label":"distinct"},
+  {"id":"gm-005","query":"大佛在哪里和半日路线怎么安排","candidate":"灵山大佛在哪里","label":"clarify","poi_id":"13","candidate_poi_id":"13"},
+  {"id":"gm-006","query":"大佛在哪里和半日路线怎么安排","candidate":"大佛在哪里","label":"clarify","poi_id":"13","candidate_poi_id":"13"},
+  {"id":"gm-007","query":"景区开放吗","candidate":"灵山大佛在哪里","label":"distinct"}
+]

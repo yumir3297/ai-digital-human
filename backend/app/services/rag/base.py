@@ -20,6 +20,7 @@ class RetrievalScope:
     source_entry_id: int | None = None
     subject_entry_id: int | None = None
     category: str | None = None
+    reject_cross_scope: bool = True
 
     def is_empty(self) -> bool:
         return self.source_entry_id is None and self.subject_entry_id is None and self.category is None

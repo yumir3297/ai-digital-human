@@ -25,6 +25,7 @@ from app.models.knowledge_workspace import (
 )
 from app.schemas.knowledge_workspace import PublicationSelection
 from app.services.data_import.chunker import KnowledgeChunker
+from app.services.data_import.chunker import ChunkingConfig
 from app.services.rag.embedder import BaseEmbedder
 from app.services.rag.vector_store import BaseVectorStore, MetadataValue, VectorStoreRecord
 
@@ -152,7 +153,9 @@ class KnowledgePublicationService:
     async def _prepare(
         self, items: list[tuple[PublicationItem, KnowledgeEntry, KnowledgeRevision]]
     ) -> tuple[list[VectorStoreRecord], list[KnowledgeChunk]]:
-        chunker = KnowledgeChunker()
+        state = await self.session.get(KnowledgeState, 1)
+        chunk_profile = state.index_profile if state is not None else "current"
+        chunker = KnowledgeChunker(ChunkingConfig.for_profile(chunk_profile))
         chunks: list[KnowledgeChunk] = []
         for item, entry, revision in items:
             if entry.withdrawn_at is not None:
@@ -287,10 +290,15 @@ class KnowledgePublicationService:
 
         self.session.add_all(chunks)
         state_update = await self.session.execute(
-            update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
+            update(KnowledgeState)
+            .where(KnowledgeState.id == 1)
+            .values(
+                epoch=KnowledgeState.epoch + 1,
+                index_generation=KnowledgeState.index_generation + 1,
+            )
         )
         if state_update.rowcount == 0:
-            self.session.add(KnowledgeState(id=1, epoch=2))
+            self.session.add(KnowledgeState(id=1, epoch=2, index_generation=2))
         job.state = "committing"
         await self.session.flush()
         job.state = "succeeded"

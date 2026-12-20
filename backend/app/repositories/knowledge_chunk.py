@@ -25,6 +25,18 @@ class KnowledgeChunkRepository:
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
+    async def list_published_entries(self) -> list[KnowledgeEntry]:
+        stmt = (
+            select(KnowledgeEntry)
+            .where(
+                KnowledgeEntry.published_revision_id.is_not(None),
+                KnowledgeEntry.withdrawn_at.is_(None),
+            )
+            .order_by(KnowledgeEntry.id.asc())
+        )
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())
+
     async def replace_all(self, chunks: list[KnowledgeChunk]) -> int:
         await self.session.execute(delete(KnowledgeChunk))
         self.session.add_all(chunks)

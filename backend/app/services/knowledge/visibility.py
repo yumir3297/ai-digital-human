@@ -18,6 +18,13 @@ class VisibilityService:
         epoch = result.scalar_one_or_none()
         return epoch if epoch is not None else 1
 
+    async def read_index_generation(self) -> int:
+        result = await self.session.execute(
+            select(KnowledgeState.index_generation).where(KnowledgeState.id == 1)
+        )
+        generation = result.scalar_one_or_none()
+        return generation if generation is not None else 1
+
     async def filter_published(self, references: list[tuple[int, str]]) -> set[tuple[int, str]]:
         if not references:
             return set()

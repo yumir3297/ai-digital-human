@@ -23,7 +23,8 @@ from app.repositories.knowledge import KnowledgeRepository
 from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.repositories.qa_cache import QACacheRepository
 from app.repositories.route import RouteRepository
-from app.services.data_import.chunker import KnowledgeChunker
+from app.services.data_import.chunker import ChunkingConfig, KnowledgeChunker
+from app.models.knowledge_workspace import KnowledgeState
 
 
 GENERIC_GUIDE_TITLES = {"讲解重点", "特色体验"}
@@ -248,7 +249,9 @@ class ProcessedDataImporter:
 
     async def _sync_knowledge_chunks(self) -> int:
         entries = await self.knowledge_repository.list_all()
-        chunks = KnowledgeChunker().build_chunks(entries)
+        state = await self.session.get(KnowledgeState, 1)
+        profile = state.index_profile if state is not None else "current"
+        chunks = KnowledgeChunker(ChunkingConfig.for_profile(profile)).build_chunks(entries)
         return await self.knowledge_chunk_repository.replace_all(chunks)
 
     async def _sync_faq_entries(self, payload: list[dict]) -> int:

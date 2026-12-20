@@ -28,6 +28,7 @@ class FAQMatchResult:
     is_hit: bool
     level: str = "none"
     entry: FAQEntry | None = None
+    matched_alias: str = ""
 
     @property
     def answer(self) -> str:
@@ -113,11 +114,25 @@ class FAQMatcher:
     def match_exact(self, query: str) -> FAQEntry | None:
         return self.exact_index.get(self._normalize(query))
 
-    def match_fuzzy(self, query: str) -> FAQEntry | None:
+    def match_fuzzy(
+        self,
+        query: str,
+        allowed_entry_ids: frozenset[str] | None = None,
+    ) -> FAQEntry | None:
+        # Fuzzy matching is only a typo/short-form fallback. It must stay inside
+        # the same trusted entity+intent domain as semantic matching; otherwise
+        # "灵山大佛开放时间" matches 大照壁/佛足坛 and restroom questions match a
+        # generic "在哪里" alias.
+        if allowed_entry_ids is None:
+            allowed_entry_ids = self.semantic_gate.decide(query).allowed_entry_ids
+        if not allowed_entry_ids:
+            return None
         normalized = self._normalize(query)
         best_score = 0.0
         best_entry: FAQEntry | None = None
         for entry in self.entries:
+            if entry.id not in allowed_entry_ids:
+                continue
             for alias in entry.aliases:
                 score = SequenceMatcher(None, normalized, self._normalize(alias)).ratio()
                 if score > best_score:
@@ -125,25 +140,49 @@ class FAQMatcher:
                     best_entry = entry
         return best_entry if best_score >= 0.72 else None
 
+    def _match_semantic_with_decision(
+        self,
+        query: str,
+        allowed_entry_ids: frozenset[str],
+    ) -> FAQSemanticMatch | None:
+        if self.semantic_index is None or not allowed_entry_ids:
+            return None
+        return self.semantic_index.match(query, allowed_entry_ids=allowed_entry_ids)
+
     def match_semantic(self, query: str, embedding_fn=None) -> FAQSemanticMatch | None:
         del embedding_fn
         if self.semantic_index is None:
             return None
         decision = self.semantic_gate.decide(query)
-        if not decision.allowed:
-            return None
-        return self.semantic_index.match(query, allowed_entry_ids=decision.allowed_entry_ids)
+        return self._match_semantic_with_decision(query, decision.allowed_entry_ids)
 
     def match(self, query: str, embedding_fn=None) -> FAQMatchResult:
         exact = self.match_exact(query)
         if exact:
-            return FAQMatchResult(is_hit=True, level="exact", entry=exact)
-        fuzzy = self.match_fuzzy(query)
+            alias = next(
+                (item for item in exact.aliases if self._normalize(item) == self._normalize(query)),
+                query,
+            )
+            return FAQMatchResult(is_hit=True, level="exact", entry=exact, matched_alias=alias)
+        decision = self.semantic_gate.decide(query)
+        if not decision.allowed:
+            return FAQMatchResult(is_hit=False)
+        fuzzy = self.match_fuzzy(query, allowed_entry_ids=decision.allowed_entry_ids)
         if fuzzy:
-            return FAQMatchResult(is_hit=True, level="fuzzy", entry=fuzzy)
-        semantic = self.match_semantic(query, embedding_fn)
+            alias = max(
+                fuzzy.aliases,
+                key=lambda item: SequenceMatcher(None, self._normalize(query), self._normalize(item)).ratio(),
+                default=query,
+            )
+            return FAQMatchResult(is_hit=True, level="fuzzy", entry=fuzzy, matched_alias=alias)
+        semantic = self._match_semantic_with_decision(query, decision.allowed_entry_ids)
         if semantic:
-            return FAQMatchResult(is_hit=True, level="semantic", entry=semantic.entry)
+            return FAQMatchResult(
+                is_hit=True,
+                level="semantic",
+                entry=semantic.entry,
+                matched_alias=semantic.alias,
+            )
         return FAQMatchResult(is_hit=False)
 
     @staticmethod

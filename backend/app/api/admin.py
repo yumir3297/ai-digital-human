@@ -48,6 +48,7 @@ from app.services.qa.runtime import get_runtime_faq_stats, reload_runtime_faq_ma
 from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
 from app.services.rag.embedder import SentenceTransformerEmbedder
 from app.services.rag.index_builder import RAGIndexBuilder
+from app.services.evolution.policy import EvolutionPolicyService
 from app.services.rag.vector_store import ChromaVectorStore
 from app.services.display_assets import DisplayAssetService
 from app.schemas.display_assets import TouristDisplaySettings
@@ -181,12 +182,15 @@ async def sync_processed_data(
 async def build_rag_index(
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
+    chunk_profile: Literal["current", "balanced"] | None = Query(default=None),
 ) -> RAGIndexBuildResponse:
+    runtime_policy = await EvolutionPolicyService(session).get_runtime_policy()
     report = await RAGIndexBuilder(
         KnowledgeChunkRepository(session),
         SentenceTransformerEmbedder(settings.embedding_model_name, cache_dir=settings.model_cache_root),
         ChromaVectorStore(settings.chroma_persist_root, settings.rag_collection_name),
         batch_size=settings.rag_index_batch_size,
+        chunk_profile=chunk_profile or runtime_policy.chunk_profile(),
     ).build()
 
     return RAGIndexBuildResponse(

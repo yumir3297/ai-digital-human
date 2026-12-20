@@ -7,7 +7,7 @@ from time import perf_counter
 from app.services.rag.base import BaseRAGService, RetrievalScope, RetrievedDocument
 from app.services.rag.embedder import BaseEmbedder
 from app.services.rag.query_rewriter import QueryRewriter
-from app.services.rag.reranker import Reranker
+from app.services.rag.reranker import RerankResult, Reranker
 from app.services.rag.reranker_gate import RerankerGate
 from app.services.rag.vector_store import BaseVectorStore
 
@@ -32,6 +32,7 @@ class VectorBackedRAGService(BaseRAGService):
         self.reranker = reranker
         self.fallback = fallback
         self.candidate_k = max(candidate_k, 1)
+        self.reranker_mode = "resilient"
         self.reranker_gate = reranker_gate or RerankerGate()
         self.visibility = visibility
         self.last_mode = "not_run"
@@ -39,6 +40,8 @@ class VectorBackedRAGService(BaseRAGService):
         self.last_vector_query_ms = 0.0
         self.last_rerank_ms = 0.0
         self.last_reranker_mode = "not_run"
+        self.last_fallback_used = False
+        self.last_fallback_reason = None
 
     async def retrieve(
         self,
@@ -51,6 +54,8 @@ class VectorBackedRAGService(BaseRAGService):
         self.last_vector_query_ms = 0.0
         self.last_rerank_ms = 0.0
         self.last_reranker_mode = "not_run"
+        self.last_fallback_used = False
+        self.last_fallback_reason = None
         normalized = normalized_query or self.query_rewriter.rewrite(query)
         try:
             if self.vector_store.count() == 0:
@@ -84,7 +89,12 @@ class VectorBackedRAGService(BaseRAGService):
         documents: list[RetrievedDocument] = []
         for result in candidates:
             meta = result.metadata
-            if scope is not None and scope.subject_entry_id is not None and not self._matches_subject(meta, scope.subject_entry_id):
+            if (
+                scope is not None
+                and scope.reject_cross_scope
+                and scope.subject_entry_id is not None
+                and not self._matches_subject(meta, scope.subject_entry_id)
+            ):
                 continue
             entry_id = meta.get("source_entry_id")
             revision_id = meta.get("revision_id")
@@ -111,12 +121,17 @@ class VectorBackedRAGService(BaseRAGService):
             and len(documents) < top_k
             and (self.visibility is not None or (scope is not None and scope.subject_entry_id is not None))
         ):
+            self.last_fallback_used = True
+            self.last_fallback_reason = "scope_or_visibility_gap"
             fallback_documents = await self.fallback.retrieve(
                 query,
                 normalized_query=normalized,
                 top_k=top_k,
                 scope=scope,
             )
+            for name in ("last_repository_query_ms", "last_rerank_ms", "last_reranker_mode"):
+                if hasattr(self.fallback, name):
+                    setattr(self, name, getattr(self.fallback, name))
             known = {(doc.entry_id, doc.revision_id) for doc in documents}
             documents.extend(
                 doc for doc in fallback_documents
@@ -129,7 +144,13 @@ class VectorBackedRAGService(BaseRAGService):
             top_k=top_k,
         )
         rerank_started_at = perf_counter()
-        if not decision.should_rerank:
+        if self.reranker_mode == "stable_order":
+            ranked = [
+                RerankResult(document=document, score=document.score)
+                for document in documents[:top_k]
+            ]
+            self.last_reranker_mode = "stable_order_policy"
+        elif not decision.should_rerank:
             ranked = Reranker().rerank(query, documents, top_k=top_k)
             self.last_reranker_mode = f"skipped:{decision.reason}"
         else:
@@ -151,7 +172,7 @@ class VectorBackedRAGService(BaseRAGService):
         for item in ranked:
             item.document.score = item.score
 
-        self.last_mode = "vector"
+        self.last_mode = "vector+fallback" if self.last_fallback_used else "vector"
         logger.info(
             "Vector RAG retrieved %s candidates in %.2fms after %.2fms embedding; "
             "reranker=%s returned %s documents in %.2fms.",
@@ -173,15 +194,21 @@ class VectorBackedRAGService(BaseRAGService):
         reason: str,
     ) -> list[RetrievedDocument]:
         self.last_mode = f"fallback:{reason}"
+        self.last_fallback_used = True
+        self.last_fallback_reason = reason
         logger.warning("Vector RAG unavailable (%s); using repository-backed fallback.", reason)
         if self.fallback is None:
             return []
-        return await self.fallback.retrieve(
+        documents = await self.fallback.retrieve(
             query,
             normalized_query=normalized_query,
             top_k=top_k,
             scope=scope,
         )
+        for name in ("last_repository_query_ms", "last_rerank_ms", "last_reranker_mode"):
+            if hasattr(self.fallback, name):
+                setattr(self, name, getattr(self.fallback, name))
+        return documents
 
     @staticmethod
     def _scope_to_where(scope: RetrievalScope | None) -> dict | None:
