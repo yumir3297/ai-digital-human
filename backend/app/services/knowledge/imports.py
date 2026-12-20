@@ -373,18 +373,25 @@ class KnowledgeImportService:
             if entry is not None:
                 locked_entries[entry_id] = entry
 
+        blocks_by_index: dict[int, DocumentBlock] = {}
         for index, section in enumerate(sections, start=1):
             content_hash = hashlib.sha256(section.content.encode("utf-8")).hexdigest()
             block = DocumentBlock(
                 id=str(uuid4()), document_version_id=version.id, block_index=index,
-                block_type="text", title=section.title, content=section.content,
+                block_type=section.content_type, title=section.title, content=section.content,
                 content_hash=content_hash,
                 locator_json=json.dumps({"page_start": section.page_start, "page_end": section.page_end,
                                          "section_path": section.section_path,
-                                         "extraction_method": section.extraction_method}, ensure_ascii=False),
+                                         "extraction_method": section.extraction_method,
+                                         **section.locator}, ensure_ascii=False),
             )
             self.session.add(block)
+            blocks_by_index[index] = block
+        await self.session.flush()
+
+        for index, section in enumerate(sections, start=1):
             identity = self._section_identity(section)
+            content_hash = hashlib.sha256(section.content.encode("utf-8")).hexdigest()
             previous_revision = previous_by_identity.get(identity)
             entry = (
                 locked_entries.get(previous_revision.knowledge_entry_id)
@@ -423,6 +430,8 @@ class KnowledgeImportService:
                         "section_identity": identity,
                         "stable_id": section.stable_id,
                         "extraction_method": section.extraction_method,
+                        "content_type": section.content_type,
+                        "source_locator": section.locator,
                     },
                     ensure_ascii=False,
                 ),
@@ -435,7 +444,7 @@ class KnowledgeImportService:
             self.session.add(revision)
             await self.session.flush()
             self.session.add(RevisionEvidence(id=str(uuid4()), revision_id=revision.id,
-                                              document_block_id=block.id, quote=section.content[:500]))
+                                              document_block_id=blocks_by_index[index].id, quote=section.content[:500]))
             if previous_revision is not None and entry.draft_revision_id not in {
                 None,
                 previous_revision.id,

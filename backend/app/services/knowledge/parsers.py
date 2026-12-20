@@ -52,6 +52,7 @@ class PDFTextParser(BaseDocumentParser):
                         page_start=index,
                         page_end=index,
                         section_path=f"第 {index} 页",
+                        locator={"page_start": index, "page_end": index},
                     )
                 )
         except AppError:
@@ -102,7 +103,14 @@ class DOCXKnowledgeParser(BaseDocumentParser):
             def flush():
                 if lines:
                     section_path = f"正文第 {start} 块"
-                    sections.append(ParsedSection(title=(title or section_path)[:200], content="\n".join(lines), section_path=section_path))
+                    sections.append(
+                        ParsedSection(
+                            title=(title or section_path)[:200],
+                            content="\n".join(lines),
+                            section_path=section_path,
+                            locator={"section_path": section_path, "block_start": start},
+                        )
+                    )
 
             for index, block in enumerate(document.iter_inner_content(), start=1):
                 if isinstance(block, Paragraph):
@@ -179,7 +187,7 @@ class XLSXKnowledgeParser(BaseDocumentParser):
                             title = cells[0] or f"{sheet.title} 第 {row_number} 行"
                             if len(sections) >= 2000:
                                 raise AppError("XLSX 数据行过多，请拆分文件后重试。", error_code="document_too_large", status_code=413)
-                            sections.append(ParsedSection(title=title[:200], content="\n".join(pairs), section_path=f"{sheet.title}!{row_number}"))
+                            sections.append(ParsedSection(title=title[:200], content="\n".join(pairs), section_path=f"{sheet.title}!{row_number}", content_type="table_row", locator={"sheet": sheet.title, "row_start": row_number, "row_end": row_number, "headers": headers}))
             finally:
                 workbook.close()
         except AppError:
@@ -218,6 +226,7 @@ class JSONKnowledgeParser(BaseDocumentParser):
                     content=content,
                     section_path=section_path or f"条目 {index}",
                     stable_id=stable_id,
+                    locator={"entry_index": index, "section_path": section_path or f"条目 {index}"},
                 )
             )
         if not sections:
