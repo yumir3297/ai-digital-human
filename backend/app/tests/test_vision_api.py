@@ -4,8 +4,9 @@ import asyncio
 
 from fastapi.testclient import TestClient
 
-from app.api.vision import get_vision_service
-from app.services.vision import BaseVisionService, VisionResult
+from app.api.vision import get_vision_service, get_cached_vision_service
+from app.core.config import Settings
+from app.services.vision import BaseVisionService, StubVisionService, VisionResult
 from main import app
 
 
@@ -41,12 +42,19 @@ def _post_vision(content=b"test-image", content_type="image/jpeg", params=None):
     headers = {}
     if content_type is not None:
         headers["Content-Type"] = content_type
-    return TestClient(app).post(
-        "/api/vision/analyze",
-        params=params or {},
-        content=content,
-        headers=headers,
-    )
+    had_override = get_vision_service in app.dependency_overrides
+    if not had_override:
+        app.dependency_overrides[get_vision_service] = lambda: StubVisionService()
+    try:
+        return TestClient(app).post(
+            "/api/vision/analyze",
+            params=params or {},
+            content=content,
+            headers=headers,
+        )
+    finally:
+        if not had_override:
+            app.dependency_overrides.pop(get_vision_service, None)
 
 
 def test_vision_analyze_api_returns_retrieval_query() -> None:
@@ -71,6 +79,37 @@ def test_vision_analyze_api_returns_retrieval_query() -> None:
     assert data["confidence"] == 0.88
     assert data["retrieval_query"].startswith("这张图是什么；")
     assert "灵山大佛" in data["retrieval_query"]
+
+
+def test_vision_unknown_provider_is_not_silently_replaced_with_stub() -> None:
+    settings = Settings(
+        vision_provider="deepseek",
+        vision_api_key="test-key",
+        vision_base_url="https://example.invalid/v1",
+        vision_model="deepseek-flash",
+    )
+    service = get_cached_vision_service(settings)
+    assert service.__class__.__name__ == "UnsupportedVisionService"
+    result = asyncio.run(service.analyze(b"fake-image"))
+    assert result.provider == "unsupported"
+    assert result.raw["configured_provider"] == "deepseek"
+
+
+def test_vision_unknown_provider_returns_service_unavailable_from_api() -> None:
+    settings = Settings(
+        vision_provider="deepseek",
+        vision_api_key="test-key",
+        vision_base_url="https://example.invalid/v1",
+        vision_model="deepseek-flash",
+    )
+    app.dependency_overrides[get_vision_service] = lambda: get_cached_vision_service(settings)
+    try:
+        response = _post_vision()
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert "不支持的图片识别 provider" in response.json()["detail"]
 
 
 def test_vision_analyze_api_rejects_empty_body() -> None:

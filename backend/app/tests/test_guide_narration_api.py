@@ -129,6 +129,31 @@ def test_narration_second_call_is_cached(monkeypatch) -> None:
     assert second.json()["cached"] is True
 
 
+def test_narration_cache_is_isolated_by_audience(monkeypatch) -> None:
+    """不同受众不能复用已经生成的讲解文本或音频。"""
+    pipeline = _FakePipeline()
+    calls = {"n": 0}
+    original = pipeline.stream_chat
+
+    async def counting(payload):
+        calls["n"] += 1
+        async for event in original(payload):
+            yield event
+
+    pipeline.stream_chat = counting
+    client = _build_client(monkeypatch, pipeline=pipeline)
+
+    adult = client.post("/api/guide/narration", json={"attraction": "灵山大佛", "audience": "adult"})
+    child = client.post("/api/guide/narration", json={"attraction": "灵山大佛", "audience": "child"})
+    child_again = client.post("/api/guide/narration", json={"attraction": "灵山大佛", "audience": "child"})
+
+    assert adult.status_code == child.status_code == child_again.status_code == 200
+    assert calls["n"] == 2
+    assert adult.json()["cached"] is False
+    assert child.json()["cached"] is False
+    assert child_again.json()["cached"] is True
+
+
 def test_narration_degrades_without_5xx_on_pipeline_failure(monkeypatch) -> None:
     client = _build_client(monkeypatch, fail_build=True)
     response = client.post("/api/guide/narration", json={"attraction": "灵山大佛"})

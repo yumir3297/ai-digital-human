@@ -15,19 +15,25 @@ router = APIRouter()
 
 
 def get_asr_service(settings: Settings = Depends(get_settings)) -> BaseASRService:
-    if settings.asr_provider == "local_sensevoice":
+    provider = settings.asr_provider.strip().lower()
+    if provider == "local_sensevoice":
         from app.services.asr.local_sensevoice import LocalSenseVoiceASRService
 
         return LocalSenseVoiceASRService(settings=settings)
-    if settings.asr_provider == "bailian":
+    if provider == "bailian":
         from app.services.asr.bailian import BailianASRService
 
         return BailianASRService(settings=settings)
-    if settings.asr_provider == "qwen":
+    if provider == "qwen":
         from app.services.asr.qwen import QwenASRService
 
         return QwenASRService(settings=settings)
-    return StubASRService()
+    if provider == "stub":
+        return StubASRService()
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail=f"不支持的 ASR provider: {settings.asr_provider}",
+    )
 
 
 @router.post("/transcribe")

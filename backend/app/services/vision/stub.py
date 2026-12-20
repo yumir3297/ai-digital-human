@@ -34,3 +34,30 @@ class StubVisionService(BaseVisionService):
                 "mime_type": mime_type,
             },
         )
+
+
+class UnsupportedVisionService(BaseVisionService):
+    """Explicit configuration failure; never presents itself as a real model."""
+
+    def __init__(self, provider: str) -> None:
+        self.provider_name = provider
+
+    async def analyze(
+        self,
+        content: bytes,
+        *,
+        filename: str | None = None,
+        mime_type: str | None = None,
+        prompt: str | None = None,
+    ) -> VisionResult:
+        return VisionResult(
+            scene_summary=f"不支持的图片识别 provider：{self.provider_name}。",
+            confidence=0.0,
+            provider="unsupported",
+            raw={
+                "configured_provider": self.provider_name,
+                "filename": filename,
+                "mime_type": mime_type,
+                "error": "unsupported_provider",
+            },
+        )

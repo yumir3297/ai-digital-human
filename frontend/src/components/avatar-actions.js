@@ -175,17 +175,150 @@ const NEGATIVE_SPEECH_PATTERN = /不能|不可以|禁止|不允许|无法|没有
 const SCENIC_SPEECH_PATTERN = /景点|风景|景色|大佛|梵宫|坛城|花海|太湖|建筑|雕塑|广场|寺|湖|山/;
 
 /**
+ * 讲解动作的语义规则元数据。
+ *
+ * 规则按 priority 从高到低评估：否定语义必须最先判断，避免“不要往左走”被
+ * 方向规则误判成指向动作。source/reason/matchedTerms 字段用于解释每次决策。
+ */
+export const AVATAR_SPEAKING_RULES = Object.freeze({
+  negation: Object.freeze({
+    id: "negation",
+    source: "negation",
+    action: "speaking_disagree",
+    reason: "negative_semantics",
+    priority: 100,
+    pattern: NEGATIVE_SPEECH_PATTERN,
+  }),
+  route: Object.freeze({
+    id: "route",
+    source: "route",
+    action: "speaking_point",
+    reason: "route_direction",
+    priority: 80,
+    pattern: DIRECTION_SPEECH_PATTERN,
+  }),
+  scenic: Object.freeze({
+    id: "scenic",
+    source: "scenic",
+    action: "speaking_observe",
+    reason: "scenic_observation",
+    priority: 40,
+    pattern: SCENIC_SPEECH_PATTERN,
+    threshold: 0.28,
+  }),
+  default: Object.freeze({
+    id: "default",
+    source: "default",
+    action: "speaking_nod",
+    reason: "speaking_nod_roll",
+    priority: 10,
+    threshold: 0.2,
+  }),
+});
+
+function normalizeSpeechText(text) {
+  return typeof text === "string" ? text.trim() : "";
+}
+
+function collectMatchedTerms(sentence, pattern) {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const matches = sentence.match(new RegExp(pattern.source, flags)) || [];
+  return [...new Set(matches)];
+}
+
+function decision(action, reason, matchedTerms, source) {
+  return { action, reason, matchedTerms, source };
+}
+
+/**
+ * 确定性路线语义匹配。
+ *
+ * 不依赖 Math.random 或时间，同样输入始终返回同一结果。
+ * 否定语义优先于路线指向；只有路线规则命中时才返回 speaking_point。
+ * 返回值固定包含 action / reason / matchedTerms / source。
+ */
+export function matchRouteAction(text) {
+  const sentence = normalizeSpeechText(text);
+  if (!sentence) {
+    return decision("", "empty_text", [], "none");
+  }
+
+  const negativeTerms = collectMatchedTerms(sentence, NEGATIVE_SPEECH_PATTERN);
+  const routeTerms = collectMatchedTerms(sentence, DIRECTION_SPEECH_PATTERN);
+  if (negativeTerms.length) {
+    return decision(
+      AVATAR_SPEAKING_RULES.negation.action,
+      routeTerms.length ? "negation_overrides_route" : AVATAR_SPEAKING_RULES.negation.reason,
+      negativeTerms,
+      AVATAR_SPEAKING_RULES.negation.source,
+    );
+  }
+  if (routeTerms.length) {
+    return decision(
+      AVATAR_SPEAKING_RULES.route.action,
+      AVATAR_SPEAKING_RULES.route.reason,
+      routeTerms,
+      AVATAR_SPEAKING_RULES.route.source,
+    );
+  }
+  return decision("", "no_match", [], "none");
+}
+
+/**
+ * 现有随机讲解手势规则的完整决策版本，便于记录动作请求来源与命中词。
+ * 保持与旧 selectSpeakingAction 相同的优先级、阈值和返回值语义。
+ */
+export function resolveSpeakingActionDetailed(text, randomValue = Math.random()) {
+  const sentence = normalizeSpeechText(text);
+  if (!sentence) {
+    return decision("", "empty_text", [], "none");
+  }
+
+  const negativeTerms = collectMatchedTerms(sentence, NEGATIVE_SPEECH_PATTERN);
+  if (negativeTerms.length) {
+    return decision(
+      AVATAR_SPEAKING_RULES.negation.action,
+      AVATAR_SPEAKING_RULES.negation.reason,
+      negativeTerms,
+      AVATAR_SPEAKING_RULES.negation.source,
+    );
+  }
+  const routeTerms = collectMatchedTerms(sentence, DIRECTION_SPEECH_PATTERN);
+  if (routeTerms.length) {
+    return decision(
+      AVATAR_SPEAKING_RULES.route.action,
+      AVATAR_SPEAKING_RULES.route.reason,
+      routeTerms,
+      AVATAR_SPEAKING_RULES.route.source,
+    );
+  }
+  const scenicTerms = collectMatchedTerms(sentence, SCENIC_SPEECH_PATTERN);
+  if (scenicTerms.length && randomValue < AVATAR_SPEAKING_RULES.scenic.threshold) {
+    return decision(
+      AVATAR_SPEAKING_RULES.scenic.action,
+      AVATAR_SPEAKING_RULES.scenic.reason,
+      scenicTerms,
+      AVATAR_SPEAKING_RULES.scenic.source,
+    );
+  }
+  if (randomValue < AVATAR_SPEAKING_RULES.default.threshold) {
+    return decision(
+      AVATAR_SPEAKING_RULES.default.action,
+      AVATAR_SPEAKING_RULES.default.reason,
+      [],
+      AVATAR_SPEAKING_RULES.default.source,
+    );
+  }
+  return decision("", "no_action_roll", [], AVATAR_SPEAKING_RULES.default.source);
+}
+
+/**
  * 在句子开始时选择一次低频讲解手势。
  * 方向与否定语义优先；普通讲解大多数时候不触发离散动作，继续使用自然身体运动。
+ * 返回值保持为动作名字符串（未命中为空字符串），与既有调用方兼容。
  */
 export function selectSpeakingAction(text, randomValue = Math.random()) {
-  const sentence = typeof text === "string" ? text.trim() : "";
-  if (!sentence) return "";
-  if (NEGATIVE_SPEECH_PATTERN.test(sentence)) return "speaking_disagree";
-  if (DIRECTION_SPEECH_PATTERN.test(sentence)) return "speaking_point";
-  if (SCENIC_SPEECH_PATTERN.test(sentence) && randomValue < 0.28) return "speaking_observe";
-  if (randomValue < 0.2) return "speaking_nod";
-  return "";
+  return resolveSpeakingActionDetailed(text, randomValue).action;
 }
 
 export const ACTION_BONE_MAP = Object.freeze({

@@ -20,9 +20,13 @@
         <div v-if="!activeTool" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
       </aside>
       <section class="guide-scene" aria-label="数字人导游">
-        <div class="scene-heading"><h1>{{ avatarDisplayName }}</h1><span>{{ touristSettings.guide_subtitle }}</span></div>
+        <div class="scene-heading">
+          <h1>{{ avatarDisplayName }}</h1>
+          <span>{{ touristSettings.guide_subtitle }}</span>
+          <span :class="['mode-pill', { 'is-demo': isDemoMode }]" :title="modeDescription">{{ modeBadgeLabel }}</span>
+        </div>
         <div class="avatar-stage">
-          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="avatarState === 'speaking' || avatarState === 'happy'" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="activeAudioSegments > 0" :viseme-timeline="visemeTimeline" :avatar-state="avatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" />
+          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="avatarState === 'speaking' || avatarState === 'happy'" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="speechSyncSignalActive" :viseme-timeline="visemeTimeline" :avatar-state="avatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :cancel-key="cancelActionKey" :deterministic="isDemoMode" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @action-start="handleAvatarActionStart" @action-end="handleAvatarActionEnd" @action-error="handleAvatarActionError" />
           <AvatarDisplay v-else :state="avatarState" :emotion="avatar.currentEmotion.value" />
           <div v-if="activeSubtitle" class="avatar-subtitle" aria-hidden="true">
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
@@ -70,12 +74,12 @@
           <form v-show="textInputExpanded" class="query-form" @submit.prevent="handleSubmit">
             <label for="tourist-query" class="sr-only">向数字人导游提问</label>
             <textarea ref="queryInputRef" id="tourist-query" v-model="query" class="input-field" rows="2" :placeholder="voiceMode ? '正在录音，点击下方结束语音…' : '输入问题或游览计划…'" :disabled="chatStore.streaming || voiceMode || transcribing" @keydown.enter.exact.prevent="handleSubmit" autocomplete="off" name="tourist-query"></textarea>
-            <button v-if="chatStore.streaming" type="button" class="send-btn stop-btn" aria-label="停止回答" @click="chatStore.stopOutput()"><span class="stop-square"></span></button>
+            <button v-if="chatStore.streaming" type="button" class="send-btn stop-btn" aria-label="停止回答" @click="handleStopOutput"><span class="stop-square"></span></button>
             <button v-else type="submit" class="send-btn" :disabled="!query.trim() || voiceMode || transcribing || speechListening || isRecording" aria-label="发送问题"><GuideIcon name="send" /></button>
           </form>
           <div class="composer-actions">
             <button type="button" class="image-btn" :disabled="inputBusy" @click="toggleVisionPanel"><GuideIcon name="camera" /><span>拍照识景</span></button>
-            <button v-if="chatStore.streaming || audioPlayer.isPlaying.value" type="button" class="voice-primary stop-primary" @click="chatStore.stopOutput()"><span class="stop-square"></span><span>停止讲解</span></button>
+            <button v-if="chatStore.streaming || audioPlayer.isPlaying.value" type="button" class="voice-primary stop-primary" @click="handleStopOutput"><span class="stop-square"></span><span>停止讲解</span></button>
             <button v-else type="button" class="voice-primary" :class="{ recording: speechListening || isRecording }" :disabled="transcribing || !voiceSupported" @click="toggleRecording"><GuideIcon name="mic" /><span>{{ transcribing ? '正在识别…' : voiceMode || speechListening || isRecording ? '结束语音' : '语音提问' }}</span></button>
             <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
           </div>
@@ -85,6 +89,55 @@
       <aside class="narration-rail" aria-label="讲解辅助">
         <div class="rail-heading"><h2>讲解</h2><p>按你的需要调整讲解方式</p></div>
         <label class="explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
+        <div class="avatar-live-card" role="status" aria-live="polite">
+          <div class="avatar-live-head">
+            <strong>数字人现场状态</strong>
+            <span :class="['avatar-live-badge', `is-${avatarActionStatus.tone}`]">{{ avatarActionStatus.label }}</span>
+          </div>
+          <dl class="avatar-live-grid">
+            <div>
+              <dt>运行模式</dt>
+              <dd :title="modeDescription">{{ modeBadgeLabel }}</dd>
+            </div>
+            <div>
+              <dt>数字人状态</dt>
+              <dd>{{ avatarStateLabel }}</dd>
+            </div>
+            <div>
+              <dt>当前表情</dt>
+              <dd>{{ avatarEmotionDisplay }}</dd>
+            </div>
+            <div>
+              <dt>当前动作</dt>
+              <dd>{{ currentActionDisplay }}</dd>
+            </div>
+            <div v-if="displayedActionReason">
+              <dt>触发原因</dt>
+              <dd :title="displayedActionReasonRaw || undefined">{{ displayedActionReason }}</dd>
+            </div>
+            <div v-if="displayedActionTerms">
+              <dt>命中词</dt>
+              <dd>{{ displayedActionTerms }}</dd>
+            </div>
+            <div>
+              <dt>音频播放</dt>
+              <dd>{{ audioPlaybackStatus }}</dd>
+            </div>
+            <div>
+              <dt>口型信号</dt>
+              <dd>{{ speechSyncSignalLabel }}</dd>
+            </div>
+            <div>
+              <dt>回答来源</dt>
+              <dd :title="currentAnswerSourceSummary || undefined">{{ currentAnswerSourceLabel }}</dd>
+            </div>
+          </dl>
+          <p class="avatar-live-note">口型信号仅表示同步信号已传入，不代表已检测到嘴部实际运动。</p>
+          <p class="avatar-live-mode-note">{{ modeDescription }}</p>
+          <p v-if="avatarError" class="avatar-live-error" role="alert">3D 形象不可用，已降级为简化形象；仍可继续提问并查看文字回答。</p>
+          <p v-else-if="avatarActionError" class="avatar-live-error" role="alert">{{ avatarActionError }}</p>
+          <p v-else-if="pendingAvatarAction" class="avatar-live-pending">已请求「{{ pendingAvatarAction.label }}」，等待动作真正开始播放…</p>
+        </div>
         <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
         <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }}</p>
         <button id="text-panel-trigger" type="button" class="text-panel-trigger" :aria-expanded="textExpanded" @click="toggleTextPanel"><GuideIcon name="book" />文字记录与资料<span>{{ chatStore.messages.length > 1 ? chatStore.messages.length - 1 : '' }}</span><GuideIcon name="chevron" /></button>
@@ -106,7 +159,7 @@
             <div v-else class="msg-bubble">{{ message.content }}</div>
             <div v-if="message.role === 'assistant' && !message.isWelcome && message.content && !chatStore.streaming" class="answer-feedback" aria-label="回答评价">
               <span>这条讲解有帮助吗？</span>
-              <button type="button" :class="{ active: message.feedbackRating === 'positive' }" :disabled="message.feedbackSubmitting" @click="chatStore.submitFeedback(message, 'positive')">有帮助</button>
+              <button type="button" :class="{ active: message.feedbackRating === 'positive' }" :disabled="message.feedbackSubmitting" @click="handlePositiveFeedback(message)">有帮助</button>
               <button type="button" :class="{ active: message.feedbackPendingRating === 'negative' || message.feedbackRating === 'negative' }" :disabled="message.feedbackSubmitting" @click="message.feedbackPendingRating = message.feedbackPendingRating === 'negative' ? null : 'negative'">需改进</button>
               <div v-if="message.feedbackPendingRating === 'negative'" class="feedback-reasons">
                 <span>请选择原因：</span>
@@ -122,7 +175,7 @@
             <button v-for="item in chatStore.followups" :key="item.query" type="button" :disabled="chatStore.streaming" @click="handleFollowup(item.query)">{{ item.label }}</button>
           </div>
           <div v-if="chatStore.userStopped && !chatStore.streaming" class="stop-notice" role="status">已停止输出</div>
-          <div v-if="chatStore.errorMessage && !chatStore.streaming" class="error-notice" role="alert"><span>{{ chatStore.errorMessage }}</span><button type="button" class="retry-btn" @click="chatStore.retryLastMessage()">重新尝试</button></div>
+          <div v-if="chatStore.errorMessage && !chatStore.streaming" class="error-notice" role="alert"><span>{{ chatStore.errorMessage }}</span><button type="button" class="retry-btn" @click="handleRetryLastMessage">重新尝试</button></div>
         </div>
         <div id="source-log" role="tabpanel" aria-label="参考资料" :class="['side-card-body', { hidden: activeTab !== 'source' }]">
           <ul class="source-list" v-if="chatStore.sources.length">
@@ -264,6 +317,7 @@ import { useInteractionStore } from "../../stores/interaction";
 
 const router = useRouter();
 const route = useRoute();
+const isDemoMode = computed(() => String(route.query.demo ?? "") === "1");
 const feedbackReasons = [
   { value: "accuracy", label: "内容不准确" },
   { value: "detail", label: "信息不够" },
@@ -319,12 +373,56 @@ const {
   abort: abortSpeechRecognition,
   dismissHint: dismissBrowserHint,
 } = useSpeechRecognition();
-const avatar = useAvatar();
+const avatar = useAvatar({ deterministic: isDemoMode.value });
 const { weather, scenicColor, displayText: weatherCaption, colorLabel: weatherColorLabel, startPolling: startWeather, stopPolling: stopWeather } = useWeather();
 const audioPlayer = useAudioPlayer();
 const avatarState = avatar.currentState;
 const avatarError = ref(false);
 const avatarLoaded = ref(false);
+// 诚实状态卡：动作“播放中”只由 ThreeAvatar 的真实 action-start 事件点亮。
+const activeAvatarAction = ref(null);
+const pendingAvatarAction = ref(null);
+const avatarActionError = ref("");
+const cancelActionKey = ref(0);
+let pendingAvatarActionTimer = null;
+let streamingIdleTimer = null;
+let pendingPraise = null;
+const ACTION_LABELS = {
+  two_hand_wave: "双手挥手欢迎",
+  welcome_invite: "侧身请进",
+  look_around: "抬手观察风景",
+  agree: "点头同意",
+  praise: "大拇指称赞",
+  lean_in: "侧耳倾听",
+  think: "思考",
+  think_observe: "思考时观察环境",
+  speaking_point: "讲解时指引方向",
+  speaking_disagree: "讲解时提示否定",
+  speaking_observe: "讲解时观察景点",
+  speaking_nod: "讲解时轻点头",
+};
+const ACTION_REASON_LABELS = {
+  negative_semantics: "否定语义",
+  negation_overrides_route: "否定语义优先于路线",
+  route_direction: "路线方向规则",
+  scenic_observation: "景点语义规则",
+  speaking_nod_roll: "讲解随机手势",
+  payload_action: "讲解事件指定",
+  explicit_request: "显式请求",
+};
+const AVATAR_EMOTION_LABELS = {
+  neutral: "自然平静",
+  happy: "亲切微笑",
+  relaxed: "放松平和",
+  apology: "安抚歉意",
+  angry: "严肃提醒",
+  sad: "低落共情",
+  surprised: "惊讶",
+};
+const modeBadgeLabel = computed(() => (isDemoMode.value ? "演示编排" : "真实问答"));
+const modeDescription = computed(() => (isDemoMode.value
+  ? "演示编排：回答仍来自真实后端问答，动作由 ?demo=1 规则确定性选择，不预置回答内容。"
+  : "真实问答：回答、表情与动作均来自当前实时交互。"));
 
 const GUIDE_STYLE_STORAGE_KEY = "a5-pending-guide-style-v1";
 const avatarConfig = ref({ modelKey: DEFAULT_AVATAR_PRESET, voiceType: "gentle-female" });
@@ -373,6 +471,7 @@ const speechElapsedMs = ref(0);
 const speechDurationMs = ref(0);
 const visemeTimeline = ref(null);
 const activeAudioSegments = ref(0);
+const speechSyncSignalActive = computed(() => activeAudioSegments.value > 0);
 // 字幕同步：按播放进度定位当前句与当前字（后端 word_timeline + speechElapsedMs）
 const activeSubtitle = computed(() => {
   const words = chatStore.subtitleWords;
@@ -419,7 +518,7 @@ function handleHotline(type) {
   activeTab.value = "chat"
   const h = touristSettings.value.hotlines.find((hotline) => hotline.id === type && hotline.enabled)
   if (!h) return
-  chatStore.messages.push({ role: 'assistant', content: `【${h.label}】请拨打景区服务热线：${h.number}` })
+  chatStore.messages.push({ role: 'assistant', content: `【${h.label}】请拨打景区服务热线：${h.number}`, isLocalNotice: true })
 }
 
 function closeVisionPanel() {
@@ -440,7 +539,7 @@ async function toggleCamera() {
   }
   const started = await startCamera()
   if (started) {
-    avatar.triggerAction("look_around")
+    requestAvatarAction("look_around", "打开摄像头")
   }
 }
 
@@ -517,6 +616,120 @@ const replyStatusText = computed(() => {
   if (avatarState.value === 'thinking') return '思考中';
   return '等待提问';
 });
+
+const AVATAR_STATE_LABELS = {
+  idle: "待机",
+  listening: "聆听中",
+  thinking: "思考中",
+  speaking: "讲解中",
+  happy: "开心",
+  apology: "致歉安抚",
+  guide: "导览中",
+};
+const avatarStateLabel = computed(() => AVATAR_STATE_LABELS[avatarState.value] || "未知状态");
+const avatarEmotionDisplay = computed(() => {
+  const emotion = avatar.currentEmotion.value || "neutral";
+  return AVATAR_EMOTION_LABELS[emotion] || emotion;
+});
+const avatarActionStatus = computed(() => {
+  if (avatarError.value) return { key: "unavailable", label: "形象降级", tone: "danger" };
+  if (activeAvatarAction.value) return { key: "playing", label: "动作播放中", tone: "active" };
+  if (pendingAvatarAction.value) return { key: "pending", label: "等待动作开始", tone: "pending" };
+  if (avatarActionError.value) return { key: "error", label: "动作请求失败", tone: "danger" };
+  return { key: "idle", label: "待机中", tone: "idle" };
+});
+const currentActionDisplay = computed(() => {
+  const active = activeAvatarAction.value;
+  if (active) return active.label || active.name;
+  if (pendingAvatarAction.value) return "尚未开始播放";
+  return "未播放动作";
+});
+const displayedActionReason = computed(() => {
+  const action = activeAvatarAction.value || pendingAvatarAction.value;
+  return action?.reason || "";
+});
+const displayedActionReasonRaw = computed(() => {
+  const action = activeAvatarAction.value || pendingAvatarAction.value;
+  return action?.rawReason || "";
+});
+const displayedActionTerms = computed(() => {
+  const action = activeAvatarAction.value || pendingAvatarAction.value;
+  const terms = action?.matchedTerms;
+  return Array.isArray(terms) && terms.length ? terms.join("、") : "";
+});
+const audioActuallyPlaying = computed(() =>
+  audioPlayer.isPlaying.value
+  && (audioPlayer.mouthAnalysisActive.value || audioPlayer.isPCMStreaming.value),
+);
+const audioPlaybackStatus = computed(() => {
+  if (chatStore.voiceFallback && !audioActuallyPlaying.value) return "语音不可用，仅文字回答";
+  if (audioActuallyPlaying.value) {
+    return audioPlayer.isPCMStreaming.value ? "播放中（流式音频）" : "播放中";
+  }
+  if (audioPlayer.isPlaying.value) return "音频准备中（尚未确认播放）";
+  if (chatStore.streaming) return "等待音频";
+  if (chatStore.userStopped) return "已停止";
+  return "未播放";
+});
+const speechSyncSignalLabel = computed(() => {
+  if (!speechSyncSignalActive.value) return "未激活";
+  return avatarError.value ? "信号已激活（3D 形象不可用）" : "信号已激活";
+});
+const hasCurrentAnswerMessage = computed(() => {
+  const latest = chatStore.messages[chatStore.messages.length - 1];
+  return Boolean(
+    latest
+    && latest.role === "assistant"
+    && !latest.isWelcome
+    && !latest.isLocalNotice,
+  );
+});
+const currentAnswerSources = computed(() => {
+  if (!hasCurrentAnswerMessage.value) return [];
+  return Array.isArray(chatStore.sources) ? chatStore.sources : [];
+});
+const currentAnswerSourceLabel = computed(() => {
+  if (!hasCurrentAnswerMessage.value) return "暂无当前回答";
+  return `${currentAnswerSources.value.length} 条（仅当前回答）`;
+});
+const currentAnswerSourceSummary = computed(() =>
+  currentAnswerSources.value
+    .map((item) => item?.title || item?.source || "")
+    .filter(Boolean)
+    .join("、"),
+);
+const isNarrationActive = computed(
+  () => chatStore.streaming || audioPlayer.isPlaying.value || activeAudioSegments.value > 0,
+);
+watch(isNarrationActive, () => flushPendingPraise(), { flush: "post" });
+watch(activeAvatarAction, () => flushPendingPraise(), { flush: "post" });
+watch(isDemoMode, (enabled) => {
+  avatar.setDeterministicMode(enabled);
+  clearPendingAvatarAction();
+});
+watch(
+  () => avatar.actionKey.value,
+  () => {
+    const action = avatar.currentAction.value;
+    if (!action) return;
+    const request = avatar.actionRequest.value;
+    if (request && request.action === action && request.roundId === avatar.roundId.value) {
+      noteAvatarActionRequestFromRequest(request);
+      return;
+    }
+    if (pendingAvatarAction.value?.name === action) return;
+    setPendingAvatarAction({
+      name: action,
+      label: ACTION_LABELS[action] || action,
+      reason: "",
+      rawReason: "",
+      matchedTerms: [],
+      source: "",
+      roundId: avatar.roundId.value,
+      requestId: null,
+    });
+  },
+);
 
 const explanationLevelLabel = computed(() => ({
   child: "亲子游",
@@ -607,8 +820,12 @@ watch(
 watch(
   () => chatStore.streaming,
   (streaming) => {
+    clearStreamingIdleTimer();
     if (!streaming && activeAudioSegments.value === 0) {
-      setTimeout(() => {
+      const targetRoundId = avatar.roundId.value;
+      streamingIdleTimer = window.setTimeout(() => {
+        streamingIdleTimer = null;
+        if (avatar.roundId.value !== targetRoundId) return;
         if (
           activeAudioSegments.value === 0
           && (avatar.currentState.value === "speaking" || avatar.currentState.value === "thinking")
@@ -676,19 +893,24 @@ onMounted(() => {
           content: greeting,
           isWelcome: true,
         });
-        avatar.triggerAction("welcome_invite");
+        requestAvatarAction("two_hand_wave", "欢迎问候");
         // 使用百炼预生成的欢迎语音频
         try {
           const audio = await fetchWelcomeAudio();
           if (!pageActive || chatStore.streaming || chatStore.messages.length !== 1) return;
           if (audio && audio.base64_audio) {
+            const greetingRoundId = avatar.roundId.value;
             avatar.setState("speaking");
             audioPlayer.enqueue(
               audio.base64_audio,
               audio.duration_ms || greeting.length * 200,
-              () => { avatar.setState("idle"); },
+              () => {
+                if (avatar.roundId.value !== greetingRoundId) return;
+                avatar.setState("idle");
+              },
               "", // no text fallback — use the pre-generated audio only
               (progress, elapsedMs, durationMs, timeline) => {
+                if (avatar.roundId.value !== greetingRoundId) return;
                 speechProgress.value = progress;
                 speechElapsedMs.value = elapsedMs;
                 speechDurationMs.value = durationMs;
@@ -713,14 +935,19 @@ onBeforeUnmount(() => {
   if (greetingTimer) {
     window.clearTimeout(greetingTimer);
   }
+  cancelPendingPraise();
+  clearPendingAvatarAction();
+  clearStreamingIdleTimer();
   try { chatStore.stopOutput(); } catch {}
   try { audioPlayer.stop(); } catch {}
+  resetSpeechPlaybackState();
   try { abortSpeechRecognition(); } catch {}
   if (isRecording.value) {
     try { stopRecording(); } catch {}
   }
   try { revokeVisionPreview(); } catch {}
   try { avatar.setState("idle"); } catch {}
+  try { avatar.dispose(); } catch {}
   try { stopWeather(); } catch {}
 });
 
@@ -737,9 +964,152 @@ function handleSubmit() {
   } : {});
 }
 
+function clearPendingAvatarAction() {
+  pendingAvatarAction.value = null;
+  if (pendingAvatarActionTimer !== null) {
+    window.clearTimeout(pendingAvatarActionTimer);
+    pendingAvatarActionTimer = null;
+  }
+}
+
+function clearStreamingIdleTimer() {
+  if (streamingIdleTimer !== null) {
+    window.clearTimeout(streamingIdleTimer);
+    streamingIdleTimer = null;
+  }
+}
+
+function setPendingAvatarAction(meta) {
+  clearPendingAvatarAction();
+  pendingAvatarAction.value = meta;
+  pendingAvatarActionTimer = window.setTimeout(() => {
+    if (pendingAvatarAction.value === meta) {
+      pendingAvatarAction.value = null;
+    }
+    pendingAvatarActionTimer = null;
+  }, 5000);
+}
+
+function formatActionReason(reason) {
+  if (typeof reason !== "string" || !reason.trim()) return "";
+  return ACTION_REASON_LABELS[reason] || reason;
+}
+
+function actionMetaFromRequest(request) {
+  const matchedTerms = Array.isArray(request.matchedTerms)
+    ? request.matchedTerms.filter((term) => typeof term === "string" && term.trim())
+    : [];
+  return {
+    name: request.action,
+    label: ACTION_LABELS[request.action] || request.action,
+    reason: formatActionReason(request.reason),
+    rawReason: request.reason || "",
+    matchedTerms,
+    source: request.source || "",
+    roundId: request.roundId ?? avatar.roundId.value,
+    requestId: request.requestId ?? null,
+  };
+}
+
+function noteAvatarActionRequestFromRequest(request) {
+  if (!request || typeof request.action !== "string" || !request.action) return;
+  if (
+    pendingAvatarAction.value?.requestId === request.requestId
+    && pendingAvatarAction.value?.name === request.action
+  ) {
+    return;
+  }
+  setPendingAvatarAction(actionMetaFromRequest(request));
+}
+
+function requestAvatarAction(action, reason = "", options = {}) {
+  if (typeof action !== "string" || !action.trim() || avatarError.value) return false;
+  const name = action.trim();
+  avatarActionError.value = "";
+  try {
+    const request = avatar.triggerAction(name, {
+      source: options.source || "tourist_action",
+      reason: reason || options.reason || "explicit_request",
+      matchedTerms: options.matchedTerms || [],
+      roundId: Number.isInteger(options.roundId) ? options.roundId : avatar.roundId.value,
+    });
+    if (!request) return false;
+    noteAvatarActionRequestFromRequest(request);
+    return true;
+  } catch {
+    clearPendingAvatarAction();
+    avatarActionError.value = `动作「${ACTION_LABELS[name] || name}」请求失败，已跳过该动作。`;
+    return false;
+  }
+}
+
+function handleAvatarActionStart(payload = {}) {
+  avatar.handleActionLifecycle("action-start", payload);
+  const name = typeof payload.action === "string" ? payload.action : "";
+  if (!name) return;
+  const currentRoundId = avatar.roundId.value;
+  const pending = pendingAvatarAction.value
+    && pendingAvatarAction.value.name === name
+    && (pendingAvatarAction.value.roundId == null || pendingAvatarAction.value.roundId === currentRoundId)
+    ? pendingAvatarAction.value
+    : null;
+  const request = avatar.actionRequest.value;
+  const matchedRequest = !pending
+    && request
+    && request.action === name
+    && request.roundId === currentRoundId
+    ? request
+    : null;
+  const meta = pending || (matchedRequest ? actionMetaFromRequest(matchedRequest) : null);
+  activeAvatarAction.value = {
+    name,
+    label: payload.label || meta?.label || ACTION_LABELS[name] || name,
+    reason: meta?.reason || "",
+    rawReason: meta?.rawReason || "",
+    matchedTerms: meta?.matchedTerms || [],
+    source: meta?.source || "",
+    roundId: meta?.roundId ?? currentRoundId,
+    requestId: meta?.requestId ?? null,
+  };
+  // 只清除与本次真正开始的同名请求匹配的 pending，自动状态动作不能清掉另一个显式请求。
+  if (pending) {
+    clearPendingAvatarAction();
+  }
+  avatarActionError.value = "";
+}
+
+function handleAvatarActionEnd(payload = {}) {
+  avatar.handleActionLifecycle("action-end", payload);
+  const current = activeAvatarAction.value;
+  if (!current) return;
+  if (!payload.action || current.name === payload.action) {
+    activeAvatarAction.value = null;
+  }
+}
+
+function handleAvatarActionError(payload = {}) {
+  avatar.handleActionLifecycle("action-error", payload);
+  const failedName = typeof payload.action === "string" && payload.action
+    ? payload.action
+    : pendingAvatarAction.value?.name
+      || activeAvatarAction.value?.name
+      || "";
+  const pending = pendingAvatarAction.value?.name === failedName ? pendingAvatarAction.value : null;
+  const label = ACTION_LABELS[failedName] || pending?.label || failedName || "动作";
+  if (activeAvatarAction.value && (!failedName || activeAvatarAction.value.name === failedName)) {
+    activeAvatarAction.value = null;
+  }
+  if (pending) {
+    clearPendingAvatarAction();
+  }
+  avatarActionError.value = `动作「${label}」暂不可用，已跳过该动作，不影响继续提问。`;
+}
+
 function handleAvatarLoadError() {
   avatarLoaded.value = false;
   avatarError.value = true;
+  clearPendingAvatarAction();
+  activeAvatarAction.value = null;
 }
 
 function handleAvatarLoaded() {
@@ -755,55 +1125,170 @@ function handleQuickQuestion(question) {
   submitQuery(question);
 }
 
+function resetSpeechPlaybackState() {
+  activeAudioSegments.value = 0;
+  speechProgress.value = 0;
+  speechElapsedMs.value = 0;
+  speechDurationMs.value = 0;
+  visemeTimeline.value = null;
+  try { chatStore.clearSubtitleWords(); } catch {}
+}
+
+function beginAvatarRound() {
+  cancelPendingPraise();
+  clearStreamingIdleTimer();
+  clearPendingAvatarAction();
+  activeAvatarAction.value = null;
+  avatarActionError.value = "";
+  cancelActionKey.value += 1;
+  return avatar.beginRound();
+}
+
+function handleStopOutput() {
+  beginAvatarRound();
+  try { chatStore.stopOutput(); } catch {}
+  try { audioPlayer.stop(); } catch {}
+  resetSpeechPlaybackState();
+  if (!avatarError.value) {
+    try { avatar.setState("idle"); } catch {}
+  }
+}
+
+function triggerPraiseIfIdle() {
+  if (!pendingPraise) return;
+  if (pendingPraise.roundId !== avatar.roundId.value) {
+    pendingPraise = null;
+    return;
+  }
+  if (avatarError.value) {
+    pendingPraise = null;
+    return;
+  }
+  if (isNarrationActive.value || activeAvatarAction.value) return;
+  const roundId = pendingPraise.roundId;
+  pendingPraise = null;
+  requestAvatarAction("praise", "好评反馈", {
+    source: "visitor_feedback",
+    roundId,
+  });
+}
+
+function flushPendingPraise() {
+  triggerPraiseIfIdle();
+}
+
+function cancelPendingPraise() {
+  pendingPraise = null;
+}
+
+function queuePraiseAfterPlayback(roundId) {
+  pendingPraise = { roundId };
+  triggerPraiseIfIdle();
+}
+
+async function handlePositiveFeedback(message) {
+  if (!message || message.feedbackSubmitting) return;
+  const alreadyPositive = message.feedbackRating === "positive";
+  const feedbackRoundId = avatar.roundId.value;
+  await chatStore.submitFeedback(message, "positive");
+  // 只有服务端提交成功后 store 才会写入 feedbackRating；失败时不会触发动作。
+  if (message.feedbackRating !== "positive" || alreadyPositive) return;
+  // 请求返回时若已切到新一轮/新会话，旧回答的好评不能触发当前轮动作。
+  if (avatar.roundId.value !== feedbackRoundId) return;
+  if (!chatStore.messages.includes(message)) return;
+  queuePraiseAfterPlayback(feedbackRoundId);
+}
+
+function buildChatRequestOptions(roundContext, extraOptions = {}) {
+  const isCurrentRound = () => roundContext.roundId === avatar.roundId.value;
+  const baseOptions = extraOptions && typeof extraOptions === "object" ? extraOptions : {};
+  return {
+    // Retry may carry callbacks and context from the failed request, but the
+    // current UI selection must win for audience and voice configuration.
+    ...baseOptions,
+    audience: explanationLevel.value,
+    ttsConfig: {
+      voiceType: avatarConfig.value.voiceType,
+      speechRate: 100,
+      volume: 80,
+    },
+    onContext: (selection) => {
+      if (!isCurrentRound()) return;
+      interactionStore.applyResolvedSelection(selection);
+    },
+    onThinking: () => {
+      if (!isCurrentRound()) return;
+      avatar.setState("thinking");
+    },
+    onAvatar: (payload) => {
+      if (!isCurrentRound()) return;
+      try {
+        avatar.handleAvatarEvent(payload, { roundId: roundContext.roundId });
+      } catch {
+        avatarError.value = true;
+        clearPendingAvatarAction();
+        activeAvatarAction.value = null;
+      }
+    },
+    onAudioStart: () => {
+      if (!isCurrentRound()) return;
+      activeAudioSegments.value += 1;
+      avatar.setState("speaking");
+    },
+    onAudioEnded: () => {
+      if (!isCurrentRound()) return;
+      activeAudioSegments.value = Math.max(activeAudioSegments.value - 1, 0);
+      if (activeAudioSegments.value === 0) {
+        avatar.onAudioEnded({ roundId: roundContext.roundId });
+        speechProgress.value = 0;
+        speechElapsedMs.value = 0;
+        speechDurationMs.value = 0;
+        visemeTimeline.value = null;
+        chatStore.clearSubtitleWords();
+      }
+    },
+    onSpeechProgress: (progress, elapsedMs, timeline, actualDurationMs) => {
+      if (!isCurrentRound()) return;
+      speechProgress.value = progress;
+      speechElapsedMs.value = elapsedMs;
+      speechDurationMs.value = actualDurationMs;
+      visemeTimeline.value = timeline;
+    },
+  };
+}
+
+async function handleRetryLastMessage() {
+  if (chatStore.streaming || !chatStore.errorMessage) return;
+  const roundContext = Object.freeze({ roundId: beginAvatarRound() });
+  resetSpeechPlaybackState();
+  avatar.setState("thinking");
+  try {
+    // 每次重试使用全新的 roundContext 构造 options，不修改旧闭包或复用旧回调。
+    await chatStore.retryLastMessage((failedRequest) =>
+      buildChatRequestOptions(roundContext, failedRequest?.options || {}),
+    );
+  } catch {
+    avatarError.value = true;
+  }
+}
+
 function submitQuery(rawQuery, extraOptions = {}) {
   const value = rawQuery.trim();
   if (!value || chatStore.streaming) {
     return;
   }
+  const roundContext = Object.freeze({ roundId: beginAvatarRound() });
+  resetSpeechPlaybackState();
   // 讲解方式不再拼进问题文本：前缀会污染 raw_query / 检索 / FAQ 匹配 / 缓存键。
   // 改为随请求发送 audience，由服务端注入 system prompt。
   const finalQuery = value;
   avatar.setState("thinking");
   try {
-    chatStore.sendMessage(finalQuery, interactionStore.selectionPayload, {
-      audience: explanationLevel.value,
-      ttsConfig: {
-        voiceType: avatarConfig.value.voiceType,
-        speechRate: 100,
-        volume: 80,
-      },
-      onContext: (selection) => interactionStore.applyResolvedSelection(selection),
-      onThinking: () => avatar.setState("thinking"),
-      onAvatar: (payload) => {
-        try {
-          avatar.handleAvatarEvent(payload);
-        } catch {
-          avatarError.value = true;
-        }
-      },
-      onAudioStart: () => {
-        activeAudioSegments.value += 1;
-        avatar.setState("speaking");
-      },
-      onAudioEnded: () => {
-        activeAudioSegments.value = Math.max(activeAudioSegments.value - 1, 0);
-        if (activeAudioSegments.value === 0) {
-          avatar.setState("idle");
-          speechProgress.value = 0;
-          speechElapsedMs.value = 0;
-          speechDurationMs.value = 0;
-          visemeTimeline.value = null;
-          chatStore.clearSubtitleWords();
-        }
-      },
-      onSpeechProgress: (progress, elapsedMs, timeline, actualDurationMs) => {
-        speechProgress.value = progress;
-        speechElapsedMs.value = elapsedMs;
-        speechDurationMs.value = actualDurationMs;
-        visemeTimeline.value = timeline;
-      },
-      ...extraOptions,
-    });
+    chatStore.sendMessage(
+      finalQuery,
+      interactionStore.selectionPayload,
+      buildChatRequestOptions(roundContext, extraOptions),
+    );
   } catch {
     avatarError.value = true;
   }
@@ -912,6 +1397,7 @@ async function toggleRecording() {
   }
 
   audioPlayer.stop();
+  resetSpeechPlaybackState();
 
   // 进入语音模式
   voiceMode.value = true;
@@ -963,7 +1449,7 @@ function confirmAndSubmit() {
   showConfirmBar.value = false;
   recorderError.value = "";
   transcriptionCandidates.value = [];
-  avatar.triggerAction("agree");
+  requestAvatarAction("agree", "确认语音转写");
   if (query.value.trim()) {
     handleSubmit();
   }
@@ -984,7 +1470,7 @@ function selectCandidate(candidateText) {
   recorderError.value = "";
   transcriptionCandidates.value = [];
   query.value = candidateText;
-  avatar.triggerAction("agree");
+  requestAvatarAction("agree", "选择语音候选");
   handleSubmit();
 }
 
@@ -1053,7 +1539,7 @@ async function handleAnalyzeImage() {
     return;
   }
   visionAnalyzing.value = true;
-  avatar.triggerAction("look_around");
+  requestAvatarAction("look_around", "拍照识景");
   visionError.value = "";
   visionResult.value = null;
   try {
@@ -1174,7 +1660,8 @@ const textDialogRef = ref(null);
 const voiceStageStatus = computed(() => {
   if (transcribing.value) return "正在识别你的问题…";
   if (speechListening.value || isRecording.value) return "正在聆听，请说出你的问题";
-  if (audioPlayer.isPlaying.value) return "正在为你讲解";
+  if (audioActuallyPlaying.value) return "正在为你讲解";
+  if (audioPlayer.isPlaying.value) return "正在准备语音…";
   if (chatStore.streaming) return "正在准备讲解…";
   if (chatStore.userStopped) return "讲解已停止，可以继续提问";
   if (chatStore.voiceFallback) return "语音暂不可用，可查看文字讲解";
@@ -1269,3 +1756,4 @@ watch(visionPanelOpen, async (open) => {
 </script>
 
 <style scoped src="../../assets/guide-page.css"></style>
+<style scoped src="../../assets/tourist-status-card.css"></style>

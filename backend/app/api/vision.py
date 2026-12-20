@@ -7,7 +7,13 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from app.core.config import Settings
 from app.core.deps import get_app_settings
 from app.schemas.vision import VisionAnalyzeResponse
-from app.services.vision import BaseVisionService, QwenVisionService, StubVisionService, VisionResult
+from app.services.vision import (
+    BaseVisionService,
+    QwenVisionService,
+    StubVisionService,
+    UnsupportedVisionService,
+    VisionResult,
+)
 
 
 router = APIRouter()
@@ -33,10 +39,15 @@ def get_cached_vision_service(settings: Settings) -> BaseVisionService:
     if _cached_vision_service is not None and signature == _cached_vision_signature:
         return _cached_vision_service
 
-    if settings.vision_provider.strip().lower() == "qwen":
+    provider = settings.vision_provider.strip().lower()
+    if provider == "qwen":
         _cached_vision_service = QwenVisionService(settings)
-    else:
+    elif provider == "stub":
         _cached_vision_service = StubVisionService()
+    else:
+        # Keep request validation usable while exposing the configuration
+        # failure explicitly; readiness still fails before deployment.
+        _cached_vision_service = UnsupportedVisionService(provider)
     _cached_vision_signature = signature
     return _cached_vision_service
 
@@ -97,6 +108,11 @@ async def analyze_image(
         mime_type=mime,
         prompt=question,
     )
+    if result.provider == "unsupported":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.scene_summary,
+        )
     return _to_response(result, question)
 
 

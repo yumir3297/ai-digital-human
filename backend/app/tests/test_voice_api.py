@@ -66,3 +66,16 @@ def test_bailian_without_public_audio_base_returns_clear_degradation() -> None:
     assert payload["confidence_source"] == "unavailable"
     assert payload["needs_confirmation"] is True
     assert "公网访问" in payload["error_message"]
+
+
+def test_unknown_asr_provider_returns_explicit_service_unavailable() -> None:
+    client = build_client(Settings(asr_provider="volcengine"))
+
+    response = client.post(
+        "/api/asr/transcribe",
+        content=b"fake-audio",
+        headers={"Content-Type": "audio/webm"},
+    )
+
+    assert response.status_code == 503
+    assert "不支持的 ASR provider" in response.json()["detail"]

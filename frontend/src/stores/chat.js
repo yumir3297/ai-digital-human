@@ -10,6 +10,7 @@ const DEFAULT_STATUS_TEXT = "等待提问";
 const STOPPED_STATUS_TEXT = "已停止输出";
 const UPDATED_CONTEXT_STATUS_TEXT = "已更新游览方向";
 const ANSWER_DONE_STATUS_TEXT = "回答完成";
+const DEGRADED_DONE_STATUS_TEXT = "回答完成（部分能力已降级）";
 const FALLBACK_STATUS_TEXT = "云端语音暂不可用，已保留文字回答";
 const FALLBACK_DONE_STATUS_TEXT = "文字回答完成，语音暂不可用";
 const OFFLINE_STATUS_TEXT = "暂时离线";
@@ -121,7 +122,10 @@ export const useChatStore = defineStore("chat", {
       this.resetConversationContext();
     },
     stopOutput() {
-      if (this.streaming) {
+      const hadActiveOutput = this.streaming
+        || audioPlayer.isPlaying.value
+        || audioPlayer.isPCMStreaming.value;
+      if (hadActiveOutput) {
         this.userStopped = true;
       }
       activeStreamToken += 1;
@@ -161,7 +165,8 @@ export const useChatStore = defineStore("chat", {
         content: "",
       };
 
-      this.messages.push({ role: "user", content: options.displayQuery || query });
+      const userMessage = { role: "user", content: options.displayQuery || query };
+      this.messages.push(userMessage);
       this.messages.push(assistantMessage);
       this.sources = [];
       this.emotionAnalysis = null;
@@ -238,24 +243,33 @@ export const useChatStore = defineStore("chat", {
                 options.onAudioUnavailable?.({ provider });
                 return;
               }
+              if (!isCurrentRequest()) {
+                return;
+              }
               options.onAudioStart?.();
               await audioPlayer.enqueue(
                 base64,
                 duration_ms,
-                () => options.onAudioEnded?.(),
+                () => {
+                  if (isCurrentRequest()) options.onAudioEnded?.();
+                },
                 text || "",
-                (progress, elapsedMs, actualDurationMs) =>
-                  options.onSpeechProgress?.(
-                    progress,
-                    elapsedMs,
-                    viseme_timeline || null,
-                    actualDurationMs,
-                  ),
+                (progress, elapsedMs, actualDurationMs) => {
+                  if (isCurrentRequest()) {
+                    options.onSpeechProgress?.(
+                      progress,
+                      elapsedMs,
+                      viseme_timeline || null,
+                      actualDurationMs,
+                    );
+                  }
+                },
                 {
                   rate: (options.ttsConfig?.speechRate || 100) / 100,
                   volume: (options.ttsConfig?.volume ?? 80) / 100,
                   allowBrowserSpeech: false,
                   onMode: (mode) => {
+                    if (!isCurrentRequest()) return;
                     if (mode === "silent") {
                       this.voiceFallback = true;
                       this.statusText = FALLBACK_STATUS_TEXT;
@@ -271,18 +285,58 @@ export const useChatStore = defineStore("chat", {
               // 流式 PCM 音频块
               if (base64) {
                 if (!audioPlayer.isPCMStreaming.value) {
-                  pcmStarted = true;
-                  options.onAudioStart?.();
-                  audioPlayer.startPCMStream(
-                    (progress, elapsedMs, durationMs, timeline) =>
-                      options.onSpeechProgress?.(progress, elapsedMs, timeline, durationMs),
+                  const started = audioPlayer.startPCMStream(
+                    (progress, elapsedMs, durationMs, timeline) => {
+                      if (isCurrentRequest()) {
+                        options.onSpeechProgress?.(progress, elapsedMs, timeline, durationMs);
+                      }
+                    },
                     () => {
-                      options.onAudioEnded?.();
+                      if (!isCurrentRequest()) return;
+                      if (pcmStarted) {
+                        pcmStarted = false;
+                        options.onAudioEnded?.();
+                      }
                       audioPlayer.flush();
                     },
+                    {
+                      rate: (options.ttsConfig?.speechRate || 100) / 100,
+                      volume: (options.ttsConfig?.volume ?? 80) / 100,
+                      onStarted: () => {
+                        if (!isCurrentRequest() || pcmStarted) return;
+                        pcmStarted = true;
+                        options.onAudioStart?.();
+                      },
+                      onUnavailable: () => {
+                        if (!isCurrentRequest()) return;
+                        if (pcmStarted) {
+                          pcmStarted = false;
+                          options.onAudioEnded?.();
+                        }
+                        this.voiceFallback = true;
+                        this.statusText = FALLBACK_STATUS_TEXT;
+                        options.onAudioUnavailable?.({ provider: "browser_unavailable" });
+                      },
+                    },
                   );
+                  if (!started) {
+                    this.voiceFallback = true;
+                    this.statusText = FALLBACK_STATUS_TEXT;
+                    options.onAudioUnavailable?.({ provider: "browser_unavailable" });
+                    return;
+                  }
                 }
-                audioPlayer.feedPCMChunk(base64, sample_rate || 24000, channels || 1, bits || 16);
+                if (!audioPlayer.feedPCMChunk(base64, sample_rate || 24000, channels || 1, bits || 16)) {
+                  audioPlayer.stop();
+                  if (pcmStarted) {
+                    pcmStarted = false;
+                    options.onAudioEnded?.();
+                  }
+                  this.voiceFallback = true;
+                  this.statusText = FALLBACK_STATUS_TEXT;
+                  options.onAudioUnavailable?.({ provider: "audio_decode_failed" });
+                  return;
+                }
               }
               // 字级别时间戳 → viseme 时间线
               if (viseme_timeline) {
@@ -325,9 +379,12 @@ export const useChatStore = defineStore("chat", {
             error: ({ message } = {}) => {
               throw new Error(message || "导览服务处理回答时发生错误。");
             },
-            done: ({ chat_log_id: chatLogId } = {}) => {
+            done: ({ chat_log_id: chatLogId, completion, degraded } = {}) => {
               if (!isCurrentRequest()) {
                 return;
+              }
+              if (completion === "incomplete") {
+                throw new Error("回答未完成，连接或生成过程已中断。可重新尝试。");
               }
               receivedDone = true;
               // 结束 PCM 流（如果在用流式模式）
@@ -340,7 +397,9 @@ export const useChatStore = defineStore("chat", {
               if (!this.userStopped) {
                 this.statusText = this.voiceFallback
                   ? FALLBACK_DONE_STATUS_TEXT
-                  : DEFAULT_STATUS_TEXT;
+                  : degraded
+                    ? DEGRADED_DONE_STATUS_TEXT
+                    : DEFAULT_STATUS_TEXT;
               }
               lastFailedRequest = null;
             },
@@ -350,20 +409,14 @@ export const useChatStore = defineStore("chat", {
           },
         );
         if (isCurrentRequest() && !receivedDone) {
-          if (!assistantMessage.content.trim()) {
-            throw new Error("回答连接提前结束，未收到有效内容。");
-          }
-          if (pcmStarted || audioPlayer.isPCMStreaming.value) {
-            audioPlayer.endPCMStream();
-            pcmStarted = false;
-          }
-          this.streaming = false;
-          this.statusText = this.voiceFallback
-            ? FALLBACK_DONE_STATUS_TEXT
-            : ANSWER_DONE_STATUS_TEXT;
-          lastFailedRequest = null;
+          // A connection that closes without the explicit terminal event is
+          // incomplete even when some partial text was already rendered.
+          throw new Error("回答连接提前中断，内容未完成。可重新尝试。");
         }
       } catch (error) {
+        if (!isCurrentRequest()) {
+          return;
+        }
         if (isAbortError(error)) {
           if (this.userStopped) {
             this.statusText = STOPPED_STATUS_TEXT;
@@ -371,8 +424,11 @@ export const useChatStore = defineStore("chat", {
           return;
         }
         if (pcmStarted || audioPlayer.isPCMStreaming.value) {
-          audioPlayer.endPCMStream();
-          pcmStarted = false;
+          audioPlayer.stop();
+          if (pcmStarted) {
+            pcmStarted = false;
+            options.onAudioEnded?.();
+          }
         }
         assistantMessage.content = assistantMessage.content
           ? `${assistantMessage.content}\n\n（回答传输中断，可点击重试。）`
@@ -380,7 +436,13 @@ export const useChatStore = defineStore("chat", {
         this.streaming = false;
         this.statusText = OFFLINE_STATUS_TEXT;
         this.errorMessage = error?.message || "导览服务暂时不可用，请稍后重试。";
-        lastFailedRequest = { query, selection, options };
+        lastFailedRequest = {
+          query,
+          selection,
+          options,
+          userMessage,
+          assistantMessage,
+        };
       } finally {
         if (activeStreamController === streamController) {
           activeStreamController = null;
@@ -410,11 +472,27 @@ export const useChatStore = defineStore("chat", {
         message.feedbackSubmitting = false;
       }
     },
-    async retryLastMessage() {
+    async retryLastMessage(retryOptions = null) {
       if (!lastFailedRequest || this.streaming) return;
       const request = lastFailedRequest;
-      if (this.messages.length >= 2) this.messages.splice(-2, 2);
-      await this.sendMessage(request.query, request.selection, request.options);
+      // A local service notice (for example, a hotline card) may have been
+      // appended after the failed turn. Remove only the exact failed pair so
+      // retry never deletes an unrelated notice or leaves the old user turn.
+      const failedMessages = [request.userMessage, request.assistantMessage];
+      const indexes = failedMessages
+        .map((message) => this.messages.indexOf(message))
+        .filter((index) => index >= 0)
+        .sort((left, right) => right - left);
+      for (const index of indexes) {
+        this.messages.splice(index, 1);
+      }
+      // 调用方可传入全新的 options 工厂，避免复用上一轮绑定旧 roundId 的回调闭包。
+      const nextOptions = typeof retryOptions === "function"
+        ? retryOptions(request)
+        : retryOptions && typeof retryOptions === "object"
+          ? { ...request.options, ...retryOptions }
+          : request.options;
+      await this.sendMessage(request.query, request.selection, nextOptions);
     },
   },
 });

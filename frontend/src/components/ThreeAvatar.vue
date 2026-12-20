@@ -54,6 +54,8 @@ const props = defineProps({
   gestureKey: { type: Number, default: 0 },
   action: { type: String, default: "" },
   actionKey: { type: Number, default: 0 },
+  cancelKey: { type: Number, default: 0 },
+  deterministic: { type: Boolean, default: false },
   cameraOffsetY: { type: Number, default: 0 },
   avatarState: { type: String, default: "idle" },
 });
@@ -736,6 +738,7 @@ async function executeAvatarActionRequest(request) {
       lastStateAvatarActions.set(request.stateKey, request.definition.name);
     }
   } catch (actionError) {
+    if (request.token !== avatarActionRequestToken) return;
     console.warn(`[avatar-action] ${request.definition.name} 加载或播放失败`, actionError);
     emit("action-error", { action: request.definition.name, error: actionError });
   } finally {
@@ -795,6 +798,12 @@ function scheduleStateAvatarAction(state = resolveMotionState()) {
 function selectStateAvatarAction(state, trigger) {
   if (trigger.action) return trigger.action;
   if (!Array.isArray(trigger.actions) || !trigger.actions.length) return "";
+
+  if (props.deterministic) {
+    // 演示编排模式固定选择 think，不进入随机权重分支；普通模式保持原逻辑。
+    const fixed = trigger.actions.find((candidate) => candidate.action === "think");
+    return fixed ? "think" : trigger.actions[0].action;
+  }
 
   const now = performance.now();
   const lastAction = lastStateAvatarActions.get(state);
@@ -1331,13 +1340,28 @@ watch(() => props.gestureKey, () => {
   if (props.gesture === "wave") gestureWaveUntil = performance.now() * 0.001 + 2.2;
 });
 
-watch([() => props.action, () => props.actionKey], ([action]) => {
-  if (action) requestAvatarAction(action, { explicit: true });
-});
-
-watch([() => props.avatarState, () => props.isSpeaking], () => {
-  scheduleStateAvatarAction();
-});
+// 合并监听：无论 Vue 在父组件同批更新时以什么顺序写入 props，
+// 都先执行 cancelKey 取消旧动作/异步加载，再接受同批的新动作或新状态请求。
+watch(
+  [
+    () => props.cancelKey,
+    () => props.action,
+    () => props.actionKey,
+    () => props.avatarState,
+    () => props.isSpeaking,
+  ],
+  (
+    [cancelKey, action, actionKey, avatarState, isSpeaking],
+    [prevCancelKey, prevAction, prevActionKey, prevAvatarState, prevIsSpeaking],
+  ) => {
+    const cancelled = cancelKey !== prevCancelKey;
+    const actionChanged = action !== prevAction || actionKey !== prevActionKey;
+    const stateChanged = avatarState !== prevAvatarState || isSpeaking !== prevIsSpeaking;
+    if (cancelled) cancelAvatarActions();
+    if (actionChanged && action) requestAvatarAction(action, { explicit: true });
+    if (stateChanged) scheduleStateAvatarAction();
+  },
+);
 </script>
 
 <style>
