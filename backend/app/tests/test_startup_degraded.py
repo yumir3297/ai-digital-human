@@ -133,7 +133,7 @@ def test_readiness_checks_voice_credentials_for_selected_provider(monkeypatch):
             assert "local_sensevoice_api_key_missing" not in failures
             settings.volcengine_tts_api_key = ""
             failures = (await client.get("/ready")).json()["failures"]
-            assert "volcengine_api_key_missing" in failures
+            assert "tts_credential_missing" in failures
     asyncio.run(scenario())
 
 

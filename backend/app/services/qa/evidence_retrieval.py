@@ -17,10 +17,12 @@ async def retrieve_evidence(
     query: str,
     normalized_query: str,
     scope: RetrievalScope | None,
+    top_k: int = 5,
 ) -> RetrievedEvidence:
     documents = await rag_service.retrieve(
         query,
         normalized_query=normalized_query,
+        top_k=top_k,
         scope=scope,
     )
     sources = [

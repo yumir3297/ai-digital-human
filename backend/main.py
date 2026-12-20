@@ -40,6 +40,52 @@ from app.models import (  # noqa: F401
 from app.schemas.common import HealthResponse
 
 
+SUPPORTED_ASR_PROVIDERS = frozenset({"local_sensevoice", "bailian", "qwen", "volcengine"})
+SUPPORTED_VISION_PROVIDERS = frozenset({"qwen"})
+
+
+def configuration_failures(settings) -> list[str]:
+    """Return local provider configuration failures without probing providers."""
+    failures: list[str] = []
+    llm_provider = settings.llm_provider.strip().lower()
+    asr_provider = settings.asr_provider.strip().lower()
+    tts_provider = settings.tts_provider.strip().lower()
+    vision_provider = settings.vision_provider.strip().lower()
+
+    if llm_provider == "":
+        failures.append("llm_provider_unknown:")
+    elif llm_provider != "stub" and not settings.llm_api_key.strip():
+        failures.append(f"{settings.llm_provider}_api_key_missing")
+
+    if asr_provider != "stub":
+        if asr_provider not in SUPPORTED_ASR_PROVIDERS:
+            failures.append(f"asr_provider_unknown:{settings.asr_provider}")
+        elif asr_provider == "volcengine" and not settings.volcengine_asr_ready:
+            failures.append("volcengine_asr_api_key_missing")
+        elif not settings.asr_api_key.strip() and asr_provider != "local_sensevoice":
+            failures.append("asr_api_key_missing")
+
+    if tts_provider != "stub":
+        if tts_provider not in {"bailian", "volcengine"}:
+            failures.append(f"tts_provider_unknown:{settings.tts_provider}")
+        elif not settings.tts_ready:
+            failures.append("tts_credential_missing")
+
+    if vision_provider != "stub":
+        if vision_provider not in SUPPORTED_VISION_PROVIDERS:
+            failures.append(f"vision_provider_unknown:{settings.vision_provider}")
+        elif not all(
+            value.strip()
+            for value in (
+                settings.vision_api_key,
+                settings.vision_base_url,
+                settings.vision_model,
+            )
+        ):
+            failures.append("vision_configuration_incomplete")
+    return failures
+
+
 class SPAStaticFiles(StaticFiles):
     """Serve a built single-page app without swallowing missing API routes."""
 
@@ -176,14 +222,7 @@ def create_app() -> FastAPI:
             except Exception:
                 failures.append("database_unavailable")
 
-        if settings.llm_provider != "stub" and not settings.llm_api_key:
-            failures.append(f"{settings.llm_provider}_api_key_missing")
-        if settings.asr_provider == "bailian" and not settings.asr_api_key:
-            failures.append("bailian_api_key_missing")
-        if settings.asr_provider == "volcengine" and not settings.volcengine_asr_ready:
-            failures.append("volcengine_asr_api_key_missing")
-        if settings.tts_provider != "stub" and not settings.tts_ready:
-            failures.append(f"{settings.tts_provider}_api_key_missing")
+        failures.extend(configuration_failures(settings))
         if settings.competition_mode and settings.llm_provider.strip().lower() == "stub":
             failures.append("llm_stub_not_competition_ready")
         if settings.competition_mode and settings.admin_password == "admin123" and "default_admin_password" not in failures:

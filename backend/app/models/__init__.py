@@ -45,6 +45,9 @@ from app.models.tour_session import (
 )
 
 from app.models.tool_execution import ToolAttempt, ToolCommandReceipt, ToolEvent, ToolJob, ToolStep
+from app.models.dynamic_evolution import (
+    EvolutionCandidate, EvolutionEvaluation, EvolutionPolicy, EvolutionRelease, EvolutionSample,
+)
 
 __all__ = [
     "GuideLoopCase", "GuideLoopObservation", "GuideLoopRevision", "GuideLoopPointer", "GuideLoopCheck",
@@ -89,4 +92,5 @@ __all__ = [
     "ItineraryProposal",
     "TourArtifactReference",
     "TourSessionIdempotency",
+    "EvolutionSample", "EvolutionCandidate", "EvolutionEvaluation", "EvolutionPolicy", "EvolutionRelease",
 ]

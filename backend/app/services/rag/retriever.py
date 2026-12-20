@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+import inspect
 from types import SimpleNamespace
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_chunk import KnowledgeChunk
+from app.models.knowledge_workspace import RevisionSubjectLink
 from app.repositories.knowledge import KnowledgeRepository
 from app.repositories.knowledge_chunk import KnowledgeChunkRepository
 from app.services.rag.base import BaseRAGService, RetrievalScope, RetrievedDocument
@@ -233,16 +235,21 @@ class RepositoryBackedRAGService(BaseRAGService):
         limit: int,
         *,
         knowledge_id: int | None,
+        subject_entry_id: int | None,
         category: str | None,
     ):
         session = self._fresh_session()
         if session is None:
-            return await self.knowledge_repository.search(
-                normalized,
-                limit=limit,
-                knowledge_id=knowledge_id,
-                category=category,
-            )
+            search = self.knowledge_repository.search
+            parameters = inspect.signature(search).parameters
+            kwargs = {
+                "limit": limit,
+                "knowledge_id": knowledge_id,
+                "category": category,
+            }
+            if "subject_entry_id" in parameters:
+                kwargs["subject_entry_id"] = subject_entry_id
+            return await search(normalized, **kwargs)
         statement = select(
             KnowledgeEntry.id,
             KnowledgeEntry.title,
@@ -269,6 +276,16 @@ class RepositoryBackedRAGService(BaseRAGService):
             )
             if category is not None:
                 statement = statement.where(KnowledgeEntry.category == category)
+            if subject_entry_id is not None:
+                statement = statement.outerjoin(
+                    RevisionSubjectLink,
+                    and_(
+                        RevisionSubjectLink.revision_id == KnowledgeEntry.published_revision_id,
+                        RevisionSubjectLink.subject_entry_id == subject_entry_id,
+                    ),
+                ).where(
+                    or_(KnowledgeEntry.id == subject_entry_id, RevisionSubjectLink.id.is_not(None))
+                )
         result = await session.execute(statement.limit(limit))
         return [
             SimpleNamespace(
@@ -295,12 +312,14 @@ class RepositoryBackedRAGService(BaseRAGService):
             for entry_id in scope.source_entry_ids:
                 candidates.extend(await self._fresh_search_entries(
                     normalized, 1, knowledge_id=entry_id, category=scope.category,
+                    subject_entry_id=None,
                 ))
         else:
             candidates = await self._fresh_search_entries(
                 normalized,
                 max(top_k * 4, 10),
                 knowledge_id=scope.source_entry_id if scope else None,
+                subject_entry_id=scope.subject_entry_id if scope else None,
                 category=scope.category if scope else None,
             )
 

@@ -87,3 +87,53 @@ export async function updateTouristDisplaySettings(settings) {
   const { data } = await http.put("/admin/display-assets/tourist-settings", settings);
   return data.tourist_settings;
 }
+
+export async function fetchEvolutionOverview() {
+  const { data } = await http.get("/evolution/overview");
+  return data;
+}
+
+export async function fetchEvolutionSamples(params = {}) {
+  const { data } = await http.get("/evolution/samples", { params });
+  return data;
+}
+
+export async function fetchEvolutionCandidates(params = {}) {
+  const { data } = await http.get("/evolution/candidates", { params });
+  return data;
+}
+
+export async function fetchEvolutionReleases(params = {}) {
+  const { data } = await http.get("/evolution/releases", { params });
+  return data;
+}
+
+export async function generateEvolutionCandidates(limit = 20) {
+  const { data } = await http.post("/evolution/candidates/generate", { limit });
+  return data;
+}
+
+export async function evaluateEvolutionCandidate(candidateId) {
+  const { data } = await http.post(`/evolution/candidates/${encodeURIComponent(candidateId)}/evaluate`);
+  return data;
+}
+
+export async function reviewEvolutionCandidate(candidateId, payload) {
+  const { data } = await http.post(`/evolution/candidates/${encodeURIComponent(candidateId)}/review`, payload);
+  return data;
+}
+
+export async function publishEvolutionCandidate(candidateId) {
+  const { data } = await http.post(`/evolution/candidates/${encodeURIComponent(candidateId)}/publish`);
+  return data;
+}
+
+export async function rollbackEvolutionRelease(releaseId) {
+  const { data } = await http.post(`/evolution/releases/${encodeURIComponent(releaseId)}/rollback`);
+  return data;
+}
+
+export async function rebuildEvolutionIndex(profile = "current") {
+  const { data } = await http.post("/evolution/index/rebuild", { profile }, { timeout: 120000 });
+  return data;
+}

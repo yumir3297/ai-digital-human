@@ -53,7 +53,7 @@
 <script setup>
 import { computed } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
-import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts } from "@element-plus/icons-vue";
+import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts, MagicStick } from "@element-plus/icons-vue";
 import { useAuthStore } from "./stores/auth";
 
 const route = useRoute();
@@ -77,6 +77,7 @@ const adminLinkGroups = [
   { label: "运营分析", items: [
     { path: "/admin/analytics", label: "问答分析", icon: Monitor },
     { path: "/admin/experience-report", label: "游客反馈", icon: TrendCharts },
+    { path: "/admin/evolution", label: "检索演化", icon: MagicStick },
   ] },
 ];
 

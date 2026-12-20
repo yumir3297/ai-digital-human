@@ -73,6 +73,8 @@ from app.services.tts.welcome_cache import (
     get_welcome_text,
 )
 from app.services.provider_budget import provider_budget_scope
+from app.services.evolution.policy import EvolutionPolicyService, EvolutionRuntimePolicy
+from app.services.evolution.recorder import EvolutionSampleRecorder
 
 
 router = APIRouter()
@@ -170,6 +172,8 @@ def build_answer_cache_namespace(settings: Settings) -> str:
             f"max_tokens={settings.llm_max_tokens}",
             f"max_docs={settings.llm_max_evidence_documents}",
             f"max_doc_chars={settings.llm_max_evidence_chars_per_document}",
+            f"guide_mode={settings.guide_loop_mode if settings.guide_loop_enabled else 'off'}",
+            f"guide_policy={settings.guide_match_reuse_threshold}:{settings.guide_match_clarify_threshold}",
         )
     )
 
@@ -249,6 +253,20 @@ async def build_pipeline(
         logger.exception("Vector RAG initialization failed; using repository-backed fallback.")
         rag_service = fallback_rag
 
+    # A few embedders/tests construct the pipeline with a lightweight session
+    # double.  DynEvo is optional at this boundary; do not turn an otherwise
+    # usable repository-backed chat pipeline into an AttributeError when the
+    # double does not expose SQLAlchemy's scalar/get methods.
+    if callable(getattr(session, "scalar", None)) and callable(getattr(session, "get", None)):
+        evolution_policy = await EvolutionPolicyService(session).get_runtime_policy()
+    else:
+        evolution_policy = EvolutionRuntimePolicy()
+    for service in {id(rag_service): rag_service, id(fallback_rag): fallback_rag}.values():
+        if hasattr(service, "candidate_k"):
+            service.candidate_k = evolution_policy.candidate_k()
+        if hasattr(service, "reranker_mode"):
+            service.reranker_mode = evolution_policy.reranker_mode()
+
     tts_service = StubTTSService()
     streaming_tts = None
     if settings.tts_ready:
@@ -297,6 +315,10 @@ async def build_pipeline(
         guide_loop_session=session if (settings.guide_loop_pilot_enabled or settings.guide_loop_visitor_enabled) and settings.app_env.strip().lower() in {"development", "test"} else None,
         guide_loop_visitor_enabled=settings.guide_loop_visitor_enabled and settings.app_env.strip().lower() in {"development", "test"},
         guidematch_gate=guidematch_gate,
+        evolution_policy=evolution_policy,
+        evolution_recorder=EvolutionSampleRecorder(session),
+        llm_prompt_cost_micros_per_million=settings.llm_prompt_cost_micros_per_million,
+        llm_completion_cost_micros_per_million=settings.llm_completion_cost_micros_per_million,
     )
 
 

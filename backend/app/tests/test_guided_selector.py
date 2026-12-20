@@ -113,7 +113,7 @@ def test_query_entity_overrides_selected_attraction() -> None:
             assert resolved.selection.attraction_id == 16
             assert resolved.selection.topic_key == "history"
             assert resolved.scope is not None
-            assert resolved.scope.subject_entry_id == 16
+            assert resolved.scope.source_entry_id == 16
             assert resolved.resolution_source == "query"
             assert resolved.active_subject == "五印坛城"
             assert "query_entity_overrode_selection" in resolved.warnings

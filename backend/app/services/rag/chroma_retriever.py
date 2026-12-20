@@ -121,6 +121,14 @@ class VectorBackedRAGService(BaseRAGService):
             return await self._fallback_or_empty(
                 query, normalized_query or query, top_k, scope, "multi_entry_scope"
             )
+        # A subject scope is a relation across published revisions, not the
+        # source entry id stored in vector metadata.  Chroma cannot express the
+        # revision-subject join safely, so use the authoritative repository
+        # fallback instead of widening or silently dropping the scope.
+        if scope is not None and scope.subject_entry_id is not None:
+            return await self._fallback_or_empty(
+                query, normalized_query or query, top_k, scope, "subject_scope"
+            )
         self.last_embedding_ms = 0.0
         self.last_vector_query_ms = 0.0
         self.last_rerank_ms = 0.0
@@ -1004,6 +1012,8 @@ class VectorBackedRAGService(BaseRAGService):
         conditions: list[dict] = []
         if scope.source_entry_id is not None:
             conditions.append({"source_entry_id": scope.source_entry_id})
+        elif scope.subject_entry_id is not None:
+            conditions.append({"source_entry_id": scope.subject_entry_id})
         elif scope.source_entry_ids:
             conditions.append({"source_entry_id": {"$in": list(scope.source_entry_ids)}})
         if scope.category is not None:

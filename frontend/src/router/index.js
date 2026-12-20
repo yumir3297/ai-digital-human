@@ -12,6 +12,7 @@ const DisplayAssets = () => import("../views/admin/DisplayAssets.vue");
 const AnalyticsReport = () => import("../views/admin/AnalyticsReport.vue");
 const ExperienceReport = () => import("../views/admin/ExperienceReport.vue");
 const BlindSpotManage = () => import("../views/admin/BlindSpotManage.vue");
+const EvolutionManage = () => import("../views/admin/EvolutionManage.vue");
 
 function guideRedirect(to, tool) {
   const query = { ...to.query };
@@ -108,6 +109,11 @@ const router = createRouter({
       path: "/admin/blind-spots",
       name: "blind-spots",
       component: BlindSpotManage,
+    },
+    {
+      path: "/admin/evolution",
+      name: "evolution",
+      component: EvolutionManage,
     },
   ],
 });

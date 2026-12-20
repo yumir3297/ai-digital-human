@@ -84,7 +84,7 @@ def test_understanding_validates_evidence_and_reuses_successful_result(tmp_path)
                 }]}, ensure_ascii=False)}}]
             }
             client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=response)))
-            settings = Settings(llm_api_key="key", llm_base_url="https://example.invalid/v1", llm_model="deepseek-chat")
+            settings = Settings(knowledge_understanding_enabled=True, llm_api_key="key", llm_base_url="https://example.invalid/v1", llm_model="deepseek-chat")
             service = KnowledgeUnderstandingService(session, settings, client=client)
             first = await service.understand_document(version.id)
             second = await service.understand_document(version.id)

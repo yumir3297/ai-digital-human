@@ -23,6 +23,7 @@ from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
 from app.repositories.knowledge_generation import KnowledgeGenerationRepository
 from app.schemas.chat import ChatRequest
+from app.schemas.selection import SelectionContext
 from app.services.knowledge.visibility import VisibilityService
 from app.services.provider_budget import provider_budget_scope
 
@@ -44,11 +45,20 @@ _LOCK_REGISTRY: dict[str, asyncio.Lock] = {}
 
 class NarrationRequest(BaseModel):
     attraction: str = Field(min_length=1, max_length=50)
+    attraction_id: int | None = Field(default=None, ge=1)
+    audience: str | None = Field(default=None, min_length=1, max_length=20)
     tts_voice: str | None = None
 
 
-def _cache_key(attraction: str, voice: str, model: str) -> str:
-    return f"{attraction}|{voice}|{model}"
+def _cache_key(
+    attraction: str,
+    voice: str,
+    model: str,
+    *,
+    attraction_id: int | None = None,
+    audience: str | None = None,
+) -> str:
+    return f"{attraction}|{attraction_id or ''}|{audience or ''}|{voice}|{model}"
 
 
 def _get_lock(key: str) -> asyncio.Lock:
@@ -75,6 +85,7 @@ def _degraded(attraction: str, reason: str) -> dict[str, Any]:
         "base64_audio": "",
         "duration_ms": 0,
         "provider": "",
+        "sources": [],
         "cached": False,
         "available": False,
         "reason": reason,
@@ -86,6 +97,9 @@ async def _generate(
     settings: Settings,
     attraction: str,
     tts_voice: str | None,
+    *,
+    attraction_id: int | None = None,
+    audience: str | None = None,
 ) -> dict[str, Any]:
     try:
         pipeline = await build_pipeline(session, settings, tts_voice_preset=tts_voice)
@@ -98,14 +112,24 @@ async def _generate(
     terminal_ok = False
     terminal_reason = "llm_incomplete"
     failed = False
+    sources: list[dict[str, Any]] = []
     try:
         request = ChatRequest(
             query=NARRATION_PROMPT.format(name=attraction),
             session_id=f"narration-{attraction}",
             text_only=True,
+            audience=audience,
+            selection=(
+                SelectionContext(mode="attraction", attraction_id=attraction_id)
+                if attraction_id is not None
+                else None
+            ),
         )
         async for event in pipeline.stream_chat(request):
             data = event.data or {}
+            if event.type == "sources":
+                sources = list(data.get("docs") or [])
+                continue
             if event.type == "text":
                 # 只暂存完整文本；文本是否可作为讲解仍由可靠 terminal 决定。
                 if data.get("is_complete"):
@@ -168,6 +192,7 @@ async def _generate(
         "base64_audio": base64_audio,
         "duration_ms": duration_ms,
         "provider": provider,
+        "sources": sources,
         "cached": False,
         "available": True,
         "reason": "" if base64_audio else "tts_unavailable",
@@ -189,7 +214,13 @@ async def create_narration(
         epoch = await VisibilityService(session).read_epoch()
     else:
         epoch = (await KnowledgeGenerationRepository(session).get()).generation
-    key = f"e{epoch}:" + _cache_key(attraction, voice, settings.llm_model or "stub")
+    key = f"e{epoch}:" + _cache_key(
+        attraction,
+        voice,
+        settings.llm_model or "stub",
+        attraction_id=payload.attraction_id,
+        audience=payload.audience,
+    )
 
     cached = _NARRATION_CACHE.get(key)
     if cached is not None:
@@ -200,7 +231,14 @@ async def create_narration(
         if cached is not None:
             return {**cached, "cached": True}
         with provider_budget_scope(getattr(request.app.state, "provider_budget", None)):
-            result = await _generate(session, settings, attraction, payload.tts_voice)
+            result = await _generate(
+                session,
+                settings,
+                attraction,
+                payload.tts_voice,
+                attraction_id=payload.attraction_id,
+                audience=payload.audience,
+            )
         if hasattr(session, "execute") and await VisibilityService(session).read_epoch() != epoch:
             return _degraded(attraction, "knowledge_updated")
         if result["available"]:

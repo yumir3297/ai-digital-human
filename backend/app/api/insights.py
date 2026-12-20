@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections import Counter
 from datetime import datetime, timedelta
 from typing import Any
@@ -15,6 +16,7 @@ from app.models.chat_log import ChatLog
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
 from app.models.visitor import VisitorProfile
 from app.models.visitor_feedback import VisitorFeedback
+from app.services.evolution.recorder import EvolutionSampleRecorder
 from app.schemas.experience import FeedbackCreate, FeedbackResponse, ExperienceReport
 from app.schemas.insights import (
     BlindSpotTopItem,
@@ -25,6 +27,8 @@ from app.schemas.insights import (
 )
 from app.services.experience_report import ExperienceReportService
 from app.services.insights import build_emotion_insights
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter()
@@ -227,11 +231,33 @@ async def submit_feedback(payload: FeedbackCreate, db: AsyncSession = Depends(ge
             existing.reason_code = payload.reason_code
             existing.comment = payload.comment
             await db.commit()
+            try:
+                await EvolutionSampleRecorder.attach_feedback(
+                    db,
+                    chat_log_id=payload.chat_log_id,
+                    rating=payload.rating,
+                    reason=payload.reason_code,
+                    comment=payload.comment,
+                )
+            except Exception:
+                await db.rollback()
+                logger.exception("Evolution feedback recording failed; preserving visitor feedback.")
             return FeedbackResponse(id=existing.id, rating=existing.rating, message="评价已更新")
     feedback = VisitorFeedback(**payload.model_dump(), is_demo=False)
     db.add(feedback)
     await db.commit()
     await db.refresh(feedback)
+    try:
+        await EvolutionSampleRecorder.attach_feedback(
+            db,
+            chat_log_id=payload.chat_log_id,
+            rating=payload.rating,
+            reason=payload.reason_code,
+            comment=payload.comment,
+        )
+    except Exception:
+        await db.rollback()
+        logger.exception("Evolution feedback recording failed; preserving visitor feedback.")
     return FeedbackResponse(id=feedback.id, rating=feedback.rating, message="感谢您的反馈")
 
 

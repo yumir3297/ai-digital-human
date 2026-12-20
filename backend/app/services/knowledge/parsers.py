@@ -108,7 +108,11 @@ class DOCXKnowledgeParser(BaseDocumentParser):
                             title=(title or section_path)[:200],
                             content="\n".join(lines),
                             section_path=section_path,
-                            locator={"section_path": section_path, "block_start": start},
+                            # Keep the stable import section_path used by
+                            # re-imports, while exposing a human-readable
+                            # paragraph locator to callers that inspect the
+                            # source block directly.
+                            locator={"section_path": f"段落 {start}（{section_path}）", "block_start": start},
                         )
                     )
 

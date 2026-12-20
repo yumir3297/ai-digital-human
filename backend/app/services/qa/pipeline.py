@@ -61,7 +61,9 @@ from app.services.qa.fast_path_answer_factory import FastPathAnswerFactory
 from app.services.qa.no_evidence_answer_handler import NoEvidenceAnswerHandler
 from app.services.qa.stream_evidence_run import StreamEvidenceRun
 from app.services.qa.chat_interaction_persister import ChatInteractionPersister
-from app.services.rag.base import BaseRAGService
+from app.services.rag.base import BaseRAGService, RetrievalScope
+from app.services.evolution.policy import EvolutionRuntimePolicy
+from app.services.evolution.recorder import EvolutionSampleRecorder
 from app.services.rag.query_rewriter import QueryRewriter
 from app.services.tts.base import BaseTTSService
 
@@ -113,6 +115,10 @@ class QAPipeline:
         guide_loop_session=None,
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
+        evolution_policy: EvolutionRuntimePolicy | None = None,
+        evolution_recorder: EvolutionSampleRecorder | None = None,
+        llm_prompt_cost_micros_per_million: int = 0,
+        llm_completion_cost_micros_per_million: int = 0,
     ) -> None:
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
@@ -145,6 +151,16 @@ class QAPipeline:
             route_builder=self.route_fast_path
         )
         self.visibility_service = visibility_service
+        self.evolution_policy = evolution_policy or EvolutionRuntimePolicy()
+        self.evolution_recorder = evolution_recorder
+        self.llm_prompt_cost_micros_per_million = max(llm_prompt_cost_micros_per_million, 0)
+        self.llm_completion_cost_micros_per_million = max(llm_completion_cost_micros_per_million, 0)
+        self._active_guide_loop_data: ContextVar[dict | None] = ContextVar(
+            f"qa_pipeline_guide_loop_data_{id(self)}", default=None
+        )
+        self._active_retrieval_runtime: ContextVar[dict | None] = ContextVar(
+            f"qa_pipeline_retrieval_runtime_{id(self)}", default=None
+        )
         self.speech_profile = speech_profile
         self.chat_interaction_persister = ChatInteractionPersister(
             chat_log_repository=self.chat_log_repository,
@@ -282,6 +298,8 @@ class QAPipeline:
 
     async def _stream_chat(self, request: ChatRequest):
         start = perf_counter()
+        self._active_guide_loop_data.set(None)
+        self._active_retrieval_runtime.set({})
         request_epoch = await self.visibility_service.read_epoch() if self.visibility_service is not None else None
         faq_epoch = getattr(self.faq_matcher, "knowledge_epoch", None)
         if request_epoch is not None and faq_epoch is not None and faq_epoch != request_epoch:
@@ -333,12 +351,27 @@ class QAPipeline:
               and self.guide_loop_visitor_enabled
               and resolved.scope and resolved.selection.mode == "attraction"
               and resolved.selection.attraction_id is not None
-              and resolved.scope.source_entry_id == resolved.selection.attraction_id):
+              and (
+                  resolved.scope.source_entry_id == resolved.selection.attraction_id
+                  or (
+                      resolved.scope.source_entry_id is None
+                      and resolved.scope.subject_entry_id == resolved.selection.attraction_id
+                      and not resolved.scope.entry_ids
+                  )
+              )):
             from app.services.guide_loop.publication import resolve_visitor_answer
             guide_loop_result = await resolve_visitor_answer(
-                self.guide_loop_session, entry_id=resolved.scope.source_entry_id, query=request.query,
+                self.guide_loop_session, entry_id=resolved.selection.attraction_id, query=request.query,
                 guidematch_gate=self.answer_knowledge_path_resolver.guidematch_gate,
             )
+        if guide_loop_result is not None:
+            self._active_guide_loop_data.set({
+                "guide_loop": {
+                    "decision": guide_loop_result.get("decision"),
+                    "revision_id": guide_loop_result.get("revision_id"),
+                    "check_id": guide_loop_result.get("check_id"),
+                }
+            })
         context_event = resolved.to_event_data()
         if guide_loop_result is not None:
             context_event["guide_loop"] = {
@@ -358,6 +391,12 @@ class QAPipeline:
 
         retrieval_query = query_context.retrieval_query
         normalized_query = query_context.normalized_query
+        normalized_query = self.evolution_policy.rewrite_query(
+            normalized_query, active_subject=resolved.active_subject
+        )
+        retrieval_scope = self.evolution_policy.scope(
+            resolved.scope, subject_entry_id=resolved.selection.attraction_id
+        )
         if guide_loop_result and guide_loop_result["decision"] in {"answer", "clarify", "unavailable"}:
             async with SSEClosing(self.fast_path_answer_factory.events(
                 request=request, normalized_query=normalized_query,
@@ -429,7 +468,16 @@ class QAPipeline:
         )
         yield StreamEvent(type="status", data={"text": "正在查找答案..."})
 
-        scoped_attraction = resolved.scope is not None and bool(resolved.scope.entry_ids)
+        scoped_attraction = resolved.scope is not None and bool(
+            resolved.scope.entry_ids or resolved.scope.subject_entry_id is not None
+        )
+        scoped_faq_match = (
+            scoped_attraction
+            and resolved.scope is not None
+            and resolved.scope.source_entry_id is None
+            and resolved.scope.subject_entry_id is not None
+            and bool(self.faq_matcher.match(normalized_query).is_hit)
+        )
         knowledge_path = await self.answer_knowledge_path_resolver.resolve(
             normalized_query=normalized_query,
             audience=audience,
@@ -493,14 +541,31 @@ class QAPipeline:
                     yield event
             return
 
+        # A selected attraction is an exact source boundary for FAQ-backed
+        # retrieval. Keep subject scope for relationship expansion elsewhere;
+        # never let the FAQ path silently broaden it to unrelated entries.
+        if (
+            scoped_faq_match
+            and retrieval_scope is not None
+            and retrieval_scope.source_entry_id is None
+            and retrieval_scope.subject_entry_id is not None
+            and not retrieval_scope.entry_ids
+        ):
+            retrieval_scope = RetrievalScope(
+                source_entry_id=retrieval_scope.subject_entry_id,
+                category=retrieval_scope.category,
+                reject_cross_scope=True,
+            )
+
         evidence_run = StreamEvidenceRun(
             rag_service=self.rag_service,
             query=retrieval_query,
             normalized_query=normalized_query,
-            scope=resolved.scope,
+            scope=retrieval_scope,
             faq_documents=faq_documents,
             faq_sources=faq_sources,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
+            top_k=self.evolution_policy.top_k(),
         )
         async with SSEClosing(evidence_run.events()) as evidence_events:
             async for event in evidence_events:
@@ -512,6 +577,17 @@ class QAPipeline:
             return
         documents = evidence_outcome.documents
         sources = evidence_outcome.sources
+        reranker = getattr(self.rag_service, "reranker", None)
+        self._active_retrieval_runtime.set({
+            "path": getattr(self.rag_service, "last_mode", "repository"),
+            "candidate_k": getattr(self.rag_service, "candidate_k", None),
+            "last_mode": getattr(self.rag_service, "last_mode", "repository"),
+            "last_reranker_mode": getattr(self.rag_service, "last_reranker_mode", None),
+            "reranker_mode": getattr(reranker, "last_mode", None),
+            "document_count": len(documents),
+            "retrieval_executed": True,
+            "cache_hit": False,
+        })
 
         if not documents:
             async with SSEClosing(
@@ -578,7 +654,7 @@ class QAPipeline:
     ) -> int:
         """Persist every completed branch before exposing its completion event."""
         state = self._current_request_state()
-        return await self.chat_interaction_persister.persist(
+        chat_log_id = await self.chat_interaction_persister.persist(
             session_id=session_id,
             raw_query=raw_query,
             normalized_query=normalized_query,
@@ -593,6 +669,38 @@ class QAPipeline:
             fused_emotion=state.active_emotion,
             response_policy=state.active_response_policy,
         )
+        if self.evolution_recorder is not None:
+            try:
+                await self.evolution_recorder.record_interaction(
+                    chat_log_id=chat_log_id,
+                    session_id=session_id,
+                    raw_query=raw_query,
+                    normalized_query=normalized_query,
+                    answer=answer,
+                    sources=sources,
+                    hit_level=hit_level,
+                    latency_ms=latency_ms,
+                    guide_runtime=self._active_guide_loop_data.get() or {},
+                    retrieval_runtime=self._active_retrieval_runtime.get() or {},
+                    scope={"active_subject": active_subject},
+                    knowledge_epoch=getattr(self.evolution_policy, "knowledge_epoch", None),
+                    cost_micros=0,
+                    cache_hit=hit_level == "cache",
+                    fallback_used=(
+                        "fallback" in hit_level
+                        or hit_level in {"rag_insufficient", "pipeline_error"}
+                    ),
+                )
+            except Exception:
+                session = getattr(self.evolution_recorder, "session", None)
+                rollback = getattr(session, "rollback", None)
+                if callable(rollback):
+                    try:
+                        await rollback()
+                    except Exception:
+                        logger.exception("Could not rollback failed evolution sample transaction.")
+                logger.exception("Dynamic evolution sample recording failed; preserving chat completion.")
+        return chat_log_id
 
     @staticmethod
     def _done_event(

@@ -217,7 +217,10 @@ class GuidedSelectionResolver:
             )
             return ResolvedInteraction(
                 selection=resolved,
-                scope=RetrievalScope(subject_entry_id=explicit_attraction.id),
+                # An attraction named in the current turn is an explicit
+                # source boundary.  Keep subject scope for follow-up/history
+                # turns, where related evidence may still be expanded.
+                scope=RetrievalScope(source_entry_id=explicit_attraction.id),
                 resolution_source="query",
                 active_subject=explicit_attraction.title,
                 warnings=tuple(warnings),
@@ -283,7 +286,11 @@ class GuidedSelectionResolver:
             )
             return ResolvedInteraction(
                 selection=resolved,
-                scope=RetrievalScope(subject_entry_id=selected_attraction.id),
+                # A current UI selection is an explicit source boundary, just
+                # like an attraction named in the query.  History-only
+                # follow-ups below intentionally retain subject scope so
+                # related evidence can still be expanded.
+                scope=RetrievalScope(source_entry_id=selected_attraction.id),
                 resolution_source="selection",
                 active_subject=selected_attraction.title,
                 warnings=tuple(warnings),
