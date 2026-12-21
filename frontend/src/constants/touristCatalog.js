@@ -1,6 +1,6 @@
 // Existing scenic, route, and question content shared by the in-page guide tools.
 
-export const scenicSpots = [
+const internalScenicSpots = [
   { name: "灵山大佛", emoji: "🗿", desc: "88米高青铜释迦牟尼佛像，灵山景区标志", zone: "qianshan", type: "foxiang", image: import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal" ? "/assets/slides/灵山大佛.png" : "" },
   { name: "九龙灌浴", emoji: "🐉", desc: "大型动态音乐群雕，再现佛祖诞生盛景", zone: "qianshan", type: "foxiang", image: "/assets/slides/九龙灌浴.png" },
   { name: "降魔浮雕", emoji: "🪨", desc: "青铜浮雕艺术长墙，讲述佛陀修行故事", zone: "qianshan", type: "wenhua", image: "/assets/slides/降魔浮雕.png" },
@@ -24,6 +24,10 @@ export const scenicSpots = [
   { name: "祥符禅寺", emoji: "🏯", desc: "千年古刹，灵山佛教文化发源地", zone: "guangchang", type: "simiao", image: "/assets/slides/祥符禅寺.png" },
   { name: "拈花堂", emoji: "⛩️", desc: "景区入口广场，开启灵山之旅", zone: "guangchang", type: "wenhua", image: "/assets/slides/拈花堂.png" },
 ];
+
+export const scenicSpots = import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal"
+  ? internalScenicSpots
+  : internalScenicSpots.map(({ image: _image, ...spot }) => ({ ...spot, image: "" }));
 
 export const areaSubNav = [
   { key: "qianshan", label: "前山区", icon: "⛰️", count: 5 },

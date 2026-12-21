@@ -8,7 +8,7 @@
     </div>
     <div class="spot-grid">
       <button v-for="spot in filteredSpots" :key="spot.name" type="button" class="spot-card" :disabled="busy" @click="$emit('ask', { query: '请介绍' + spot.name + '的特色和游览建议', attraction: spot.name })">
-        <div class="spot-image"><img v-if="!licensedBuild && !failedImages.has(spot.name)" :src="spot.image" :alt="spot.name" loading="lazy" @error="failedImages.add(spot.name)" /><GuideIcon v-else name="landmark" /></div>
+        <div class="spot-image"><img v-if="spot.image && !failedImages.has(spot.name)" :src="spot.image" :alt="spot.name" loading="lazy" @error="failedImages.add(spot.name)" /><GuideIcon v-else name="landmark" /></div>
         <div class="spot-copy"><strong>{{ spot.name }}</strong><span>{{ spot.desc }}</span><small>听导游讲解 <span aria-hidden="true">↗</span></small></div>
       </button>
     </div>
