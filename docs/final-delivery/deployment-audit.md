@@ -126,3 +126,9 @@ env -i HOME="$T/home" PATH=/usr/bin:/bin UV_CACHE_DIR="$T/cache" \
 ```
 
 这一环境也从固定 BGE 模型目录离线得到两条 512 维有限数值向量，支持本机真实模型推理；对照及检索生命周期另见 [研究实测](research-method-and-evidence.md)。该安装结果不能替代目标 Linux Compose、镜像 digest 和平台传递依赖哈希锁。
+
+## 备份与恢复的本机演练
+
+从 `0006b877bfca3cd416af9170ab936b460f0bd43b` 干净归档，在隔离的 PostgreSQL 17.11 集群迁移 `guide_test_backup`，写一条合成探针，停止写入后再执行 `dump_postgres.py` 和 `backup-state.sh --quiesced`。状态目录只有一个合成文件。`restore-state.sh` 解包到新的 `restore-checked`，再次指定同目录按预期拒绝；展开的状态文件与 dump 均逐字节一致。随后执行 `pg_restore --exit-on-error --no-owner --no-privileges` 到同一隔离集群内另一个空库 `guide_test_restore`，比对两库的 Alembic head `f8a1b2c3d4e5`、默认检索策略种子和探针，均一致。受限目录与 `umask 077` 下的归档权限为 `0600`；集群已停止。
+
+首次恢复使用系统 `python3`（3.9.6），因不识别解包的 `filter` 选项失败；把 Python 3.13.16 放到本机 `PATH` 首位后复跑成功。此轮确认脚本和真实本机数据库的分步恢复；未运行 Compose 停机/恢复编排、真实索引卷恢复、异常时序、目标角色权限或生产数据。

@@ -19,6 +19,8 @@ CASS 情境导览通过 `CASS_ENABLED` 控制，运行模板默认关闭；开�
 
 ## 本机静态配置检查
 
+部署宿主机的 `PATH` 应优先使用经核验的 Python 3.13 解释器（先执行 `python3 --version`）；`backup-state.sh`、`restore-state.sh` 和后端发布脚本都使用宿主机 `python3`，与容器内的 Python 分开。恢复前用同一解释器在隔离环境演练；较旧的系统 Python 可能在读取备份时缺少安全解包参数。
+
 ```sh
 (umask 077; cp -n deploy/runtime.env.example deploy/runtime.env)
 # 编辑 deploy/runtime.env：填强随机管理员密码/token secret、数据库 URL 和供应商凭据。
@@ -66,6 +68,8 @@ docker compose --env-file deploy/runtime.env -f deploy/compose.yaml run --rm ini
 ```
 
 Compose 文件不会代替维护窗口、旧进程排空、数据库备份或恢复验证。`migrate` 与 `initialize` 都使用同一候选 API 镜像和环境；重复初始化只补缺失基础数据，不覆盖运营行。
+
+备份操作须使用受限的备份目录和 `umask 077`。在隔离恢复演练中，用 `restore-state.sh --archive "$STATE_ARCHIVE" --target "$NEW_RESTORE_STAGE"` 验证并展开备份，其中目标是尚不存在的 `restore-*` 目录。脚本只恢复到暂存目录；其 `database.snapshot` 需要单独还原到空白的隔离 PostgreSQL 数据库并核对 schema 与业务样本。执行前应明确核对主机、目标库和路径，并验证文件卷与数据库来自同一停写窗口。[本机演练记录](../final-delivery/deployment-audit.md#备份与恢复的本机演练)未覆盖正式 Compose 或生产数据。
 
 启动前需在仓库根目录执行两个独立构建。在干净的源码提交上分别打包；清单记录源码 SHA、锁定的 Vite 版本、后端能力需求和全部静态文件 SHA256。
 
