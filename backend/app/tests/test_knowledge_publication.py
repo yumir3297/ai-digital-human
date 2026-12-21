@@ -465,6 +465,52 @@ def test_publication_api_creates_and_reads_persistent_job(tmp_path) -> None:
     assert read.json() == job
 
 
+def test_publication_api_projects_legacy_item_error_without_mutating_row(tmp_path) -> None:
+    from app.models.knowledge_workspace import PublicationItem, PublicationJob
+
+    db_path = str(tmp_path / "publication-api-legacy-item.db")
+    selected = _seed_drafts(db_path)
+    marker = "SYNTHETIC-OLD-ITEM-ERROR"
+    async def seed():
+        engine, session = await open_test_session(db_path)
+        try:
+            session.add(PublicationJob(id="legacy-job", idempotency_key="legacy-key", state="failed", error=marker))
+            session.add(PublicationItem(
+                id="legacy-item", job_id="legacy-job", knowledge_entry_id=selected[0][0],
+                revision_id=selected[0][1], expected_lock_version=1, state="failed", error=marker,
+            ))
+            await session.commit()
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(seed())
+
+    app = FastAPI()
+    app.include_router(knowledge_publications.router, prefix="/api/knowledge-publications")
+    async def override_session():
+        engine, session = await open_test_session(db_path)
+        try: yield session
+        finally:
+            await session.close(); await engine.dispose()
+    app.dependency_overrides[get_db_session] = override_session
+    token = create_admin_token(get_settings().admin_token_secret)
+    response = TestClient(app).get(
+        "/api/knowledge-publications/legacy-job", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 200
+    assert marker not in response.text
+    assert response.json()["items"][0]["error"] == "Publication failed due to an internal error."
+
+    async def verify_unchanged():
+        engine, session = await open_test_session(db_path)
+        try:
+            row = await session.get(PublicationItem, "legacy-item")
+            assert row.error == marker
+        finally:
+            await session.close(); await engine.dispose()
+    asyncio.run(verify_unchanged())
+
+
 def test_competing_publications_cannot_overwrite_a_newer_published_revision(tmp_path) -> None:
     db_path = str(tmp_path / "publication-compete.db")
     selected = _seed_drafts(db_path)

@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import math
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Sequence
@@ -25,7 +26,7 @@ from app.models.knowledge_workspace import (
     PublicationJob,
     VectorPublicationIntent,
 )
-from app.schemas.knowledge_workspace import PublicationSelection
+from app.schemas.knowledge_workspace import PublicationItemRead, PublicationSelection
 from app.services.data_import.chunker import KnowledgeChunker
 from app.services.rag.embedder import BaseEmbedder
 from app.services.rag.vector_store import BaseVectorStore, MetadataValue, VectorStoreRecord
@@ -42,6 +43,67 @@ def _is_rag_pending(exc: BaseException) -> bool:
 
 def _lease_lost_error() -> AppError:
     return AppError("Publication lease expired before commit.", error_code="publication_lease_lost", status_code=409)
+
+
+@dataclass(frozen=True)
+class PublicationItemSnapshot:
+    """Safe service projection; never exposes a persisted legacy error string."""
+
+    id: str
+    knowledge_entry_id: int
+    revision_id: str
+    expected_lock_version: int
+    state: str
+    error: str | None
+
+    def to_read(self) -> PublicationItemRead:
+        return PublicationItemRead(
+            id=self.id,
+            knowledge_entry_id=self.knowledge_entry_id,
+            revision_id=self.revision_id,
+            state=self.state,
+            error=self.error,
+        )
+
+
+def _to_publication_item(item: PublicationItem) -> PublicationItemSnapshot:
+    return PublicationItemSnapshot(
+        id=item.id,
+        knowledge_entry_id=item.knowledge_entry_id,
+        revision_id=item.revision_id,
+        expected_lock_version=item.expected_lock_version,
+        state=item.state,
+        error=_safe_publication_error(item.error),
+    )
+
+
+def publication_error_for_output(error: str | None, *, error_code: str | None = None) -> str | None:
+    return _safe_publication_error(error, error_code=error_code)
+
+
+def _safe_publication_error(error: str | None, *, error_code: str | None = None) -> str | None:
+    if error is None:
+        return None
+    code_messages = {"rag_pending": "RAG publication incomplete; rebuild required."}
+    if error_code == "rag_pending":
+        return code_messages[error_code]
+    if error_code == "rag_generation_conflict":
+        if error in {"RAG conflict", "RAG publication superseded.", "RAG generation changed during write."}:
+            return "RAG publication superseded."
+        return "Publication failed due to an internal error."
+    safe_messages = {
+        "Publication failed due to an internal error.",
+        "The selected draft changed. Reload it before publishing.",
+        "Withdrawn knowledge cannot be published.",
+        "Resolve pending source conflicts before publishing this entry.",
+        "The selected knowledge draft was not found.",
+        "Publication workers are not configured.",
+        "The selected drafts contain no indexable text.",
+        "RAG publication incomplete; rebuild required.",
+        "Another publication changed the published version.",
+        "景点编号与已发布景点或本批次其他景点重复，请修改后重新发布。",
+    }
+    return error if error in safe_messages else "Publication failed due to an internal error."
 
 
 def _database_now_expression(session: AsyncSession):
@@ -109,8 +171,6 @@ class KnowledgePublicationService:
     ) -> PublicationJob:
         existing = await self._job_by_idempotency_key(idempotency_key)
         if existing is not None:
-            if existing.state == "failed":
-                existing.error = _safe_publication_error(existing.error)
             return existing
         selections = [
             item if isinstance(item, PublicationSelection) else PublicationSelection.model_validate(item)
@@ -795,7 +855,7 @@ class KnowledgePublicationService:
 
     async def _load_job_items(
         self, job_id: str
-    ) -> tuple[PublicationJob | None, list[tuple[PublicationItem, KnowledgeEntry, KnowledgeRevision]]]:
+    ) -> tuple[PublicationJob | None, list[tuple[PublicationItemSnapshot, KnowledgeEntry, KnowledgeRevision]]]:
         job = await self.session.get(PublicationJob, job_id)
         result = await self.session.execute(
             select(PublicationItem, KnowledgeEntry, KnowledgeRevision)
@@ -804,10 +864,18 @@ class KnowledgePublicationService:
             .where(PublicationItem.job_id == job_id)
             .order_by(PublicationItem.knowledge_entry_id)
         )
-        return job, list(result.all())
+        return job, [(_to_publication_item(item), entry, revision) for item, entry, revision in result.all()]
+
+    async def load_publication_items_for_output(self, job_id: str) -> list[PublicationItemSnapshot]:
+        result = await self.session.scalars(
+            select(PublicationItem)
+            .where(PublicationItem.job_id == job_id)
+            .order_by(PublicationItem.knowledge_entry_id)
+        )
+        return [_to_publication_item(item) for item in result.all()]
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        message = _safe_publication_error(error.message) if isinstance(error, AppError) else "Publication failed due to an internal error."
+        message = _safe_publication_error(error.message, error_code=error.error_code) if isinstance(error, AppError) else "Publication failed due to an internal error."
         db_now = _database_now_expression(self.session)
         failed = await self.session.execute(
             update(PublicationJob)
@@ -854,7 +922,7 @@ class KnowledgePublicationService:
                 state="queued",
                 lease_owner=None,
                 lease_until=retry_at,
-                error=_safe_publication_error(error.message),
+                error=_safe_publication_error(error.message, error_code=error.error_code),
             )
             .execution_options(synchronize_session=False)
         )
@@ -878,8 +946,6 @@ class KnowledgePublicationService:
         job = await self.session.get(PublicationJob, job_id, populate_existing=True)
         if job is None:
             raise NotFoundError("Publication job not found.")
-        if job.state == "failed":
-            job.error = _safe_publication_error(job.error)
         return job
 
     async def retry_publication(self, job_id: str) -> PublicationJob:
@@ -958,23 +1024,3 @@ class KnowledgePublicationService:
             select(PublicationJob).where(PublicationJob.idempotency_key == key)
         )
         return result.scalar_one_or_none()
-
-
-def _safe_publication_error(error: str | None) -> str | None:
-    """Allow only known business hints; legacy arbitrary text is never returned."""
-    if error is None:
-        return None
-    allowed = {
-        "Publication failed due to an internal error.",
-        "The selected draft changed. Reload it before publishing.",
-        "Withdrawn knowledge cannot be published.",
-        "Resolve pending source conflicts before publishing this entry.",
-        "The selected knowledge draft was not found.",
-        "Publication workers are not configured.",
-        "The selected drafts contain no indexable text.",
-        "RAG publication incomplete; rebuild required.",
-        "RAG conflict",
-        "Another publication changed the published version.",
-        "景点编号与已发布景点或本批次其他景点重复，请修改后重新发布。",
-    }
-    return error if error in allowed else "Publication failed due to an internal error."
