@@ -2,6 +2,30 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
+function validateVisitorSSE(body) {
+  let terminal = null;
+  const blocks = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n\n');
+  if (blocks.at(-1) === '') blocks.pop();
+  else blocks.pop(); // SSE dispatches only blank-line-terminated frames.
+  for (const block of blocks) {
+    if (!block) continue;
+    let event = 'message';
+    const data = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim();
+      if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
+    }
+    if (!data.length) continue;
+    if (event === 'error') throw new Error('visitor SSE contains error event');
+    let payload;
+    try { payload = JSON.parse(data.join('\n')); }
+    catch { throw new Error(`visitor SSE has invalid JSON in ${event} event`); }
+    if (event === 'done') terminal = payload;
+  }
+  if (!terminal) throw new Error('visitor SSE has no complete done event');
+  return terminal;
+}
+
 if (process.env.DEMO_SYNTHETIC_CONFIRM !== '1' || !process.env.DEMO_ADMIN_PASSWORD || !process.env.DEMO_DOCX_PATH) {
   throw new Error('Set DEMO_SYNTHETIC_CONFIRM=1, DEMO_ADMIN_PASSWORD and DEMO_DOCX_PATH for an isolated demo.');
 }
@@ -87,8 +111,8 @@ try {
   assert.ok(chat.ok());
   assert.match(chat.headers()['content-type'] || '', /^text\/event-stream\b/i, 'visitor response must be SSE');
   const body = await chat.text();
-  assert.match(body, /(?:^|\n)event: done\r?\n/, 'visitor SSE must terminate with done');
-  assert.doesNotMatch(body, /(?:^|\n)event: error\r?\n/, 'visitor SSE must not contain an error event');
+  const terminal = validateVisitorSSE(body);
+  assert.equal(terminal.completion, 'complete', 'visitor SSE must complete normally');
   assert.ok(!body.includes(entry.draft_revision_id), 'unpublished revision must not appear in visitor stream');
   if (savedDraftId) assert.ok(!body.includes(savedDraftId), 'saved candidate draft must not appear in visitor stream');
   console.log('PASS: DOCX browser upload creates source-linked unpublished draft; visitor stream excludes its revision');
