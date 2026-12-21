@@ -155,7 +155,10 @@ def test_failed_commit_keeps_prior_pointer_but_blocks_uncertain_reads(tmp_path, 
     response = client.post("/api/admin/build-rag-index", headers=headers)
 
     assert response.status_code == 500
-    assert "simulated commit failure" in response.text
+    assert "simulated commit failure" not in response.text
+    body = response.json()
+    assert body["error"] == "internal_server_error"
+    assert body["request_id"]
     assert store.collection_name == previous
     assert list(store._client.collections) == [previous]
     assert list(store._client.get_collection(previous).records) == ["old"]
