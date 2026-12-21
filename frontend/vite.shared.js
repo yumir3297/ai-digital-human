@@ -26,7 +26,7 @@ export function makeAppConfig({ app, port }) {
       outDir: `${frontendRoot}/dist/${app}`,
       // Each app owns a separate outDir, so clear only its stale hashed assets on rebuild.
       emptyOutDir: true,
-      manifest: process.env.PUBLIC_BUILD_MODE !== "internal",
+      manifest: process.env.PUBLIC_BUILD_MODE === "internal" ? "internal-manifest.json" : true,
       rollupOptions: { input: `${frontendRoot}/apps/${app}/index.html` },
     },
   };

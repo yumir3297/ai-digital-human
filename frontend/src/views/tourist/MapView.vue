@@ -2,7 +2,7 @@
   <div class="guide-tool-content map-tool map-workspace">
     <div class="map-stage">
       <div ref="mapEl" class="map-canvas" aria-label="景区示意地图"></div>
-      <div class="map-layer-switch" role="group" aria-label="底图切换">
+      <div v-if="!licensedBuild" class="map-layer-switch" role="group" aria-label="底图切换">
         <button type="button" :class="{ active: layer === 'vec' }" @click="setLayer('vec')">矢量</button>
         <button type="button" :class="{ active: layer === 'img' }" @click="setLayer('img')">影像</button>
       </div>
@@ -183,6 +183,7 @@ function resolveSpot(text) {
 const mapEl = ref(null);
 const layer = ref("vec");
 const showColor = ref(false);
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 let map = null;
 let vecLayer = null;
 let imgLayer = null;
@@ -215,13 +216,16 @@ watch([showColor, colorHex, colorText], renderColorOverlay);
 
 function initMap() {
   map = L.map(mapEl.value, { zoomControl: true, attributionControl: false }).setView(LINGSHAN_CENTER, 15);
-  vecLayer = L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", { subdomains: ["1", "2", "3", "4"], maxZoom: 18 });
-  imgLayer = L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}", { subdomains: ["1", "2", "3", "4"], maxZoom: 18 });
-  vecLayer.addTo(map);
-  L.control.attribution({ prefix: false })
-    .addAttribution("底图 © 高德地图（测试用途）")
-    .addAttribution("天气数据 © 和风天气")
-    .addTo(map);
+  if (!licensedBuild) {
+    vecLayer = L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}", { subdomains: ["1", "2", "3", "4"], maxZoom: 18 });
+    imgLayer = L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}", { subdomains: ["1", "2", "3", "4"], maxZoom: 18 });
+    vecLayer.addTo(map);
+  } else {
+    L.rectangle(scenicBounds, { color: "#527b60", weight: 1, fillColor: "#dce7d7", fillOpacity: 0.8 }).addTo(map);
+  }
+  const attribution = L.control.attribution({ prefix: false });
+  if (!licensedBuild) attribution.addAttribution("底图 © 高德地图（测试用途）");
+  attribution.addAttribution("天气数据 © 和风天气").addTo(map);
 
   spots.forEach((spot) => {
     const icon = L.divIcon({
@@ -274,6 +278,7 @@ function focusConfirmedStop(stop) { if (map && stop.coordinate_evidence_id) map.
 watch(confirmedStops, renderConfirmedItinerary, { deep: true });
 
 function setLayer(next) {
+  if (licensedBuild) return;
   layer.value = next;
   if (!map) return;
   if (next === "img") { map.removeLayer(vecLayer); imgLayer.addTo(map); }

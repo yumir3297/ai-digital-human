@@ -27,7 +27,7 @@
         <div class="scene-heading">
           <h1>{{ avatarDisplayName }}</h1>
           <span>{{ avatarDisplaySubtitle }}</span>
-          <div class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
+          <div v-if="!licensedBuild" class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
         </div>
         <div class="avatar-stage">
           <AvatarDisplay v-if="licensedBuild || avatarError" :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
@@ -471,7 +471,7 @@ const digitalHumanAvatarState = computed(() => resolveAvatarDisplayState({
   audioActive: avatarAudioActive.value,
 }));
 const avatarError = ref(false);
-const avatarLoaded = ref(false);
+const avatarLoaded = ref(licensedBuild);
 
 const GUIDE_STYLE_STORAGE_KEY = "a5-pending-guide-style-v1";
 const avatarConfig = ref({ modelKey: DEFAULT_AVATAR_PRESET, voiceType: "gentle-female" });

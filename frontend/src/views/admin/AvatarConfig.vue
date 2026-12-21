@@ -38,10 +38,11 @@
           <div class="sub-block">
             <div class="block-head">
               <strong>外观形象</strong>
-              <small>三套数字人导览气质可切换</small>
+              <small>{{ licensedBuild ? "原创二维数字人展示，不提供未授权模型选择" : "三套数字人导览气质可切换" }}</small>
             </div>
+            <AvatarDisplay v-if="licensedBuild" state="idle" />
             <div class="model-grid">
-              <button
+              <button v-if="!licensedBuild"
                 v-for="model in modelList"
                 :key="model.key"
                 type="button"
@@ -69,25 +70,24 @@
 
             <el-form label-width="84px" class="voice-form">
               <el-form-item label="音色">
-                <el-select v-model="voiceType" placeholder="选择音色">
+                <el-select v-if="!licensedBuild" v-model="voiceType" placeholder="选择音色">
                   <el-option label="温柔女声 · 龙婉" value="gentle-female" />
                   <el-option label="知性女声 · 龙小夏" value="calm-female" />
                   <el-option label="沉稳男声 · 龙三叔" value="deep-male" />
                   <el-option label="活泼女声 · 龙安亲" value="lively-female" />
                 </el-select>
-                <el-button class="voice-preview-btn" :loading="voicePreviewLoading" @click="handleVoicePreview">试听真实音色</el-button>
+                <el-button v-if="!licensedBuild" class="voice-preview-btn" :loading="voicePreviewLoading" @click="handleVoicePreview">试听真实音色</el-button>
                 <div class="voice-provider-note">
-                  实际百炼音色：<code>{{ selectedVoiceOption.providerVoice }}</code>
-                  <span>{{ selectedVoiceOption.description }}</span>
+                  {{ licensedBuild ? "分发包不支持服务端角色绑定编辑；游客对话继续使用现有服务配置。" : `实际百炼音色：${selectedVoiceOption.providerVoice} ${selectedVoiceOption.description}` }}
                 </div>
               </el-form-item>
-              <el-divider content-position="left">
+              <el-divider v-if="!licensedBuild" content-position="left">
                 <span style="font-size:12px;color:#6c757d">以下为本机演示偏好，不影响游客端</span>
               </el-divider>
-              <el-form-item label="语速">
+              <el-form-item v-if="!licensedBuild" label="语速">
                 <el-slider v-model="speechRate" :min="80" :max="150" :step="5" show-input />
               </el-form-item>
-              <el-form-item label="音量">
+              <el-form-item v-if="!licensedBuild" label="音量">
                 <el-slider v-model="volume" :min="50" :max="100" :step="5" show-input />
               </el-form-item>
             </el-form>
@@ -102,7 +102,7 @@
             </div>
             <div class="preview-area">
               <div class="preview-canvas-wrapper">
-                <div v-if="previewError" class="preview-error-overlay">
+                <div v-if="previewError && !licensedBuild" class="preview-error-overlay">
                   <span>模型加载失败</span>
                 </div>
                 <AvatarDisplay v-if="licensedBuild" state="idle" />
@@ -119,7 +119,7 @@
                 />
               </div>
               <div class="preview-controls">
-                <div class="preview-control-row">
+              <div v-if="!licensedBuild" class="preview-control-row">
                   <span>表情</span>
                   <el-button-group>
                     <el-button @click="setPreviewExpression('happy')" :type="previewEmotion === 'happy' ? 'primary' : 'default'">亲切微笑</el-button>
@@ -127,7 +127,7 @@
                     <el-button @click="setPreviewExpression('apology')" :type="previewEmotion === 'apology' ? 'primary' : 'default'">安抚歉意</el-button>
                   </el-button-group>
                 </div>
-                <div class="preview-control-row">
+                <div v-if="!licensedBuild" class="preview-control-row">
                   <span>动作</span>
                   <el-button-group>
                     <el-button @click="playPreviewAction('think')">思考</el-button>
@@ -181,7 +181,7 @@
                 <el-button v-if="false" @click="previewSpeaking = !previewSpeaking" :type="previewSpeaking ? 'warning' : 'default'">
                   {{ previewSpeaking ? "停止说话" : "模拟说话" }}
                 </el-button>
-                <el-button @click="previewSpeaking = !previewSpeaking" :type="previewSpeaking ? 'warning' : 'default'">
+                <el-button v-if="!licensedBuild" @click="previewSpeaking = !previewSpeaking" :type="previewSpeaking ? 'warning' : 'default'">
                   {{ previewSpeaking ? "停止口型预览" : "预览讲解口型" }}
                 </el-button>
               </div>
@@ -318,6 +318,8 @@ function formatNow() {
 }
 
 function selectModel(key) {
+  if (licensedBuild) return;
+  if (licensedBuild) return;
   selectedPreset.value = key;
   previewError.value = false;
 }
@@ -363,7 +365,8 @@ async function handleVoicePreview() {
 }
 
 async function loadAvatarConfigs() {
-  if (licensedBuild) return;
+  if (licensedBuild) { initialized.value = true; return; }
+  if (licensedBuild) { initialized.value = true; return; }
   const configs = await fetchAvatarConfigs();
   presetToConfigId.value = {};
   configs.forEach((cfg) => {
@@ -390,6 +393,7 @@ async function loadPageData() {
 }
 
 async function handleSave() {
+  if (licensedBuild) return;
   if (saving.value) return;
   saving.value = true;
 
@@ -428,6 +432,7 @@ async function handleSave() {
 }
 
 function handleReset() {
+  if (licensedBuild) return;
   selectedPreset.value = DEFAULT_AVATAR_PRESET;
   voiceType.value = DEFAULT_AVATAR_VOICE;
   speechRate.value = 100;

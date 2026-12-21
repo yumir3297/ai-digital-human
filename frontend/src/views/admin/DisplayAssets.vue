@@ -19,11 +19,11 @@
         <div class="stat-body">
           <div class="stat-title">游客端风景背景</div>
           <div class="stat-desc">
-            {{ backgroundAsset.asset_url ? "已接入自定义景区背景图" : "当前使用内置默认背景" }}
+            {{ licensedBuild ? "分发版固定使用内置原创 SVG 背景" : backgroundAsset.asset_url ? "已接入自定义景区背景图" : "当前使用内置默认背景" }}
           </div>
         </div>
         <span :class="['stat-badge', { 'stat-badge-set': backgroundAsset.asset_url }]">
-          {{ backgroundAsset.asset_url ? "已设置" : "未设置" }}
+          {{ licensedBuild ? "固定" : backgroundAsset.asset_url ? "已设置" : "未设置" }}
         </span>
       </article>
       <article class="stat-item">
@@ -33,11 +33,11 @@
         <div class="stat-body">
           <div class="stat-title">本机背景草稿</div>
           <div class="stat-desc">
-            {{ landingImages.length ? `当前浏览器保存 ${landingImages.length} 张图片` : "未保存本机图片草稿" }}
+            {{ licensedBuild ? "分发版不提供本机背景草稿" : landingImages.length ? `当前浏览器保存 ${landingImages.length} 张图片` : "未保存本机图片草稿" }}
           </div>
         </div>
         <span :class="['stat-badge', { 'stat-badge-set': landingImages.length }]">
-          {{ landingImages.length ? `${landingImages.length} 张` : "未设置" }}
+          {{ licensedBuild ? "不可用" : landingImages.length ? `${landingImages.length} 张` : "未设置" }}
         </span>
       </article>
     </div>
@@ -128,12 +128,12 @@
       <div class="section-heading">
         <div>
           <h3>游客端风景背景</h3>
-          <p>替换游客页面的整页风景图。按钮使用固定底色，明暗照片都不会改变按钮颜色。</p>
+          <p>{{ licensedBuild ? "分发展示版本使用内置原创 SVG 背景；后台自定义背景不发送、不预览。" : "替换游客页面的整页风景图。按钮使用固定底色，明暗照片都不会改变按钮颜色。" }}</p>
         </div>
-        <el-tag size="small" type="success" effect="plain">已接入</el-tag>
+        <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "分发包不可用" : "已接入" }}</el-tag>
       </div>
 
-      <div class="card-body">
+      <div v-if="!licensedBuild" class="card-body">
         <div class="field-hint">支持 JPG / PNG / WEBP，建议横向景区实景图</div>
 
         <div class="asset-preview" @click="openBackgroundPicker">
@@ -149,7 +149,7 @@
           </div>
         </div>
 
-        <input
+        <input v-if="!licensedBuild"
           ref="backgroundInputRef"
           class="hidden-input"
           type="file"
@@ -157,14 +157,15 @@
           @change="handleBackgroundFileChange"
         />
 
-        <div class="asset-file-meta">
+        <div v-if="!licensedBuild" class="asset-file-meta">
           <strong>{{ selectedBackgroundFile?.name || backgroundAsset.file_name || "尚未选择图片" }}</strong>
           <span>{{ backgroundAsset.updated_at ? `最近更新：${formatUpdatedAt(backgroundAsset.updated_at)}` : "上传后会自动记录更新时间" }}</span>
         </div>
 
         <div class="asset-actions">
-          <el-button @click="openBackgroundPicker" size="small">选择图片</el-button>
+          <el-button v-if="!licensedBuild" @click="openBackgroundPicker" size="small">选择图片</el-button>
           <el-button
+            v-if="!licensedBuild"
             type="primary"
             size="small"
             :loading="backgroundUploading"
@@ -173,7 +174,7 @@
           >
             应用背景
           </el-button>
-          <el-button
+          <el-button v-if="!licensedBuild"
             size="small"
             :disabled="!backgroundAsset.asset_url || backgroundUploading"
             @click="handleClearBackground"
@@ -184,7 +185,7 @@
       </div>
     </article>
 
-    <article class="panel-card">
+    <article v-if="!licensedBuild" class="panel-card">
       <div class="section-heading">
         <div>
           <h3>本机背景图片草稿</h3>
@@ -472,6 +473,12 @@ async function handleSaveTouristSettings() {
 }
 
 async function loadPageData() {
+  if (licensedBuild) {
+    backgroundAsset.value = { asset_url: "", file_name: "", updated_at: "" };
+    loadLandingImages();
+    initialized.value = true;
+    return;
+  }
   pageLoading.value = true;
   try {
     await loadDisplayAssetState();
@@ -486,6 +493,7 @@ async function loadPageData() {
 }
 
 async function handleUploadBackground() {
+  if (licensedBuild) return;
   if (!selectedBackgroundFile.value) return;
   backgroundUploading.value = true;
   try {
@@ -508,6 +516,7 @@ async function handleUploadBackground() {
 }
 
 async function handleClearBackground() {
+  if (licensedBuild) return;
   try {
     await ElMessageBox.confirm("确定清除当前游客端自定义背景吗？", "提示", { type: "warning" });
     backgroundUploading.value = true;

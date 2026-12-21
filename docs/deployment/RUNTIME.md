@@ -82,7 +82,9 @@ deploy/scripts/publish-static.sh --app tourist --web-root "$TOURIST_WEB_ROOT" --
 deploy/scripts/publish-static.sh --app admin --web-root "$ADMIN_WEB_ROOT" --backend-release var/backend-release.json --release-dir var/releases/admin/admin-20261108a --lock-file "$DEPLOY_LOCK_FILE"
 ```
 
-回滚使用相同的 `--app`、`--web-root`、`--backend-release`、`--lock-file` 参数和 `--release-id`。网关从 `current` 目录提供静态页；发布/回滚会在当前目录保留旧新包仍需访问的非 HTML 文件。目标服务器根目录、域名、HTTPS、CSRF trusted origin 仍须按实际拓扑确认。
+正式静态发布和回滚只接受由 `package_frontend_release.py` 生成且清单标记 `licensed-showcase`、文件哈希完整的展示包。打包器要求默认展示模式的 Vite manifest，并拒绝内部构建标记、残留资产扩展名、旧素材路径和未授权在线瓦片端点。发布/回滚不再与旧 `current` 合并文件。
+
+启用前先确认 Web 根目录不存在普通目录或文件形式的 `current`。若已有旧式 `current` 目录，工具会拒绝操作；先在站点根目录之外备份/隔离该目录，再由维护人员确认旧域名根切换计划，不能对原目录做自动原地清理或迁移。历史文件保留在旧目录，不会复制到新 `releases/<id>`。`current` 已是指向本 `releases/` 下、且自身为已验证展示包的符号链接时可继续发布。回滚也必须指向同站点 `releases/` 中的安全展示包，并执行同样校验。目标服务器根目录、域名、HTTPS、CSRF trusted origin 仍须按实际拓扑确认。
 
 示例命令中的站点根、后端清单、lock 和 release 目录须从已确认的服务器清单配置到当前 shell；Compose `--env-file` 不会自动导出 shell 变量。
 

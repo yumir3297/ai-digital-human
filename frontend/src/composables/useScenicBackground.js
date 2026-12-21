@@ -75,7 +75,7 @@ export function useScenicBackground({ display, refresh: refreshConfig } = {}) {
     if (!assets) return;
     cachedWelcomeText.value = assets.welcome_text || DEFAULT_WELCOME;
     cachedTouristSettings.value = normalizeTouristSettings(assets.tourist_settings);
-    await backgroundLoader.load(assets.tourist_background?.asset_url);
+    await backgroundLoader.load(import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal" ? assets.tourist_background?.asset_url : null);
   }
 
   const stopDisplayWatch = watch(display || (() => null), applyDisplay, { immediate: true });

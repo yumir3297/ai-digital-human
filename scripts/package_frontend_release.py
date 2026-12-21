@@ -16,6 +16,38 @@ CAPABILITIES = {
     "tourist": ["visitor-config-v1", "chat-sse-v1", "tourist-feedback-v1", "guide-context-v1"],
     "admin": ["admin-runtime-limits-v1", "admin-auth-v1", "knowledge-import-v1"],
 }
+FORBIDDEN_SUFFIXES = {".vrm", ".vrma", ".glb", ".webp", ".mp3", ".ttf", ".png"}
+FORBIDDEN_MARKERS = ("/models/", "/motions/", "/assets/slides/", "bg-scenic.png", "garden-wide", "garden-portrait", "garden-ambience", "guide-name-serif")
+
+
+def validate_showcase_dist(app: str, dist: Path) -> None:
+    manifest_path = dist / ".vite/manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError("internal-mode build is not packageable")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for item in manifest.values():
+        for key in ("file", "css", "assets"):
+            values = item.get(key, []) if isinstance(item, dict) else []
+            values = [values] if isinstance(values, str) else values
+            for value in values:
+                if isinstance(value, str) and (value.lower().endswith(tuple(FORBIDDEN_SUFFIXES)) or any(marker in value.lower() for marker in FORBIDDEN_MARKERS)):
+                    raise ValueError(f"unapproved asset in Vite manifest: {value}")
+    for path in dist.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"symlinks are forbidden in showcase output: {path.relative_to(dist)}")
+        if not path.is_file():
+            continue
+        rel = path.relative_to(dist).as_posix()
+        if path.suffix.lower() in FORBIDDEN_SUFFIXES:
+            raise ValueError(f"unapproved asset extension in showcase output: {rel}")
+        if any(marker in rel.lower() for marker in FORBIDDEN_MARKERS):
+            raise ValueError(f"unapproved asset path in showcase output: {rel}")
+        if path.suffix.lower() in {".js", ".css", ".html", ".json"}:
+            text = path.read_text(encoding="utf-8", errors="ignore").lower()
+            if any(marker in text for marker in FORBIDDEN_MARKERS):
+                raise ValueError(f"unapproved asset reference in showcase output: {rel}")
+            if app == "tourist" and "autonavi.com/appmaptile" in text:
+                raise ValueError("unlicensed online map tile endpoint in tourist bundle")
 
 
 def file_sha256(path: Path) -> str:
@@ -34,6 +66,12 @@ def package(app: str, release_id: str, dist: Path, output: Path, source_sha: str
         raise ValueError("dist path must match the selected isolated app output")
     if not (dist / "index.html").is_file():
         raise ValueError("built app directory must contain index.html")
+    validate_showcase_dist(app, dist)
+    if any(path.is_symlink() for path in dist.rglob("*")):
+        raise ValueError("dist contains symlinks")
+    unexpected = {p.relative_to(dist).as_posix() for p in dist.rglob("*") if p.is_file()}
+    if any(name.startswith(".public-") or "internal-manifest" in name for name in unexpected):
+        raise ValueError("dist contains internal or staging artifacts")
     if output.exists():
         raise ValueError("release output must not already exist")
     if source_sha is None:
@@ -57,6 +95,8 @@ def package(app: str, release_id: str, dist: Path, output: Path, source_sha: str
         }
         manifest = {
             "format": 1, "app": app, "release_id": release_id, "source_sha": source_sha,
+            "build_mode": "licensed-showcase",
+            "showcase_verified": True,
             "build_tool": {"name": "Vite", "version": vite_version},
             "required_backend_capabilities": CAPABILITIES[app], "files": files,
         }

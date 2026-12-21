@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from check_release_compatibility import CompatibilityError, check_frontend_release  # noqa: E402
 
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+FORBIDDEN_SUFFIXES = {".vrm", ".vrma", ".glb", ".webp", ".mp3", ".ttf", ".png"}
+FORBIDDEN_MARKERS = ("/models/", "/motions/", "/assets/slides/", "bg-scenic.png", "garden-wide", "garden-portrait", "garden-ambience", "guide-name-serif")
 
 
 class ReleaseError(ValueError):
@@ -69,6 +71,10 @@ def _manifest(directory: Path) -> dict:
         raise ReleaseError(f"invalid release manifest in {directory}") from exc
     if not isinstance(data, dict) or data.get("app") not in ("tourist", "admin") or not ID_RE.fullmatch(str(data.get("release_id", ""))):
         raise ReleaseError("release manifest requires app and safe release_id")
+    if data.get("build_mode") != "licensed-showcase" or data.get("showcase_verified") is not True:
+        raise ReleaseError("only a verified licensed-showcase package may be published or rolled back")
+    if not (directory / ".vite/manifest.json").is_file():
+        raise ReleaseError("showcase package is missing its production Vite manifest")
     files = data.get("files")
     if not isinstance(files, dict) or "index.html" not in files:
         raise ReleaseError("release manifest requires index.html and file hashes")
@@ -78,6 +84,17 @@ def _manifest(directory: Path) -> dict:
         path = _safe_file(directory, name)
         if not path.is_file() or _file_sha256(path) != digest:
             raise ReleaseError(f"release file missing or hash mismatch: {name}")
+        if path.suffix.lower() in FORBIDDEN_SUFFIXES or any(marker in name.lower() for marker in FORBIDDEN_MARKERS):
+            raise ReleaseError(f"unapproved showcase asset: {name}")
+        if path.suffix.lower() in {".js", ".css", ".html", ".json"}:
+            content = path.read_text(encoding="utf-8", errors="ignore").lower()
+            if any(marker in content for marker in FORBIDDEN_MARKERS):
+                raise ReleaseError(f"unapproved showcase asset reference: {name}")
+            if data["app"] == "tourist" and "autonavi.com/appmaptile" in content:
+                raise ReleaseError("unlicensed online map tile endpoint in tourist package")
+    actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file() and p.name != "release.json"}
+    if actual != set(files):
+        raise ReleaseError("release contains unmanifested or missing files")
     return data
 
 
@@ -86,7 +103,7 @@ def _current(web: Path) -> Path | None:
     if not link.exists() and not link.is_symlink():
         return None
     if not link.is_symlink():
-        raise ReleaseError("current must be a symlink to a versioned release")
+        raise ReleaseError("legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)")
     resolved = link.resolve(strict=True)
     if not resolved.is_relative_to((web / "releases").resolve()):
         raise ReleaseError("current points outside this site's releases directory")
@@ -131,19 +148,7 @@ def _snapshot(web: Path, base: Path, extra: Path | None, release_id: str) -> Pat
     try:
         base_manifest = _manifest(base)
         if extra:
-            extra_manifest = _manifest(extra)
-            if extra_manifest["app"] != base_manifest["app"]:
-                raise ReleaseError("cross-app asset merge is forbidden")
-            # Keep every non-HTML file reachable by either active HTML/JS bundle.
-            for source in (base, extra):
-                for name in _manifest(source)["files"]:
-                    if name != "index.html":
-                        src, dst = _safe_file(source, name), _safe_file(stage, name)
-                        dst.parent.mkdir(parents=True, exist_ok=True)
-                        if dst.exists() and _file_sha256(dst) != _file_sha256(src):
-                            raise ReleaseError(f"asset filename collision with different content: {name}")
-                        if not dst.exists():
-                            shutil.copyfile(src, dst)
+            raise ReleaseError("legacy asset merging is disabled for licensed showcase releases")
         _copy_tree(base, stage)
         manifest = dict(base_manifest)
         manifest["release_id"] = release_id
@@ -177,7 +182,7 @@ def _replace_symlink(link: Path, destination: str) -> None:
 
 
 def publish(web_root: Path, release_dir: Path, backend_release: Path, app: str | None = None, lock_file: Path | None = None) -> Path:
-    web, source = Path(web_root).resolve(), Path(release_dir).resolve()
+    web, source = Path(web_root).absolute(), Path(release_dir).resolve()
     with _deployment_lock(web, lock_file):
         candidate = _manifest(source)
         if app is not None and (app not in ("tourist", "admin") or app != candidate["app"]):
@@ -189,12 +194,12 @@ def publish(web_root: Path, release_dir: Path, backend_release: Path, app: str |
         old = _current(web)
         if old and _manifest(old)["app"] != candidate["app"]:
             raise ReleaseError("cross-app publish is forbidden")
-        target = _snapshot(web, source, old, candidate["release_id"])
+        target = _snapshot(web, source, None, candidate["release_id"])
         return _switch(web, target, old)
 
 
 def rollback(web_root: Path, release_id: str, backend_release: Path, app: str | None = None, lock_file: Path | None = None) -> Path:
-    web = Path(web_root).resolve()
+    web = Path(web_root).absolute()
     with _deployment_lock(web, lock_file):
         return _rollback_locked(web, release_id, backend_release, app)
 
@@ -220,7 +225,7 @@ def _rollback_locked(web: Path, release_id: str, backend_release: Path, app: str
     except CompatibilityError as exc:
         raise ReleaseError(str(exc)) from exc
     rollback_id = "rollback-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    target = _snapshot(web, target_release, old, rollback_id)
+    target = _snapshot(web, target_release, None, rollback_id)
     return _switch(web, target, old)
 
 
