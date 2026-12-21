@@ -34,6 +34,7 @@ class OpenAICompatibleLLMService(BaseLLMService):
         self.prompt_builder = prompt_builder or EvidencePromptBuilder(
             max_documents=settings.llm_max_evidence_documents,
             max_chars_per_document=settings.llm_max_evidence_chars_per_document,
+            conversation_v2_enabled=settings.guide_conversation_v2_enabled,
         )
 
     async def stream_generate(

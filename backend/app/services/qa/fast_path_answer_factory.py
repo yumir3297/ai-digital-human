@@ -70,7 +70,7 @@ class FastPathAnswerFactory:
                     if hit_level.startswith("faq_")
                     or hit_level in {
                         "cache", "schedule_unverified", "ticket_unverified", "static_route",
-                        "route_clarification",
+                        "route_clarification", "social_ack",
                     }
                     else "rag"
                 ),
@@ -85,7 +85,8 @@ class FastPathAnswerFactory:
             start=start,
             prepare_answer=prepare_answer,
             persist_answer=persist_answer,
-            followups_event=lambda: self.followup_event_builder(resolved),
+            followups_event=lambda: (StreamEvent(type="followups", data={"items": []})
+                if hit_level == "social_ack" else self.followup_event_builder(resolved)),
             done_event=done_event,
         )
         async with aclosing(answer_events) as events:
