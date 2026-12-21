@@ -1,27 +1,11 @@
-"""Read-only repository map checks. Python 3.10+, standard library only.
-
-Understands this repository's explicit api_router.include_router registrations,
-APIRouter prefixes and HTTP decorators. Never imports application code.
-"""
+"""Collect registered API routes from the repository's explicit router setup."""
 from __future__ import annotations
 
-import argparse
 import ast
-import json
 from pathlib import Path
-import re
-import sys
-from urllib.parse import unquote, urlsplit
 
 
-DOCUMENTS = (
-    "README.md", "AGENTS.md", "frontend/AGENTS.md", "backend/AGENTS.md",
-    "docs/REPO_MAP.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
-    "docs/COMPATIBILITY.md",
-)
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
-LINK = re.compile(r"!?\[[^\]\n]*\]\(([^)\n]+)\)")
-API = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(/[A-Za-z0-9_{}./-]+)")
 
 
 def parse_source(root: Path, file: str) -> ast.Module:
@@ -133,81 +117,3 @@ def collect_routes(root: Path) -> list[dict]:
         route["path"] = app_prefix + route["path"]
     result.extend(decorated_routes(main, "app", "", main_file))
     return sorted(result, key=lambda route: (route["path"], route["method"], route["file"]))
-
-
-def check_local_link(root: Path, document: Path, target: str) -> str | None:
-    target = target.strip()
-    if target.startswith("<") and target.endswith(">"):
-        target = target[1:-1]
-    if "\\" in target or re.match(r"^[A-Za-z]:", target):
-        return f"Use a repository-relative POSIX link: {target}"
-    parts = urlsplit(target)
-    if parts.scheme.lower() == "file":
-        return f"Use a repository-relative POSIX link: {target}"
-    if parts.scheme or parts.netloc or not parts.path:
-        return None
-    path = unquote(parts.path)
-    if "\\" in path or path.startswith("/"):
-        return f"Use a repository-relative POSIX link: {target}"
-    destination = (document.parent / path).resolve()
-    if not destination.is_relative_to(root):
-        return f"Link outside repository: {target}"
-    if not destination.exists():
-        return f"Missing link: {target}"
-    # Exact casing matters on Linux even when the author uses Windows/macOS.
-    current = root
-    for component in (document.parent / path).relative_to(root).parts:
-        if component == "..":
-            current = current.parent
-        elif component != ".":
-            if component not in {entry.name for entry in current.iterdir()}:
-                return f"Link case mismatch: {target}"
-            current = current / component
-    return None
-
-
-def check_documents(root: Path, routes: list[dict]) -> list[str]:
-    known = {(route["method"], route["path"]) for route in routes}
-    errors = []
-    for file in DOCUMENTS:
-        path = root / file
-        if not path.is_file():
-            errors.append(f"Missing map document: {file}")
-            continue
-        text = path.read_text(encoding="utf-8-sig")
-        for target in LINK.findall(text):
-            error = check_local_link(root, path, target)
-            if error:
-                errors.append(f"{file}: {error}")
-        for method, endpoint in API.findall(text):
-            if (method, endpoint) not in known:
-                errors.append(f"{file}: Unknown API reference: {method} {endpoint}")
-    return errors
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    parser.add_argument("--json", action="store_true", help="Export live route index as JSON after validation")
-    args = parser.parse_args()
-    root = args.root.resolve()
-    try:
-        routes = collect_routes(root)
-        errors = check_documents(root, routes)
-    except (ValueError, OSError, UnicodeError) as exc:
-        errors = [str(exc)]
-        routes = []
-    if args.json:
-        print(json.dumps({"schema_version": 1, "routes": routes, "errors": errors}, ensure_ascii=False, indent=2))
-    elif errors:
-        print("Repository map check FAILED:\n" + "\n".join(errors))
-    else:
-        print(f"Repository map OK: {len(DOCUMENTS)} documents, {len(routes)} registered HTTP routes.")
-    return 1 if errors else 0
-
-
-if __name__ == "__main__":
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
-    raise SystemExit(main())
