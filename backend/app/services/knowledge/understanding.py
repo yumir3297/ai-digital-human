@@ -23,9 +23,19 @@ from app.models.knowledge_workspace import (
     SourceDocumentVersion,
     UnderstandingRun,
 )
+from app.services.knowledge.imports import project_error
 
 
 PROMPT_VERSION = "knowledge-card-v1"
+UNDERSTANDING_ERROR_MESSAGES = {
+    "understanding_failed": "Knowledge understanding failed.",
+    "understanding_disabled": "AI knowledge understanding is disabled.",
+    "understanding_unavailable": "AI knowledge understanding is not configured.",
+    "invalid_understanding_json": "AI understanding returned invalid JSON.",
+    "invalid_understanding_schema": "AI understanding output did not match the knowledge-card schema.",
+    "invalid_understanding_subject": "AI understanding referenced an unknown attraction.",
+    "invalid_understanding_evidence": "AI understanding cited unavailable source text.",
+}
 
 
 class EvidenceReference(BaseModel):
@@ -100,7 +110,8 @@ class KnowledgeUnderstandingService:
             run.error = None
         except Exception as exc:
             run.state = "failed"
-            run.error = f"{getattr(exc, 'error_code', 'understanding_failed')}: {getattr(exc, 'message', str(exc))}"[:4000]
+            code = exc.error_code if isinstance(exc, AppError) else "understanding_failed"
+            run.error = project_error(f"{code}:", UNDERSTANDING_ERROR_MESSAGES, "understanding_failed")
         run.completed_at = datetime.now(UTC)
         await self.session.commit()
         await self.session.refresh(run)

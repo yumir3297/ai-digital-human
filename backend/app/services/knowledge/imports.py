@@ -35,6 +35,52 @@ from app.services.knowledge.parsers import BaseDocumentParser, parser_for_path
 from app.services.knowledge.ocr import parse_pdf_with_optional_ocr
 
 logger = logging.getLogger(__name__)
+
+# Stored errors predate this policy and must never be trusted as messages.
+IMPORT_ERROR_MESSAGES = {
+    "storage_failed": "Could not store the uploaded file.",
+    "parse_failed": "Document import failed.",
+    "unsupported_file_type": "Only PDF, JSON, DOCX and XLSX knowledge documents are supported.",
+    "insufficient_storage": "Knowledge upload storage is low on free space. New imports are temporarily disabled.",
+    "file_too_large": "The upload exceeds the configured file-size limit.",
+    "empty_file": "The uploaded file is empty.",
+    "invalid_pdf": "The PDF document is invalid or could not be parsed.",
+    "encrypted_pdf": "The PDF is password-protected.",
+    "pdf_dependency_missing": "PDF parser dependency is unavailable.",
+    "docx_dependency_missing": "DOCX parser dependency is unavailable.",
+    "xlsx_dependency_missing": "XLSX parser dependency is unavailable.",
+    "document_too_large": "文档内容过大，请拆分文件后重试。",
+    "invalid_json": "The JSON document is invalid or is not UTF-8.",
+    "invalid_json_shape": "JSON knowledge must be an array or contain an entries array.",
+    "invalid_docx": "DOCX 文档无法解析，请检查文件。",
+    "invalid_xlsx": "XLSX 文件无法解析，请检查文件。",
+    "unsupported_docx_structure": "DOCX 包含不支持的结构，请先人工整理后导入。",
+    "unsupported_xlsx_structure": "XLSX 包含不支持的结构，请先人工整理后导入。",
+    "unsupported_xlsx_formula": "XLSX 包含公式或错误值，请核对并转换为确定的值。",
+    "invalid_xlsx_header": "XLSX 表头无效，请先整理。",
+    "needs_ocr": "文档需要人工提取或 OCR，请核查后重新导入。",
+    "parse_timeout": "Document parsing exceeded the time limit.",
+    "empty_document": "The document contains no knowledge sections.",
+    "too_many_pages": "The document has too many pages or parsed sections.",
+    "missing_source_version": "The import job has no stored document version.",
+    "source_file_missing": "The stored source file is unavailable.",
+    "import_lease_lost": "Import lease expired before draft creation.",
+    "not_found": "The requested source was not found.",
+}
+
+
+def project_error(value: str | None, messages: dict[str, str], fallback: str) -> str | None:
+    if not value:
+        return None
+    code = value.partition(":")[0]
+    if code not in messages:
+        code = fallback
+    return f"{code}: {messages[code]}"
+
+
+def import_exception_error(exc: Exception, fallback: str) -> str:
+    code = exc.error_code if isinstance(exc, AppError) else fallback
+    return project_error(f"{code}:", IMPORT_ERROR_MESSAGES, fallback)
 LEASE_SECONDS = 900
 
 
@@ -223,16 +269,16 @@ class KnowledgeImportService:
                     if stored.path in stored_paths:
                         stored_paths.remove(stored.path)
                 job.state = "failed"
-                job.stage = exc.error_code
-                job.error = f"{exc.error_code}: {exc.message}"
-            except Exception as exc:
+                job.error = import_exception_error(exc, "storage_failed")
+                job.stage = job.error.partition(":")[0]
+            except Exception:
                 if stored is not None:
                     stored.path.unlink(missing_ok=True)
                     if stored.path in stored_paths:
                         stored_paths.remove(stored.path)
                 job.state = "failed"
                 job.stage = "storage_failed"
-                job.error = f"storage_failed: {exc}"
+                job.error = import_exception_error(Exception(), "storage_failed")
             self.session.add(job)
             jobs.append(job)
 
@@ -307,7 +353,7 @@ class KnowledgeImportService:
         except Exception as exc:
             await self.session.rollback()
             await self._mark_failed(job_id, owner, exc)
-            logger.exception("Knowledge import job %s failed", job_id)
+            logger.warning("Knowledge import job %s failed", job_id)
 
     async def _save_drafts(self, job_id: str, owner: str, sections: list[ParsedSection]) -> None:
         await self.session.begin()
@@ -499,10 +545,9 @@ class KnowledgeImportService:
         return section_identity(ParsedSection(title=revision.title, content=revision.content, section_path=revision.section_path))
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        error_code = getattr(error, "error_code", "parse_failed")
-        message = getattr(error, "message", str(error))
+        error_message = import_exception_error(error, "parse_failed")
+        error_code = error_message.partition(":")[0]
         stage = "needs_ocr" if error_code == "needs_ocr" else "failed"
-        error_message = f"{error_code}: {message}"[:4000]
         # Claim failure in the same transaction as the version update. A read
         # followed by an ORM write would allow a reclaimed lease to be clobbered.
         result = await self.session.execute(
@@ -592,7 +637,7 @@ class KnowledgeImportService:
         result = await self.session.execute(select(ImportJob).where(ImportJob.batch_id == batch_id))
         jobs = list(result.scalars().all())
         batch.state = self._aggregate_state(jobs)
-        batch.error = "; ".join(job.error for job in jobs if job.error) or None
+        batch.error = "; ".join(project_error(job.error, IMPORT_ERROR_MESSAGES, "parse_failed") for job in jobs if job.error) or None
         await self.session.commit()
 
     @staticmethod

@@ -21,8 +21,8 @@ from app.schemas.knowledge_workspace import (
     RevisionSubjectLinkCreate,
     UnderstandingRunRead,
 )
-from app.services.knowledge.imports import ImportBatchResult, KnowledgeImportService
-from app.services.knowledge.understanding import KnowledgeUnderstandingService
+from app.services.knowledge.imports import IMPORT_ERROR_MESSAGES, ImportBatchResult, KnowledgeImportService, project_error
+from app.services.knowledge.understanding import UNDERSTANDING_ERROR_MESSAGES, KnowledgeUnderstandingService
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
 
@@ -80,12 +80,13 @@ async def _to_read(batch: ImportBatchResult, session: AsyncSession) -> ImportBat
                 document_version_id=job.document_version_id,
                 state=job.state,
                 stage=job.stage,
-                error=job.error,
+                error=project_error(job.error, IMPORT_ERROR_MESSAGES, "parse_failed"),
                 knowledge_entry_ids=sorted(set(revision_result.scalars().all())) if revision_result else [],
                 conflicts=conflicts,
             )
         )
-    return ImportBatchRead(id=batch.id, state=batch.state, stage=batch.stage, error=batch.error, jobs=jobs)
+    error = "; ".join(job.error for job in jobs if job.error) or None
+    return ImportBatchRead(id=batch.id, state=batch.state, stage=batch.stage, error=error, jobs=jobs)
 
 
 def _revision_read(revision: KnowledgeRevision | None) -> KnowledgeRevisionRead | None:
@@ -112,7 +113,7 @@ def _understanding_read(run: UnderstandingRun) -> UnderstandingRunRead:
         model=run.model,
         prompt_version=run.prompt_version,
         output_json=run.output_json,
-        error=run.error,
+        error=project_error(run.error, UNDERSTANDING_ERROR_MESSAGES, "understanding_failed"),
         created_at=run.created_at,
         completed_at=run.completed_at,
     )

@@ -416,6 +416,151 @@ def test_admin_upload_api_returns_batch_and_per_file_status(tmp_path) -> None:
     assert recent.json()[0]["id"] == batch["id"]
 
 
+def test_import_error_privacy_persistence_and_api(tmp_path, monkeypatch, caplog) -> None:
+    from app.services.knowledge.file_storage import KnowledgeFileStorage
+    from app.core.exceptions import AppError
+
+    marker = "PRIVATE_SYNTHETIC_ERROR"
+    db_path = str(tmp_path / "privacy.db")
+    settings = Settings(knowledge_upload_dir=str(tmp_path / "files"))
+    app = FastAPI()
+    app.include_router(imports_router, prefix="/api/knowledge-imports")
+
+    async def override_session():
+        engine, session = await open_test_session(db_path)
+        try:
+            yield session
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    app.dependency_overrides[get_db_session] = override_session
+    app.dependency_overrides[get_app_settings] = lambda: settings
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {create_admin_token(get_settings().admin_token_secret)}", "Idempotency-Key": "privacy"}
+
+    async def fail_store(self, upload):
+        raise OSError(marker)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(KnowledgeFileStorage, "store", fail_store)
+        created = client.post("/api/knowledge-imports/", headers=headers, files={"files": ("x.pdf", b"%PDF-test", "application/pdf")})
+    assert created.status_code == 202
+    batch = created.json()
+    assert batch["jobs"][0]["error"].startswith("storage_failed:")
+    assert marker not in created.text
+
+    async def seed():
+        engine, session = await open_test_session(db_path)
+        try:
+            job = await session.get(ImportJob, batch["jobs"][0]["id"])
+            assert marker not in job.error
+            job.error = "needs_ocr: " + marker
+            await session.commit()
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(seed())
+    for response in [client.get(f"/api/knowledge-imports/{batch['id']}", headers=headers),
+                     client.get("/api/knowledge-imports/recent", headers=headers),
+                     client.post("/api/knowledge-imports/", headers=headers, files={"files": ("x.pdf", b"%PDF-test", "application/pdf")})]:
+        assert response.status_code in (200, 202)
+        assert marker not in response.text
+        assert "needs_ocr:" in response.text
+    retried = client.post(f"/api/knowledge-imports/{batch['id']}/retry", headers=headers)
+    assert retried.status_code == 202 and marker not in retried.text
+
+    class BrokenParser(BaseDocumentParser):
+        def parse(self, path):
+            raise AppError(marker, error_code="needs_ocr")
+
+    async def worker():
+        engine, session = await open_test_session(str(tmp_path / "worker.db"))
+        try:
+            service = KnowledgeImportService(session, settings, parser=BrokenParser())
+            result = await service.create_import([_upload("x.pdf", b"%PDF-data")], idempotency_key="worker")
+            await service.run_import(result.jobs[0].id)
+            job = await session.get(ImportJob, result.jobs[0].id)
+            version = await session.get(SourceDocumentVersion, job.document_version_id)
+            assert job.stage == "needs_ocr" and job.error.startswith("needs_ocr:")
+            assert marker not in job.error and marker not in version.parse_error
+            class UnexpectedParser(BaseDocumentParser):
+                def parse(self, path):
+                    raise RuntimeError(marker)
+            service.parser = UnexpectedParser()
+            other = await service.create_import([_upload("y.pdf", b"%PDF-other")], idempotency_key="worker-unexpected")
+            await service.run_import(other.jobs[0].id)
+            failed = await session.get(ImportJob, other.jobs[0].id)
+            failed_version = await session.get(SourceDocumentVersion, failed.document_version_id)
+            assert failed.error.startswith("parse_failed:")
+            assert marker not in failed.error and marker not in failed_version.parse_error
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(worker())
+    assert marker not in caplog.text
+
+
+def test_understanding_error_privacy_api_and_persistence(tmp_path, monkeypatch) -> None:
+    from app.models.knowledge_workspace import UnderstandingRun
+    from app.services.knowledge.understanding import KnowledgeUnderstandingService
+
+    marker = "PRIVATE_UNDERSTANDING_ERROR"
+    db_path = str(tmp_path / "understanding-privacy.db")
+    settings = Settings(knowledge_upload_dir=str(tmp_path / "files"))
+
+    async def setup():
+        engine, session = await open_test_session(db_path)
+        try:
+            service = KnowledgeImportService(session, settings, parser=FakeParser())
+            batch = await service.create_import([_upload("x.pdf", b"%PDF-data")], idempotency_key="understanding")
+            await service.run_import(batch.jobs[0].id)
+            return batch.jobs[0].document_version_id
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    version_id = asyncio.run(setup())
+    app = FastAPI()
+    app.include_router(imports_router, prefix="/api/knowledge-imports")
+
+    async def override_session():
+        engine, session = await open_test_session(db_path)
+        try:
+            yield session
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    async def fail_request(self, blocks):
+        raise RuntimeError(marker)
+
+    app.dependency_overrides[get_db_session] = override_session
+    app.dependency_overrides[get_app_settings] = lambda: settings
+    monkeypatch.setattr(KnowledgeUnderstandingService, "_request", fail_request)
+    client = TestClient(app)
+    headers = {"Authorization": f"Bearer {create_admin_token(get_settings().admin_token_secret)}"}
+    response = client.post(f"/api/knowledge-imports/documents/{version_id}/understand", headers=headers)
+    assert response.status_code == 202 and marker not in response.text
+    run_id = response.json()["id"]
+    assert response.json()["error"].startswith("understanding_failed:")
+
+    async def seed():
+        engine, session = await open_test_session(db_path)
+        try:
+            run = await session.get(UnderstandingRun, run_id)
+            assert marker not in run.error
+            run.error = "invalid_understanding_json: " + marker
+            await session.commit()
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(seed())
+    response = client.get(f"/api/knowledge-imports/understanding/{run_id}", headers=headers)
+    assert response.status_code == 200 and marker not in response.text
+    assert response.json()["error"].startswith("invalid_understanding_json:")
+
+
 def test_real_pdf_text_parser_preserves_page_numbers_and_flags_scan_only_files(tmp_path) -> None:
     from pypdf import PdfWriter
     from app.core.exceptions import AppError
@@ -469,7 +614,7 @@ def test_real_pdf_text_parser_preserves_page_numbers_and_flags_scan_only_files(t
             await service.run_import(batch.jobs[0].id)
             job = (await service.get_batch(batch.id)).jobs[0]
             assert job.stage == "needs_ocr"
-            assert "2" in job.error
+            assert job.error.startswith("needs_ocr:") and "OCR" in job.error
             assert not (await session.scalars(select(KnowledgeEntry))).all()
             version = await session.get(SourceDocumentVersion, job.document_version_id)
             assert version.parse_status == "needs_ocr"
