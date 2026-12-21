@@ -456,6 +456,7 @@ def test_import_error_privacy_persistence_and_api(tmp_path, monkeypatch, caplog)
             job = await session.get(ImportJob, batch["jobs"][0]["id"])
             assert marker not in job.error
             job.error = "needs_ocr: " + marker
+            job.stage = marker
             await session.commit()
         finally:
             await session.close()
@@ -467,6 +468,17 @@ def test_import_error_privacy_persistence_and_api(tmp_path, monkeypatch, caplog)
         assert response.status_code in (200, 202)
         assert marker not in response.text
         assert "needs_ocr:" in response.text
+    assert client.get(f"/api/knowledge-imports/{batch['id']}", headers=headers).json()["jobs"][0]["stage"] == "failed"
+
+    async def check_stored_stage():
+        engine, session = await open_test_session(db_path)
+        try:
+            job = await session.get(ImportJob, batch["jobs"][0]["id"])
+            assert job.stage == marker
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(check_stored_stage())
     retried = client.post(f"/api/knowledge-imports/{batch['id']}/retry", headers=headers)
     assert retried.status_code == 202 and marker not in retried.text
 
@@ -499,6 +511,79 @@ def test_import_error_privacy_persistence_and_api(tmp_path, monkeypatch, caplog)
             await engine.dispose()
     asyncio.run(worker())
     assert marker not in caplog.text
+
+
+def test_import_stage_projection_preserves_known_values():
+    from app.api.knowledge_imports import _import_stage_read
+    from app.services.knowledge.imports import IMPORT_ERROR_MESSAGES
+
+    for stage in ("queued", "extracting", "parsing", "saving", "unchanged", "unchanged_pending", "drafts_created", "needs_ocr", *IMPORT_ERROR_MESSAGES):
+        assert _import_stage_read(stage) == stage
+    assert _import_stage_read("untrusted secret") == "failed"
+
+
+def test_new_exception_codes_are_matched_exactly():
+    from app.core.exceptions import AppError
+    from app.services.knowledge.imports import import_exception_error
+
+    assert import_exception_error(AppError("secret", error_code="needs_ocr:secret"), "parse_failed").startswith("parse_failed:")
+    assert import_exception_error(AppError("secret", error_code="needs_ocr"), "parse_failed").startswith("needs_ocr:")
+
+
+def test_import_worker_claim_error_logs_no_traceback(tmp_path, monkeypatch, caplog):
+    import logging
+    from contextlib import asynccontextmanager
+    from app.services.knowledge import jobs
+
+    marker = "PRIVATE_CLAIM_ERROR"
+    settings = Settings(knowledge_upload_dir=str(tmp_path / "files"))
+
+    async def scenario():
+        engine, session = await open_test_session(str(tmp_path / "worker-claim.db"))
+        try:
+            service = KnowledgeImportService(session, settings)
+            batch = await service.create_import([_upload("x.pdf", b"%PDF-test")], idempotency_key="claim")
+            job_id = batch.jobs[0].id
+
+            @asynccontextmanager
+            async def factory():
+                yield session
+
+            original_execute = session.execute
+
+            async def fail_claim(statement, *args, **kwargs):
+                if getattr(statement, "is_update", False):
+                    raise RuntimeError(marker)
+                return await original_execute(statement, *args, **kwargs)
+
+            wait = asyncio.Event()
+            async def stop_at_backoff(delay):
+                assert delay == 2
+                wait.set()
+                await asyncio.Event().wait()
+
+            monkeypatch.setattr(jobs, "AsyncSessionLocal", factory)
+            monkeypatch.setattr(session, "execute", fail_claim)
+            monkeypatch.setattr(jobs.asyncio, "sleep", stop_at_backoff)
+            task = asyncio.create_task(jobs.run_import_worker(settings))
+            await asyncio.wait_for(wait.wait(), 5)
+            task.cancel()
+            try:
+                await task
+                assert False, "cancellation must propagate"
+            except asyncio.CancelledError:
+                pass
+            await session.refresh(batch.jobs[0])
+            assert batch.jobs[0].state == "queued"
+            assert job_id in caplog.text
+            assert marker not in caplog.text and "Traceback" not in caplog.text
+            assert all(record.exc_info is None for record in caplog.records)
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    with caplog.at_level(logging.WARNING, logger=jobs.__name__):
+        asyncio.run(scenario())
 
 
 def test_understanding_error_privacy_api_and_persistence(tmp_path, monkeypatch) -> None:

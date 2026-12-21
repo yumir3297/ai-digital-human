@@ -26,6 +26,17 @@ from app.services.knowledge.understanding import UNDERSTANDING_ERROR_MESSAGES, K
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
 
+# Include current and historical import stages; unknown stored values are not
+# safe to expose because older upload handlers wrote error codes directly.
+IMPORT_STAGES = frozenset({
+    "queued", "extracting", "parsing", "saving", "unchanged", "unchanged_pending",
+    "drafts_created", "processing", "completed", "succeeded", "failed", "needs_ocr",
+}) | IMPORT_ERROR_MESSAGES.keys()
+
+
+def _import_stage_read(stage: str) -> str:
+    return stage if stage in IMPORT_STAGES else "failed"
+
 
 @router.post("/revisions/{revision_id}/evidence-backfill")
 async def backfill_evidence_gate(
@@ -79,7 +90,7 @@ async def _to_read(batch: ImportBatchResult, session: AsyncSession) -> ImportBat
                 document_id=version.document_id if version else None,
                 document_version_id=job.document_version_id,
                 state=job.state,
-                stage=job.stage,
+                stage=_import_stage_read(job.stage),
                 error=project_error(job.error, IMPORT_ERROR_MESSAGES, "parse_failed"),
                 knowledge_entry_ids=sorted(set(revision_result.scalars().all())) if revision_result else [],
                 conflicts=conflicts,

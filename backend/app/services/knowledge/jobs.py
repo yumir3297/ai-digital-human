@@ -72,18 +72,22 @@ async def run_publication_worker(settings: Settings) -> None:
 
 async def run_import_worker(settings: Settings) -> None:
     while True:
+        job_id = None
+        stage = "polling"
         try:
             async with AsyncSessionLocal() as session:
                 queue = KnowledgeImportService(session, settings)
                 job_ids = await queue.pending_job_ids()
             if job_ids:
                 for job_id in job_ids:
+                    stage = "processing"
                     async with AsyncSessionLocal() as session:
                         await KnowledgeImportService(session, settings).run_import(job_id)
             else:
                 await asyncio.sleep(1)
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("Knowledge import worker iteration failed")
+        except Exception as exc:
+            logger.error("Knowledge import worker iteration failed stage=%s job_id=%s exception_type=%s",
+                         stage, job_id, type(exc).__name__)
             await asyncio.sleep(2)

@@ -23,7 +23,6 @@ from app.models.knowledge_workspace import (
     SourceDocumentVersion,
     UnderstandingRun,
 )
-from app.services.knowledge.imports import project_error
 
 
 PROMPT_VERSION = "knowledge-card-v1"
@@ -111,7 +110,9 @@ class KnowledgeUnderstandingService:
         except Exception as exc:
             run.state = "failed"
             code = exc.error_code if isinstance(exc, AppError) else "understanding_failed"
-            run.error = project_error(f"{code}:", UNDERSTANDING_ERROR_MESSAGES, "understanding_failed")
+            if code not in UNDERSTANDING_ERROR_MESSAGES:
+                code = "understanding_failed"
+            run.error = f"{code}: {UNDERSTANDING_ERROR_MESSAGES[code]}"
         run.completed_at = datetime.now(UTC)
         await self.session.commit()
         await self.session.refresh(run)

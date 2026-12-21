@@ -59,6 +59,10 @@ IMPORT_ERROR_MESSAGES = {
     "unsupported_xlsx_formula": "XLSX 包含公式或错误值，请核对并转换为确定的值。",
     "invalid_xlsx_header": "XLSX 表头无效，请先整理。",
     "needs_ocr": "文档需要人工提取或 OCR，请核查后重新导入。",
+    "ocr_unavailable": "本地 OCR 不可用，请检查配置或联系管理员。",
+    "ocr_busy": "本地 OCR 正忙，请稍后重试。",
+    "ocr_timeout": "本地 OCR 超时，请拆分文档或稍后重试。",
+    "ocr_failed": "本地 OCR 未能识别该文件，请人工处理后重试。",
     "parse_timeout": "Document parsing exceeded the time limit.",
     "empty_document": "The document contains no knowledge sections.",
     "too_many_pages": "The document has too many pages or parsed sections.",
@@ -80,7 +84,9 @@ def project_error(value: str | None, messages: dict[str, str], fallback: str) ->
 
 def import_exception_error(exc: Exception, fallback: str) -> str:
     code = exc.error_code if isinstance(exc, AppError) else fallback
-    return project_error(f"{code}:", IMPORT_ERROR_MESSAGES, fallback)
+    if code not in IMPORT_ERROR_MESSAGES:
+        code = fallback
+    return f"{code}: {IMPORT_ERROR_MESSAGES[code]}"
 LEASE_SECONDS = 900
 
 
