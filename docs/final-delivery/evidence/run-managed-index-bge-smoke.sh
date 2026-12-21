@@ -56,4 +56,36 @@ run_clean() {
 }
 
 run_clean -m app.cli.deployment migrate > "$root/migrate.log" 2>&1 || { tail -25 "$root/migrate.log"; exit 1; }
+run_clean -m app.cli.deployment check-schema
+snapshot=$(env -i HOME="$root/home" PATH=/usr/bin:/bin "$pg/psql" \
+    -X -Aqt -v ON_ERROR_STOP=1 -h "$sock" -p "$port" -d guide_test_bge_smoke <<'SQL'
+SELECT 'alembic=' || version_num FROM alembic_version ORDER BY version_num;
+SELECT concat_ws('|', 'policy=' || policy_key, version, rules_json,
+    CASE WHEN candidate_id IS NULL THEN 'unlinked' ELSE 'linked' END)
+FROM rag_evolution_policy ORDER BY policy_key;
+SELECT 'history=' || concat_ws('|',
+    (SELECT count(*) FROM rag_evolution_samples),
+    (SELECT count(*) FROM rag_evolution_candidates),
+    (SELECT count(*) FROM rag_evolution_evaluations),
+    (SELECT count(*) FROM rag_evolution_releases));
+SELECT 'knowledge_state=' || concat_ws('|', id, epoch, index_generation, index_profile)
+FROM knowledge_state ORDER BY id;
+SELECT 'managed_generation=' || concat_ws('|', id, generation, indexed_generation)
+FROM knowledge_generations ORDER BY id;
+SELECT 'knowledge_entries=' || count(*) FROM knowledge_entries;
+SELECT 'knowledge_revisions=' || count(*) FROM knowledge_revisions;
+SQL
+)
+printf 'Initial migrated snapshot:\n%s\n' "$snapshot"
+expected='alembic=f8a1b2c3d4e5
+policy=default|1|{}|unlinked
+history=0|0|0|0
+knowledge_state=1|1|1|current
+managed_generation=1|1|0
+knowledge_entries=0
+knowledge_revisions=0'
+if [ "$snapshot" != "$expected" ]; then
+    printf 'Unexpected initial migrated snapshot\n' >&2
+    exit 1
+fi
 run_clean "$smoke"

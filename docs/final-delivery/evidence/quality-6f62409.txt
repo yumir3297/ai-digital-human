@@ -1,0 +1,60 @@
+Source: 6f624090fa356fe8b5241a866ee6c1eb558d995f
+Full private logs: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-regression.l69z6R
+
+backend
+=========== 1466 passed, 71 skipped, 47 warnings in 93.96s (0:01:33) ===========
+Exit: 0
+
+frontend-install
+added 371 packages in 6s
+Exit: 0
+
+frontend-test
+ℹ tests 312
+ℹ pass 312
+ℹ fail 0
+ℹ skipped 0
+Exit: 0
+
+frontend-sse
+PASS: DOCX visitor assertion checks SSE type, done, error and draft visibility
+PASS: OCR visitor assertion checks SSE type, done, error and draft visibility
+PASS: completed SSE accepted; HTML, error, truncated/no-done and leaked draft IDs rejected
+Exit: 0
+
+frontend-build
+✓ built in 3.33s
+✓ built in 8.85s
+Exit: 0
+
+gateway-policy
+Exit: 0
+
+postgres-init
+Exit: 0
+
+guide_test_acceptance-migrate
+Exit: 0
+
+guide_test_acceptance-schema
+f8a1b2c3d4e5
+Exit: 0
+
+postgres-tests
+======================== 53 passed, 1 warning in 8.35s =========================
+Exit: 0
+
+guide_test_chroma-migrate
+Exit: 0
+
+guide_test_chroma-schema
+f8a1b2c3d4e5
+Exit: 0
+
+chroma-tests
+======================== 34 passed, 1 warning in 21.19s ========================
+Exit: 0
+
+PostgreSQL cleanup:
+2026-12-22 06:15:11.155 CST [59657] LOG:  database system is shut down
+Run exit: 0

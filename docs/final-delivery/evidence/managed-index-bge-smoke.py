@@ -36,13 +36,13 @@ async def main() -> None:
             policies = EvolutionPolicyService(session)
             default_row = await policies.get_policy_row()
             # The original evolution migration seeds this neutral row on an empty database.
-            if default_row is not None:
-                assert default_row.version == 1 and default_row.candidate_id is None
-                assert json.loads(default_row.rules_json) == {}
+            assert default_row is not None and default_row.version == 1
+            assert default_row.candidate_id is None and json.loads(default_row.rules_json) == {}
             pipeline = await build_pipeline(session, settings)
             policy = pipeline.evolution_policy
             assert policy.version == 1 and policy.candidate_id is None
             assert policy.rules == normalize_runtime_rules(None)
+            assert (policy.knowledge_epoch, policy.index_generation) == (1, 1)
             assert (policy.top_k(), policy.candidate_k(), policy.chunk_profile()) == (5, 20, "current")
             assert await policies.get_policy_row() is default_row
             print(json.dumps({"phase": "default runtime baseline", "policy": policy.to_dict(),

@@ -1,0 +1,20 @@
+Source: 6f624090fa356fe8b5241a866ee6c1eb558d995f; logs: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/i7-bge.U5bcRM
+BGE weights SHA-256: 354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026
+Initial migrated snapshot:
+alembic=f8a1b2c3d4e5
+policy=default|1|{}|unlinked
+history=0|0|0|0
+knowledge_state=1|1|1|current
+managed_generation=1|1|0
+knowledge_entries=0
+knowledge_revisions=0
+{"phase": "default runtime baseline", "policy": {"version": 1, "candidate_id": null, "knowledge_epoch": 1, "index_generation": 1, "rules": {"query_aliases": {}, "query_rewrites": {}, "retrieval": {"top_k": 5, "candidate_k": 20}, "scope_mode": "preserve_explicit", "reject_cross_scope": true, "reranker_mode": "resilient", "chunk_profile": "current"}}, "seeded_default_row": true}
+{"phase": "draft hidden", "index": {"knowledge_generation": 1, "indexed_generation": 0, "current": false}, "mode": "repository", "active_index": null, "epoch": 1, "revisions": [], "chunks": [], "raw_chroma": []}
+{"phase": "first publication uses fallback", "index": {"knowledge_generation": 1, "indexed_generation": 0, "current": false}, "mode": "repository", "active_index": null, "epoch": 2, "revisions": ["34edfe5d-b9c7-44f4-92e5-ade5c244601f"], "chunks": [null], "raw_chroma": []}
+{"phase": "managed rebuild", "index": {"knowledge_generation": 1, "indexed_generation": 1, "current": true}, "mode": "vector", "active_index": {"collection": "scenic_knowledge_chunks_stage_b8b7fa7fde48182f", "generation": 1}, "epoch": 2, "revisions": ["34edfe5d-b9c7-44f4-92e5-ade5c244601f"], "chunks": ["ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"], "raw_chroma": [["34edfe5d-b9c7-44f4-92e5-ade5c244601f", "ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"]]}
+{"phase": "old revision stays visible while editing", "index": {"knowledge_generation": 1, "indexed_generation": 1, "current": true}, "mode": "vector", "active_index": {"collection": "scenic_knowledge_chunks_stage_b8b7fa7fde48182f", "generation": 1}, "epoch": 2, "revisions": ["34edfe5d-b9c7-44f4-92e5-ade5c244601f"], "chunks": ["ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"], "raw_chroma": [["34edfe5d-b9c7-44f4-92e5-ade5c244601f", "ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"]]}
+{"phase": "incremental publication", "index": {"knowledge_generation": 1, "indexed_generation": 1, "current": true}, "mode": "vector", "active_index": {"collection": "scenic_knowledge_chunks_stage_b8b7fa7fde48182f", "generation": 1}, "epoch": 3, "revisions": ["ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a"], "chunks": ["ke_1_ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a_001"], "raw_chroma": [["34edfe5d-b9c7-44f4-92e5-ade5c244601f", "ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"], ["ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a", "ke_1_ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a_001"]]}
+{"phase": "withdrawn revision hidden", "index": {"knowledge_generation": 1, "indexed_generation": 1, "current": true}, "mode": "fallback:no_published_vectors", "active_index": {"collection": "scenic_knowledge_chunks_stage_b8b7fa7fde48182f", "generation": 1}, "epoch": 4, "revisions": [], "chunks": [], "raw_chroma": [["34edfe5d-b9c7-44f4-92e5-ade5c244601f", "ke_1_34edfe5d-b9c7-44f4-92e5-ade5c244601f_001"], ["ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a", "ke_1_ef8a8c9f-eb41-4cd3-b1c4-c5ef1134b40a_001"]]}
+{"phase": "empty rebuilt index", "index": {"knowledge_generation": 1, "indexed_generation": 1, "current": true}, "mode": "fallback:empty_collection", "active_index": {"collection": "scenic_knowledge_chunks_stage_de431b9650c0cb2c", "generation": 1}, "epoch": 4, "revisions": [], "chunks": [], "raw_chroma": []}
+server stopped
+Exit: 0

@@ -1,0 +1,84 @@
+Source: 6f624090fa356fe8b5241a866ee6c1eb558d995f
+Full private logs: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-static.q9lm3T
+
+Build mode: default
+✓ built in 1.45s
+✓ built in 5.41s
+Build mode: explicit
+✓ built in 1.79s
+✓ built in 5.19s
+Build mode: internal
+✓ built in 2.25s
+✓ built in 7.01s
+test_legacy_current_directory_is_rejected_without_mutation (scripts.test_static_release_contract.StaticReleaseContractTest.test_legacy_current_directory_is_rejected_without_mutation) ... ok
+test_nested_release_json_is_not_exempt_from_manifest (scripts.test_static_release_contract.StaticReleaseContractTest.test_nested_release_json_is_not_exempt_from_manifest) ... ok
+test_publish_and_rollback_do_not_merge_legacy_assets (scripts.test_static_release_contract.StaticReleaseContractTest.test_publish_and_rollback_do_not_merge_legacy_assets) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.014s
+
+OK
+release packaging failed: internal-mode build is not packageable
+release packaging failed: internal-mode build is not packageable
+tourist default and explicit files= 20 hash deltas= ['offline-precache-manifest.json', 'sw.js']
+reject 2 release rejected: release contains unmanifested or missing files
+reject 2 release rejected: release file missing or hash mismatch: index.html
+reject 2 release rejected: release file missing or hash mismatch: index.html
+tourist internal dist files= 106 internal model files= 4
+reject 2 release rejected: invalid release manifest in <PRIVATE>/src/frontend/dist/tourist
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: release contains unmanifested or missing files
+reject 2 release rejected: release contains unmanifested or missing files
+tourist publish x2 + rollback: manifest/path/hash equality, previous and old current preserved: PASS
+reject 2 release rejected: release contains unmanifested or missing files
+tourist unlisted assets/release.json rejected by publish and rollback: PASS
+admin default and explicit files= 32 hash deltas= []
+reject 2 release rejected: release contains unmanifested or missing files
+reject 2 release rejected: release file missing or hash mismatch: index.html
+reject 2 release rejected: release file missing or hash mismatch: index.html
+admin internal dist files= 115 internal model files= 4
+reject 2 release rejected: invalid release manifest in <PRIVATE>/src/frontend/dist/admin
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: legacy current directory detected; migrate it out-of-band after backup, then retry (automatic in-place migration is disabled)
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: only a verified licensed-showcase package may be published or rolled back
+reject 2 release rejected: release contains unmanifested or missing files
+reject 2 release rejected: release contains unmanifested or missing files
+admin publish x2 + rollback: manifest/path/hash equality, previous and old current preserved: PASS
+reject 2 release rejected: release contains unmanifested or missing files
+admin unlisted assets/release.json rejected by publish and rollback: PASS
+{
+  "oldId": "54c80f69efff",
+  "newId": "98447dff44bc",
+  "checks": {
+    "oldClientAfterSwitch": {
+      "before": "unverified",
+      "waiting": {
+        "keys": [
+          "a5-offline-54c80f69efff",
+          "a5-offline-98447dff44bc"
+        ],
+        "status": "unverified"
+      }
+    },
+    "closedOldClientThenOffline": {
+      "keys": [
+        "a5-offline-98447dff44bc"
+      ],
+      "meta": {
+        "version": 1,
+        "attribution": "原创离线示意底图",
+        "tiles": []
+      }
+    }
+  }
+}
+
+Exit: 0 (separate static release and SW runs)

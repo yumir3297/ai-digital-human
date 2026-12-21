@@ -139,6 +139,12 @@ for app in apps:
     switch('rollback', app, web, original.name, 'unmanifested or missing files')
     verify(web / 'current', second)
     (original / 'extra-note.txt').unlink()
+    previous = os.readlink(web / 'previous')
+    (original / 'assets/release.json').write_text('{}\n')
+    switch('rollback', app, web, original.name, 'unmanifested or missing files')
+    verify(web / 'current', second)
+    assert os.readlink(web / 'previous') == previous
+    (original / 'assets/release.json').unlink()
     switch('rollback', app, web, original.name)
     verify(web / 'current', first, rewrite_id=True)
     verify(web / 'previous', second)
@@ -151,8 +157,7 @@ for app in apps:
     info = manifest(clone)
     info['release_id'] = f'{app}-nested-metadata-probe'
     (clone / 'release.json').write_text(json.dumps(info))
-    probe = subprocess.run([str(repo / 'deploy/scripts/publish-static.sh'), '--app', app, '--web-root', str(test / f'{app}-probe-web'),
-                           '--backend-release', str(backend), '--lock-file', str(lock), '--release-dir', str(clone)],
-                          cwd=repo, text=True, capture_output=True)
-    print(app, 'unlisted assets/release.json, expected rejection, actual publish rc=', probe.returncode,
-          'nested file copied=', (test / f'{app}-probe-web/current/assets/release.json').exists())
+    switch('publish', app, web, clone, 'unmanifested or missing files')
+    verify(web / 'current', first, rewrite_id=True)
+    verify(web / 'previous', second)
+    print(app, 'unlisted assets/release.json rejected by publish and rollback: PASS')

@@ -73,3 +73,33 @@ SELECT id, generation, indexed_generation FROM knowledge_generations;
 3. 只在准备交付 vector 路径时要求实际索引有效：正常导入/构建后用标准索引状态确认 `current=true`，核对 `generation=indexed_generation`、active collection 和无 pending，固定 revision/chunk 及模型配置，再跑隔离合成聊天探针，记录实际后端、scope、改写、top-k、候选数与回退。不允许本地缺真实证据时跳过检查并宣称效果。
 
 `f50a06c:docs/evolution-preview-freeze.md:7,11` 两处文案有阻断：声称无策略 GET 不写、并把没有 `default` 行当干净库要求。`5c73099:docs/evolution-preview-freeze.md:7,11` **已更正允许正常迁移种子**，但仍错误声称无策略 overview 不写；也应补齐对额外策略行/历史候选的显式检查。其定向 `pytest` 命令主要走测试建表与注入 session，不能作为迁移或实装索引的证明。以上是报告建议，未修改产品文档、迁移、测试文件或提交。
+
+## 最终复验：`75b0f9541e12ce4a5e3722c8c5000f33724b14e9` 私有叠加于 `016fa2b`
+
+**结论：I2 可按以下六笔顺序合入；此前报告的代码阻断均已关闭，未发现新的合入阻断。** 此结论来自本轮独立复验，不沿用上一版其他 reviewer 的判定。保留存量策略兼容不是默认停用演化规则；最终干净包仍需按冻库清单核验目标 DB/卷，不能用本次隔离结果代替。
+
+### 合入顺序（按依赖逐笔，不发布中间结果）
+
+| 顺序 | 完整提交 SHA | 作用 |
+| --- | --- | --- |
+| 1 | `99c7f14fa6a337fd75221fe137d97b3977bfe8f2` | 观测与未验证候选门禁的初始修复 |
+| 2 | `bd1f63e8f037468bb5cd0acb770200977f1083ee` | 独立管理端暴露研究预览 |
+| 3 | `5628f8ba54eba8256460002c0604df77b100709e` | 完全关闭发布/回滚，退役演化重建 |
+| 4 | `f50a06c6ebe0fc5fc7e7bb39c00236cdc33a47bf` | 保护历史终态；空生成早退 |
+| 5 | `5c730992b4c973f218d347c99886d0f9c3a1968c` | 正常迁移种子冻库口径 |
+| 6 | `75b0f9541e12ce4a5e3722c8c5000f33724b14e9` | 预览只读、策略引用保护、runtime/快照分离 |
+
+六笔均不在 `016fa2b9fb0a3539f85abad5708a52d3aa4d8cb8` 的祖先中。实际以该 SHA 的 `git archive` 为基底，在私有临时目录逐笔 `git apply`，无冲突；I2 触及的 11 个文件与 `75b0f95` 的同名文件逐一字节比对相同，其余文件保留集成版。若合入时集成头已前进，先确认未重复纳入同系列，按同序在最终头重跑；不把本次叠加称作已经提交或已在更新后的头通过。
+
+### 独立行为证据
+
+| 检查 | 复验结果 |
+| --- | --- |
+| **策略空表无副作用** | 三个独立 SQLite 合成库均无策略行，保留不等于默认值的 `KnowledgeState=6/9/balanced`。认证 `GET /api/evolution/overview` → 200，零 DML，runtime 正确返回 `6/9/balanced`；空 `POST /candidates/generate` → 201 `[]`，零 DML；有一条可生成样本 → 201，只观察到一次 `INSERT INTO rag_evolution_candidates`，无策略、状态或索引写；重复生成 → 201 `[]`、零 DML。策略表始终 0 行。实现 `backend/app/services/evolution/service.py:66–78,133–166,239–241`。旧会落库的 `get_policy()` 仍定义在 `42–64`，全仓生产调用搜索未找到调用者，本轮无入口可达；建议后续删除死代码防误用。 |
+| **存量运行规则与历史快照分离** | 同一认证 overview 的 `policy` 保留旧存储 v9、epoch/generation `3/4`、profile `current` 和未知字段；新增 `runtime_policy` 与直接调用实际 policy service 的结果全相等：`12/18`、`balanced`，未知字段已丢弃。新候选 `base_*` 仍为 `3/4`，文档和 UI 明示仅为快照。实际 `chat.build_pipeline` 仍读取旧规则：正常知识发布/重建后依然按 alias+subject 改写、保留主体范围，使用 `top_k=8/candidate_k=33` 而不是环境里的候选数 37。API 新增字段而保留原 `policy`、计数和路由；没有策略行时旧字段是无副作用的展示占位（`{}`、`1/1`），不是实际规则。仓库内管理页已改读 runtime。见 `backend/app/schemas/dynamic_evolution.py:97–107`、`service.py:239–272`、`backend/app/services/evolution/policy.py:170–199`。 |
+| **18+22 门禁及额外策略关联** | 原六种历史标记对 evaluate、approve、reject 的 **18 次**请求全部 409；额外把 `draft` 候选仅挂到在用 `default.candidate_id`（无 release、无时间标记），同样 **3 次**全部 409。原七种候选 approve/publish、四种回滚记录、四种伪 rebuild 共 **22 次**仍均 409。三组均无 DML；候选、旧评估、release、策略、两类知识代际和缓存逐行快照，以及实际本地索引 active/pending 文件、活动 collection 名和记录数不变。见 `service.py:80–94,169–191,220–237`。正常草稿仍能汇总为 `optimized:null/passed:false/validated:false`，正常拒绝仍成功，拒绝后重评 409。 |
+| **普通知识与外围接口** | 合成资料走 `POST /api/knowledge-publications/` 202，真实发布服务后作业 `succeeded`、revision 切换、epoch `12→13`，演化 profile/代际不变；标准 `POST /api/admin/build-rag-index` 200，未替换集成重建入口，用集成的确定性测试 embedder + 实际本地 Chroma 切换活动 collection、收录一条 chunk，标准状态 `4/4,current=true`。另跑 `GET /api/evolution/{samples,candidates,releases}` 200。无路由注册变更；主应用路由清单与 gateway surface 一致，演化仍为 admin-only/token 边界。 |
+| **真实 Chrome，独立管理端生产构建** | 用已备依赖在私有目录构建 admin `dist`；Chrome headless 加载实际构建文件，浏览器请求由测试拦截供给合成 API（真实后端另外按认证 HTTP 测过），无网络出站。无令牌直开 `/admin/evolution` 跳登录且不调用研究 API；有测试令牌则侧栏和页面可见，发四个带 Bearer 的 GET。页面将历史 `epoch 3/generation 4` 与 runtime 规则 `balanced/candidate_k:33` 分开，runtime 文本不含旧值 `current` 或未知字段。撤回行按钮不可用，正常草稿可汇总，无审核/发布/回滚/重建控件。模拟旧 API 无 `runtime_policy` 时页面不崩溃，显示 `{}`。依据 `frontend/src/views/admin/EvolutionManage.vue:22–30,45–48,119–134`。 |
+| **冻库重跑** | 私有 SQLite 使用集成叠加版实际迁移到 `f8a1b2c3d4e5`：仅可信 `default/v1/{}/NULL`，候选/评估/release 皆空；实际 runtime 为 v1、无候选、默认规则和 `current`，受管代际 `1/0`（只迁移未建索引，不能判当前索引有效）。`docs/evolution-preview-freeze.md:7–17` 已对齐现行 API、副作用、种子和预检。仍使用上节 SQL、实际 policy service 及独立受管索引清单；不要求删种子或改迁移。 |
+
+**测试与边界：** Python 3.13.16；已有隔离环境运行 `test_dynamic_evolution.py`、`test_knowledge_publication.py`、`test_knowledge_index_admin.py`、`test_rag_index_builder.py`、`test_gateway_api_surface.py` 共 **53 passed**（1 条依赖弃用警告）；前端 `node --test tests/admin-evolution-route.test.mjs` **1 passed**；admin 构建成功（有既有资源/包体警告）；`git diff --check 392c853..75b0f95` 通过。进程使用拒绝网络的沙箱，未连接业务或外部 provider。浏览器不是实时后端/NGINX 联跑；未重跑 PostgreSQL/BGE、真实模型、独立 worker 生命周期或最终包整体验收。剩余非阻断体验问题：只由 release 或策略关联识别的历史 `draft` 行，UI 没有终态证据可禁按钮，点击仍会由后端 409；新 UI 遇旧 API 时宜显示“运行时信息不可用”，不要把 `{}` 当实际规则。只追加本报告，未修改产品或提交。

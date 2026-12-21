@@ -72,3 +72,33 @@
 - 在 `ca5211a` 上按序叠加 `b3dc57a → da708f6 → 493aaa0 → 3219bab`（`ca5211a` 相比 `0006b87` 无产品代码变化），独立执行相同 11 个定向测试文件：**117 通过**、3 条依赖弃用警告。`git diff --check 493aaa0 3219bab` 通过。
 - 回环真实应用用 `h11`、`httptools` 重跑：流前 500 可用 `request_id` 关联安全日志，已知 HTTP 状态/CORS 表现与上一版一致（异常 500 无 CORS 头仍未变）；正常 SSE 单 `done`，流内业务失败单 `error`，普通流故障只收到已发 chunk 后断开，无二次 500 或假终止块。已完成后台异常仍保留完整响应，两个协议关闭连接并只记录替代异常；无原文/原栈。断连清理保持，直接 ASGI 三阶段取消原样传播。补偿、心跳、发布 worker、intent 恢复的独立合成日志无原文或原 traceback；未发现这些路径回归。
 - 仅使用初审隔离 venv、临时 SQLite/归档、合成凭据、回环及 stub/fake，无真实出站或业务数据。临时证据同目录 `v8-audit.fZJNZH/`：`*-publication3219-wire.txt`（HTTP、SQL、行状态与三个映射对照）、`*-publication3219-wire-logs.txt`、`3219bab-*-stream.txt`、`3219bab-retest*.txt`、`3219bab-pytest.txt`。合入门槛：收回非必要的公开 items、覆盖非失败态旧错误、修复两条 RAG 提示端到端读写，并保留已有通过项。
+
+## 返修 `c155425`：独立复验（集成基线 `016fa2b`）
+
+**决定：V8 功能与脱敏验收通过；暂不原样合入。** 剩余阻断不是产品回归，而是实际集成基线有一条测试仍要求 500 返回原始异常。须在同一合入批次补上测试契约修正，再复跑，不应为通过旧断言恢复原文。核准的 V8 产品提交序列（完整叠加顺序）为 `b3dc57a → da708f6 → 493aaa0 → 3219bab → c155425`，不包含共同祖先 `44bf26e`，也不依赖其他候选。测试修正尚无提交，不能把这五笔本身记为已通过合入门槛。
+
+### 发布接口与数据库
+
+- 在 `016fa2b`（运行代码同 `0006b87`）归档上逐笔叠加，两套回环 `main:app` 对照；SQLite 合成旧 `queued/running/preparing/succeeded/failed`，job/item 各存不同任意标记。真实 GET 200、幂等 POST 202 保留原状态/ID、均只返回 `id/state/error`，原标记不直出；幂等重放换成另一输入也没有替换原选择。SQL 核对这两类读取没有改写旧 job/item。真实 retry 对失败项 202、回 `queued`、按原有语义清空目标错误、不改其他历史行，再次 retry 409；正常新建 202、缺失 404，三入口匿名仍 401。
+- **没有 `items` 或附加读取。** 对照 SQL 序列完全相同：GET=1 条 SELECT、幂等 POST=1 条 SELECT、新建=7 条总语句、retry=4 条总语句；未增加 item SELECT，响应不含内部选稿 ID、版本、metadata 或输入。逐项脱敏只在内部投影。证据 `016fa2b{,-plus-c155425}` 对照文件名见下。
+- 两条真实固定 RAG 文案通过写入、内部 item 投影、GET 读回分别保留：`RAG publication superseded.` 和 `RAG generation changed during write.`（后者在实际 worker 定案 intent 时由合成 `publication_identity()` 抛出）；均为 `failed`，不再合并。`rag_pending` 保持 `queued`，job 保留 `RAG publication incomplete; rebuild required.`，item 错误为空；未知 `rag_generation_conflict` 同码异文在写入、内部投影和 HTTP 均降级且不含标记。见 `publication.py:69–94,856–902` 和 `knowledge_publications.py:14–19`。
+
+### Worker 投影、事务、恢复与流
+
+- `publication.py:48–66,501–512,583–631,843–854`：唯一生产调用点是 `run_publication()`。查询仍按原 job ID 条件连接同一 `KnowledgeEntry/KnowledgeRevision`、按 `knowledge_entry_id` 排序；仅替换 tuple 第一项。worker 实际从 item 取 `id / knowledge_entry_id / revision_id / expected_lock_version`，四个值均逐字段复制，并在原读事务 rollback 前转成提交 tuple；chunk 构建只使用后两项 ORM 的 entry/revision，投影也保留 item `state` 和脱敏后的 `error`。未发现消费者写入 item ORM、依赖关系/懒加载或依赖其身份；`_build_chunks`/`_prepare` 的 `PublicationItem` 注解仍旧，属于非阻断类型债。
+- claim 与 item `preparing` 仍一次事务；写前 rollback、租约与写锁、intent 先落库、提交时对租约/版本/条数的检查、job/item 状态与指针/epoch 的事务边界均未改。定向用例覆盖成功及批处理原子性、竞争、旧 owner、暂停重排、补偿、取消和续租。额外故障探针让写入及首次补偿均失败，再调用**实际** recovery 方法：pending intent 下次删除孤儿、变为 recovered，再调用返回 false，失败 job 保持 failed；日志无合成原文/原栈。恢复直接依赖 intent 和已提交 chunk，不依赖 item 投影；未运行真实 PostgreSQL/真实向量库。
+- 重跑真实 `main:app` 的 `h11`、`httptools` 回环探针：流前 500 与日志 ID 关联；正常 SSE 单 `done`、业务流失败单 `error`，普通流中断没有假终止块或二次 500；响应后后台异常不改完整 body，只留替代异常；断流清理和直接 ASGI 三阶段取消保持。补偿、心跳、worker、intent 失败日志无原文或原 traceback。500 的 CORS 头仍与既有表现一致。
+
+### 测试门槛与集成
+
+- 12 个定向文件 **126 通过、1 失败**，3 条依赖弃用警告。失败是 `backend/app/tests/test_knowledge_index_admin.py:158` 的 `test_failed_commit_keeps_prior_pointer_but_blocks_uncertain_reads`：`016fa2b` 单测通过是因为它明确要求泄露 `simulated commit failure`，五笔叠加后实际为通用 HTTP 500 与 `request_id`。另用独立探针逐项执行该断言之后的业务检查：旧指针、旧集合/记录保留；不确定读仍 fail-closed；索引 `current=false`。建议只调整这一条响应断言，验证无原文且有错误码/请求 ID，保留所有状态断言，再跑整组。没有改动仓库测试。
+- I8 在复验期间已进入集成（`f9f5ee4 → b5451ad`）；另在 `4421f5b` 归档上叠加同五笔 V8，发布、导入/OCR 和异常相关五个文件 **76 通过**，未发现共享 worker 文件冲突。这不是对 I8 的依赖，也不解除上述索引测试门槛。
+- `git diff --check 44bf26e c155425` 通过。均使用原私有 venv、回环以及临时 SQLite/合成故障，无真实出站、业务数据或凭据。临时证据在 `v8-audit.fZJNZH/`：`016fa2b-runtime-c155425-wire.txt`、`016fa2b-plus-c155425-c155425-wire.txt`、`c155425-recovery*.txt`、`c155425-retest*.txt`、`c155425-pytest.txt`、`*-c155425-index-test.txt`、`c155425-index-invariants.txt`、`c155425-i8-pytest.txt`。
+
+## 测试修正 `553998c`：合入门槛复验（集成基线 `6f62409`）
+
+**决定：V8 六笔可按顺序合入 `6f62409`，上一轮唯一阻断已解除。** 顺序为 `b3dc57a → da708f6 → 493aaa0 → 3219bab → c155425 → 553998c`；在独立临时归档逐笔应用，未修改产品或仓库测试、未提交或推送。
+
+- `553998c` 只修改 `backend/app/tests/test_knowledge_index_admin.py`。D1 用例 `test_failed_commit_keeps_prior_pointer_but_blocks_uncertain_reads` 仍要求 HTTP 500，新增检查合成 `simulated commit failure` 不出现在响应、`error=internal_server_error` 且 `request_id` 非空。其余断言逐行保留：原指针、只有原集合、原 `old` 记录；`store.count()` 在不确定时仍抛 `AppError`，索引状态仍为 `current=false`（修正后第 157–167 行）。不以放宽失败关闭行为换取脱敏。
+- 在 `6f62409`（含 I2/I8）上叠加完整六笔，上一轮相同 12 个文件 **127 通过**（含 D1，3 条依赖弃用警告）。另跑 I2 动态演化、I8 导入/OCR/AI 理解及 D1，**51 通过**（含同一 D1，1 条依赖弃用警告）；两组数字不累加。共享 worker 的两边改动无须手工调解即可应用，所测兼容路径无回归；不据此推断生产 PostgreSQL 或浏览器全量结果。
+- `git diff --check c155425 553998c` 和六笔总差异检查通过。使用原私有 venv、净环境、临时 SQLite 和合成数据（provider stub/MockTransport、回环），无真实配置或出站。证据在同一 `v8-audit.fZJNZH/` 的 `553998c-6f62409-v8-pytest.txt` 与 `553998c-6f62409-i2-i8-pytest.txt`。

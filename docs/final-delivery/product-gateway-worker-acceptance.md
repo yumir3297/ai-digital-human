@@ -32,3 +32,7 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 ### `0006b87` 同 SHA 回归
 
 该快照也完成了[全量回归](quality-baseline.md#0006b87-干净归档回归)和[实际 BGE 生命周期](knowledge-index-review.md#集成快照-0006b87-复跑)。使用同一入口从干净归档构建，在真实 NGINX 1.28.3 和 PostgreSQL 17.11 下复跑：管理端实际点击发布，job 成功且游客读到同一 revision；行程先排队，独立 worker 处理，再经游客确认保存 version 3，读回同一 revision。浏览器无外站请求被拦截。[本次浏览器、数据库和停止摘要](evidence/product-gateway-worker-0006b87.txt)。一轮在缓存准备阶段遇主机休眠而超时，日志未生成；延长外层超时并以 `caffeinate -disu` 启动后通过。仍为本机合成数据验收。
+
+### `6f62409` 同 SHA 回归
+
+合入展示和演化预览后，从干净归档用同一入口复跑。双站构建、NGINX 配置检查、管理行发布、同 revision 游客可见、独立行程 worker 和 version 3 的确认保存/读回均通过；浏览器无外站请求被拦截。启动期间三次 API 健康探测尚未连上，之后健康检查和两条流程均通过。临时 PostgreSQL 已停止。[浏览器和数据库摘要](evidence/product-gateway-worker-6f62409.txt)。

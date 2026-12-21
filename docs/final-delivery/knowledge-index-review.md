@@ -34,3 +34,7 @@ sh docs/final-delivery/evidence/run-managed-index-bge-smoke.sh \
 ### 集成快照 `0006b87` 复跑
 
 [运行记录](evidence/managed-index-bge-0006b87.txt)通过全部七个阶段；入口先核对权重 SHA-256，向量阶段记录实际 active collection 并断言与受管代际一致、没有 pending。还在实际聊天 pipeline 上核对干净库的运行规则：历史迁移 `e7d4a8b1c2f3` 会写入默认 v1、`rules_json={}`、无候选关联的种子；运行时规范化后为 `top_k=5`、`candidate_k=20`、`chunk_profile=current`，没有候选改写。最初误判新库应无行，已按真实迁移契约修正断言。另一轮遇主机在运行期间休眠、被执行器超时结束；使用 `caffeinate` 延长唤醒后重跑通过。当前阶段本次验证及先前两次遗留的私有 PostgreSQL 集群均已确认停止。
+
+### `6f62409` 迁移与索引同 SHA 复跑
+
+[运行摘要](evidence/managed-index-bge-6f62409.txt)，退出 0。迁移后以只读 SQL 核对唯一中性策略种子、样本/候选/评测/release 均为零、知识条目及修订均为空；`KnowledgeState` 为 `epoch=1`、演化代际 `1`、`current` profile，受管索引为 `1/0`。实际聊天工厂确认默认规则及 `1/1` 知识快照，然后以实际 BGE/Chroma 重跑全部七阶段，核对命中的 `chunk_id` 和 `revision_id`、active collection、撤回与空索引状态。使用新库和新索引目录，数据库已停止。复跑命令同上，替换第一个参数；这是冻结前的合成数据验收。

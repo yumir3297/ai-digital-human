@@ -27,4 +27,39 @@
 - 登录和管理侧栏均走正常入口，数字人配置可见 2D，素材页不提供自定义图片上传或预览；现有设置的读写问题见上表。本轮[浏览器请求日志](evidence/showcase-v6-browser-results.json)无外站、旧受限路径、自定义背景图片请求、失败请求或页面异常，记录真实静态响应与合成 API 响应。游客、地图、数字人配置、页面与素材、离线提示五张截图已在本机核对；其中涉及存量品牌、未核验服务号码或素材，截图仅保留私有副本。
 - 主流程禁用 SW 以单独验证新文件；另启干净 context 打开真实 internal 离线页并填满旧缓存。**同源切换服务器树后，旧标签页仍得到旧 `unverified` 地图数据**，此时新 worker 在 waiting、两代 cache 共存。关闭最后的旧客户端后，新 worker 激活、清理旧 `a5-offline-*`，再模拟断网重载：仅新缓存，`tiles: []` 且展示无图提示。见 [SW 复验日志](evidence/showcase-v6-sw-results.json)。这不是浏览器全局清缓存：长期打开、长期离线或新 SW 预缓存失败的客户端、既有 HTTP immutable 缓存／其他 cache namespaces、旧域名/CDN、历史下载与已经分发的包不会被服务器 `current` 切换追溯删除。切换计划须另管先前外发和服务器/CDN 缓存；不能靠强制刷新或新 worker 保证回收已经分发的素材。真正生产 TLS、网关、历史凭据处置与权属确认仍适用[部署审计](deployment-audit.md)。
 
-复跑次序：在无网络 profile 的私有归档中执行 `npm ci --offline --no-audit --no-fund`；按未设置、`licensed`、`internal` 三种构建模式运行 `npm run build`，按[运行指南](../deployment/RUNTIME.md)以候选 SHA 打包前两种到 `packs/{app}-v6-{default,explicit}`，保留默认 `dist` 副本 `dist-default` 及最后一次 internal `dist`。归档父目录保存 `sha` 和 `src/`，以归档父目录为参数运行 [发布脚本](evidence/showcase-v6-release.py)，仅使用临时目录。将[浏览器脚本](evidence/showcase-v6-browser.mjs)与 [SW 脚本](evidence/showcase-v6-sw.mjs)复制到归档 `src/frontend/`，沿用该目录依赖，以同一父目录为参数执行（回环网络 sandbox）。
+复跑次序：在无网络 profile 的私有归档中执行 `npm ci --offline --no-audit --no-fund`；分别在未设置 `PUBLIC_BUILD_MODE`、`PUBLIC_BUILD_MODE=licensed`、`PUBLIC_BUILD_MODE=internal` 的环境运行 `npm run build`。按[运行指南](../deployment/RUNTIME.md)打包前两种到 `packs/{app}-v6-{default,explicit}`，对无 `.git` 的归档显式传入归档源提交的完整 `--source-sha`。保留默认 `dist` 副本 `dist-default` 及最后一次 internal `dist`。归档父目录保存完整 SHA 的 `sha` 文件及 `src/`，以归档父目录为参数运行[发布脚本](evidence/showcase-v6-release.py)。将[浏览器脚本](evidence/showcase-v6-browser.mjs)与 [SW 脚本](evidence/showcase-v6-sw.mjs)复制到归档 `src/frontend/`，沿用该目录依赖，以同一父目录为参数执行（回环网络 sandbox）。
+
+## `7b3cb30` 独立复验（2026-12-22）
+
+**内部集成：可按顺序逐笔合入，须合齐再复测，不把中间提交当可发布版本。对外分发：不放行。** 私有 `git archive ca5211a` 上依次 `git apply --check` 并应用 `cb8e640 → d2227c5 → 56b3e87 → 2a44974 → 7b3cb30`，五笔均无冲突。I4 涉及的 24 条路径中，23 条与候选相同，`RUNTIME.md` 保留集成侧内容；构建和实测使用的是叠加后的文件及 `ca5211a` 依赖锁，不是 I4 分支原树，也没有创建集成提交。打包日志中的 `source_sha` 仅记录 I4 候选 `7b3cb30cccea95846b30e24cd7ac2d6de3c0cb86`；正式包应在最终集成提交重建并记录其真实 SHA。
+
+### 原五项复验
+
+| 原问题 | 复验结果及剩余项 |
+|---|---|
+| P1 存量设置覆盖 | **通过。** 正常登录后从侧栏进入「页面与素材」：首次后台 `GET` 读入合成的旧品牌、欢迎语及 `edge_blur=27`；点刷新，第二次 `GET` 读到新的不同值（含 `edge_blur=32`）；第三次故意返回 `503`，界面提示读取失败并保留上一份成功值。licensed 明确只读，内容控件不可编辑，没有编辑、保存、重置或背景上传入口；三次 GET、零设置写入。没有向真实后端发请求。 |
+| P1 第三方通知 | **Leaflet 通过；双包整体仍为外发 P1。** 游客包到 `current`（含回滚后）均包含与安装材料逐字节一致的 `licenses/Leaflet-BSD-2-Clause.txt`，在 `third_party_notices` 和哈希表中；移除私有 dist 中的该文件后游客打包退出 2、无产物。管理包也附同文件，但 `third_party_notices: []`；其实际 JS 输出未发现 Leaflet，不能把这份文件当管理端其他依赖的许可证明。具体缺项见下。 |
+| P2 数字人管理页无效操作与显示名 | **无效按钮已去除，名称与文案仍有 P2。** 后台正常 GET 读入旧 `hanfu / lively-female`；「保存数字人配置」「恢复默认」及音色试听不出现，页面明确有只读说明。DOM 摘要读到「清岚／活泼女声」，但 1440×1000 下摘要被 `frontend/src/assets/admin-workbench.css:98–99` 隐藏，管理页并未向用户可见地显示该摘要。游客可见标题为「清岚」，游客与管理端的 2D 组件却仍用固定 `aria-label="原创二维数字人导游小灵"`（`ChatView.vue:28–33,485`、`AvatarDisplay.vue:2`）；管理端仍有「保存后应用」文案，素材页标题也仍暗示可上传。建议区分服务端角色与本地 2D 替身、统一可见与辅助技术命名及只读文案。 |
+| P2 口部动画 | **原故障修复。** 合成 SSE + 静音 WAV 下，常规说话时口部实际计算为 `mouthTalk…`、每周期 `0.25s`，逐帧采样得到 8 个不同的 SVG `d` 值；点击「停止讲解」回到 idle，口部动画为 `none`。另以合成 PCM 流自然播完，确认退出 speaking，恢复常规动效偏好后口部动画仍为 `none`。说话中切换 reduced motion、以及预先开启后再提问，口部动画均为 `none`；游客页全局规则覆盖组件里的 `0.6s` 声明。初次自然播完测试超时，独立 Web Audio 探针证实当前沙盒的默认音频输出时钟未正常前进；禁用物理音频输出后探针和应用复跑均通过。这是 CSS 模拟，不是口型同步，也未测试实际音频设备。 |
+| P2 嵌套未列 `release.json` | **通过。** 游客、管理两站分别在包副本以及历史回滚目标中加入同一无害未列文件 `assets/release.json`；发布和回滚四次均退出 2（`unmanifested or missing files`），失败后 `current`/`previous` 保持原样或未创建。只豁免包根 `release.json`。 |
+
+### 构建、双站发布和旧 SW
+
+- macOS arm64，Node 24.11.0 / npm 11.6.1 / Python 3.13.16 / Chromium 159；构建用干净 HOME、离线 npm 缓存（371 包）及无网络沙盒，运行阶段用 `caffeinate -di`。前端测试 **311/311**，Python 发布契约 **3/3**，叠加树 `render_api_policy.py --check` 退出 0。默认与显式 licensed 均完成双站构建及打包，仍有 >500 kB 的 chunk 提示。游客/管理各 **20/30** 个制品文件（另有包根清单）；默认与显式构建管理端哈希一致，游客仅 SW 和预缓存清单的时间戳不同，10 条预缓存路径全部存在。internal 各 106/113 文件（各 4 个模型），均拒绝打包、直接发布。
+- 两站实际各发布两版并回滚一版，包与 `current` 文件集及逐文件 SHA-256 一致，回滚仅改 release ID，`previous` 正确且无旧目录合并。额外普通文件、缺文件、哈希变化、无展示标记旧包均拒绝；旧 `current` 为普通目录/文件或指向旧非 licensed release 时拒绝且不改动原件。
+- Chromium 主流程禁用 SW，从实际 `current` 启动游客 `/` 和管理正常登录/导航；仅回环站点与合成 API，外层 macOS 沙盒禁止外部网络，Chromium 内建沙盒因嵌套问题关闭。两站没有请求合成自定义背景、旧模型/动作/景区图/音频/字体或外站；游客背景为 `/licensed-landscape.svg`，本地示意地图有 22 个标记、可缩放、零瓦片请求。两站制品也未扫描到已知受限资产的扩展名、原文件字节或路径标记；少量内联 PNG/GIF 属于 Leaflet、Element Plus 等依赖。主流程唯一非 2xx 为故意注入的管理 GET `503`。已抽查游客首页和管理两页的 1440×1000 截图；不是桌面人工交互、真实音频、移动真机或生产网关验收。
+- **旧 SW 边界复现。** 用同源私有站点加载实际 internal 旧 worker `54c80f69efff`，再切到 licensed `98447dff44bc`。旧标签页仍读到 `unverified` 地图缓存，新 worker waiting、两代 cache 同时存在。关闭旧客户端后只剩新 cache；断网重载显示「未包含经核验的景区实景地图」，`tiles: []`。这不回收未退出或长期离线标签页、安装失败客户端、已有 HTTP/CDN 缓存、旧域名或已外发副本，仍须按 `RUNTIME.md` 单独安排迁移和缓存处置。
+
+### 随包许可与外发门槛
+
+在私有构建中仅加只读输出记录，取每个 JS chunk 的实际模块路径及非零 `renderedLength`，与锁文件版本及本机安装材料核对；审计重建与原制品逐文件比对，除游客 SW/预缓存时间戳外字节一致。共定位 **游客 13 个、管理 27 个、去重 30 个** JS 依赖包，另核对 CSS 和内联图标。不能只看顶层依赖或 `npm audit`，也不能把 JS 库随包与旧 3D 模型文件随包混为一谈。
+
+- **游客**：实际 JS 含 Axios、Vue 运行时、Vue Router、Pinia、Marked、Three.js 及两项 `@pixiv/three-vrm*`，还有 DOMPurify 3.5.2（安装声明为 `MPL-2.0 OR Apache-2.0`）。除 Leaflet 外未附第三方通知清单；对 Axios、Three.js、`@pixiv/three-vrm`、Marked、Vue Router 和 DOMPurify，未在实际文件中找到与安装版匹配的完整许可文本。DOMPurify 须选择并记录适用许可路径、履行对应义务。
+- **管理**：实际 JS 含 ECharts 6.1.0、zrender 6.1.0、Element Plus 2.11.1 及其图标、Floating UI、Popper 等，包含依赖 CSS/内联资源。ECharts 本机材料有 Apache-2.0 `LICENSE` 与 `NOTICE`，zrender 有 BSD-3-Clause 原文；实际制品未发现这三份全文，Axios、Three.js、图标包、Floating UI 等抽查的 MIT 全文亦未随包。Element Plus 安装元数据声明 MIT，但安装包根未见许可文件，须由分发负责人补查可信的对应版本原文及素材声明。
+- **外发条件**：按实际双站产物做可核验的第三方清单，带入完整许可、适用版权/NOTICE 和依赖素材归属，并验证两次发布及回滚不丢文件；另取得项目自绘人物/背景、景区内容和待外发材料的权属批准。旧制品处置及生产检查仍按[部署审计](deployment-audit.md)。上述是本机实物核对，不是法律意见、完整后端许可审计或外发授权。
+
+私有证据目录：`$TMPDIR/opencode/showcase-v6r.ATvBLl`（本机临时目录，可能清理）。`apply.log` / `overlay-delta.log` 记录逐笔叠加；`build.log` / `test.log` / `release.log` 和 `packs/*/release.json` 记录构建、测试与静态切换；`browser.json`、`browser-end-stream.json`、`ac-clock*.log`、`sw-results.json`、`audit-*-chunks.json`、`licenses.log`、`asset-notice-check.log`、`inline-origins.log` 记录运行及许可证据。截图仅留在私有目录；集成工作区只追加本报告，未改产品、提交或推送，也未接触生产、真实数据或供应商。
+
+## `6f62409` 集成复跑
+
+[静态切换与 SW 摘要](evidence/showcase-6f62409.txt)。干净归档用同一离线锁构建默认、`PUBLIC_BUILD_MODE=licensed` 和 `PUBLIC_BUILD_MODE=internal` 双站，三轮分别完成。首次私有执行使用了错误的环境变量名，实际仍是默认构建，检查退出 1；修正变量、启用新目录复跑后确认 internal 双站均拒绝打包。默认/显式展示包使用真实集成 SHA，游客 20 个文件、管理 32 个文件（不含根清单）；两站各两次发布和一次回滚、哈希/文件集核对及三条发布脚本契约均通过，两站均拒绝发布或回滚未列的 `assets/release.json`。真实 Chrome 中，旧客户端关闭前仍读旧缓存；关闭后新 SW 清理旧代，断网可打开无瓦片的示意地图。这里的包只用于本机验收，第三方通知全量和素材外发授权仍未完成。
