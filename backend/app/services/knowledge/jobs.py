@@ -28,7 +28,7 @@ async def recover_pending_vector_intents(vector_store, *, session_factory=None, 
         except asyncio.CancelledError:
             raise
         except Exception:
-            logger.exception("Vector publication intent %s remains pending", intent_id)
+            logger.error("Vector publication intent %s remains pending", intent_id)
     return recovered, ids[-1] if len(ids) == batch_size else ""
 
 
@@ -65,8 +65,8 @@ async def run_publication_worker(settings: Settings) -> None:
                 await asyncio.sleep(1)
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logger.exception("Knowledge publication worker iteration failed")
+        except Exception as exc:
+            logger.error("Knowledge publication worker iteration failed exception_type=%s", type(exc).__name__)
             await asyncio.sleep(2)
 
 

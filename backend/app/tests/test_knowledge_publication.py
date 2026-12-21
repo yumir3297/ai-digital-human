@@ -246,6 +246,7 @@ def test_batch_publication_embedding_failure_keeps_every_entry_unpublished(tmp_p
             failed = await service.get_publication(job.id)
             assert failed.state == "failed"
             assert failed.error == "Publication failed due to an internal error."
+            assert "embedding failed" not in (failed.error or "")
             assert vector_store.records == {}
         finally:
             await session.close()

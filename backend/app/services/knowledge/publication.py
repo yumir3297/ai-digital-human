@@ -109,6 +109,8 @@ class KnowledgePublicationService:
     ) -> PublicationJob:
         existing = await self._job_by_idempotency_key(idempotency_key)
         if existing is not None:
+            if existing.state == "failed":
+                existing.error = _safe_publication_error(existing.error)
             return existing
         selections = [
             item if isinstance(item, PublicationSelection) else PublicationSelection.model_validate(item)
@@ -220,15 +222,15 @@ class KnowledgePublicationService:
                     await heartbeat_session.commit()
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except Exception as exc:
                 # A transient database/connection error is an unknown lease state,
                 # not proof of ownership loss; retry on the next heartbeat. The
                 # authoritative CAS checks before vector write and commit still
                 # reject an actually expired or stolen lease.
                 logger.warning(
-                    "Knowledge publication %s lease heartbeat failed; retrying",
+                    "Knowledge publication %s lease heartbeat failed; retrying exception_type=%s",
                     job_id,
-                    exc_info=True,
+                    type(exc).__name__,
                 )
                 continue
             if renewed.rowcount != 1:
@@ -501,9 +503,9 @@ class KnowledgePublicationService:
                                         pending_cancellation = compensation_error
                                 else:
                                     logger.error(
-                                        "Vector compensation failed for publication %s: %r",
+                                        "Vector compensation failed for publication %s exception_type=%s",
                                         job_id,
-                                        compensation_error,
+                                        type(compensation_error).__name__,
                                     )
                         raise
             finally:
@@ -876,6 +878,8 @@ class KnowledgePublicationService:
         job = await self.session.get(PublicationJob, job_id, populate_existing=True)
         if job is None:
             raise NotFoundError("Publication job not found.")
+        if job.state == "failed":
+            job.error = _safe_publication_error(job.error)
         return job
 
     async def retry_publication(self, job_id: str) -> PublicationJob:
@@ -954,3 +958,20 @@ class KnowledgePublicationService:
             select(PublicationJob).where(PublicationJob.idempotency_key == key)
         )
         return result.scalar_one_or_none()
+
+
+def _safe_publication_error(error: str | None) -> str | None:
+    """Allow only known business hints; legacy arbitrary text is never returned."""
+    if error is None:
+        return None
+    allowed = {
+        "Publication failed due to an internal error.",
+        "The selected draft changed. Reload it before publishing.",
+        "Withdrawn knowledge cannot be published.",
+        "Resolve pending source conflicts before publishing this entry.",
+        "The selected knowledge draft was not found.",
+        "Publication workers are not configured.",
+        "The selected drafts contain no indexable text.",
+        "景点编号与已发布景点或本批次其他景点重复，请修改后重新发布。",
+    }
+    return error if error in allowed else "Publication failed due to an internal error."

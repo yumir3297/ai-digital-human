@@ -30,12 +30,30 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"error": exc.error_code, "message": exc.message},
         )
 
-    @app.exception_handler(Exception)
-    async def handle_unexpected_error(_: Request, exc: Exception) -> JSONResponse:
-        request_id = str(uuid4())
-        logger.error("Unhandled request failure request_id=%s exception_type=%s", request_id, type(exc).__name__)
-        return JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"error": "internal_server_error", "message": "An unexpected error occurred.", "request_id": request_id},
-        )
+    # Starlette re-raises unexpected exceptions after this handler returns. The
+    # server's default error middleware would otherwise log a traceback (and its
+    # potentially sensitive exception text) even though the response is generic.
+    original = app.middleware_stack
+    if original is not None:
+        raise RuntimeError("Exception handlers must be registered before middleware is built.")
 
+    @app.middleware("http")
+    async def suppress_unhandled_tracebacks(request: Request, call_next):
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            if isinstance(exc, AppError):
+                return JSONResponse(
+                    status_code=exc.status_code,
+                    content={"error": exc.error_code, "message": exc.message},
+                )
+            request_id = str(uuid4())
+            logger.error(
+                "Unhandled request failure request_id=%s exception_type=%s",
+                request_id,
+                type(exc).__name__,
+            )
+            return JSONResponse(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                content={"error": "internal_server_error", "message": "An unexpected error occurred.", "request_id": request_id},
+            )
