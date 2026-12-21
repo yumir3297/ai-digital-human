@@ -32,7 +32,7 @@ def _percentile(values: list[float], percentile: float) -> float:
 @dataclass(frozen=True, slots=True)
 class EvolutionEvaluationResult:
     baseline: dict[str, Any]
-    optimized: dict[str, Any]
+    optimized: dict[str, Any] | None
     metrics: dict[str, Any]
     passed: bool
 
@@ -40,9 +40,8 @@ class EvolutionEvaluationResult:
 class EvolutionOfflineEvaluator:
     """Replay recorded outcomes with an explicit, conservative policy model.
 
-    This is a release gate for policy changes, not a claim of live provider
-    quality.  The report keeps the proxy nature visible so operators can add a
-    labelled benchmark before promoting a policy to a real deployment.
+    This is an observational report only. It never measures a candidate and
+    therefore cannot support policy approval or release.
     """
 
     def evaluate(
@@ -63,7 +62,7 @@ class EvolutionOfflineEvaluator:
                 "缺少真实或带标注对照验证，不能用于候选审批或发布。",
             ],
         }
-        return EvolutionEvaluationResult(baseline, dict(baseline), metrics, False)
+        return EvolutionEvaluationResult(baseline, None, metrics, False)
 
     @staticmethod
     def _row(sample: EvolutionSample) -> dict[str, Any]:

@@ -7,15 +7,12 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import require_admin_token
-from app.core.config import Settings
-from app.core.deps import get_app_settings, get_db_session
-from app.models.dynamic_evolution import EvolutionPolicy
-from app.models.knowledge_workspace import KnowledgeState
+from app.core.deps import get_db_session
+from app.core.exceptions import AppError
 from app.schemas.dynamic_evolution import (
     EvolutionCandidateRead,
     EvolutionEvaluationRead,
     EvolutionGenerateRequest,
-    EvolutionIndexRebuildRequest,
     EvolutionOverview,
     EvolutionPolicyRead,
     EvolutionReleaseRead,
@@ -23,7 +20,6 @@ from app.schemas.dynamic_evolution import (
     EvolutionSampleRead,
 )
 from app.services.evolution.service import DynamicEvolutionService
-from app.services.rag.index_publication import rebuild_managed_index
 
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
@@ -191,22 +187,22 @@ async def review_evolution_candidate(
     return _candidate_read(candidate)
 
 
-@router.post("/candidates/{candidate_id}/publish", response_model=EvolutionReleaseRead)
+@router.post("/candidates/{candidate_id}/publish", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT)
 async def publish_evolution_candidate(
     candidate_id: str,
     session: AsyncSession = Depends(get_db_session),
 ) -> EvolutionReleaseRead:
-    _, release, _ = await DynamicEvolutionService(session).publish_candidate(candidate_id)
-    return _release_read(release)
+    await DynamicEvolutionService(session).publish_candidate(candidate_id)
+    raise AppError("Candidate publication is disabled.", error_code="evaluation_gate_failed", status_code=409)
 
 
-@router.post("/releases/{release_id}/rollback", response_model=EvolutionReleaseRead)
+@router.post("/releases/{release_id}/rollback", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT)
 async def rollback_evolution_release(
     release_id: str,
     session: AsyncSession = Depends(get_db_session),
 ) -> EvolutionReleaseRead:
-    release = await DynamicEvolutionService(session).rollback_release(release_id)
-    return _release_read(release)
+    await DynamicEvolutionService(session).rollback_release(release_id)
+    raise AppError("Release rollback is disabled.", error_code="evolution_rollback_disabled", status_code=409)
 
 
 @router.get("/releases", response_model=list[EvolutionReleaseRead])
@@ -218,51 +214,12 @@ async def list_evolution_releases(
     return [_release_read(release) for release in releases]
 
 
-@router.post("/index/rebuild")
-async def rebuild_evolution_index(
-    payload: EvolutionIndexRebuildRequest,
-    session: AsyncSession = Depends(get_db_session),
-    settings: Settings = Depends(get_app_settings),
-) -> dict[str, object]:
-    """Rebuild the managed index and record the profile/generation boundary.
+@router.post("/index/rebuild", status_code=status.HTTP_409_CONFLICT)
+async def rebuild_evolution_index() -> dict[str, object]:
+    from app.core.exceptions import AppError
 
-    The existing generation-checked publisher remains the only vector writer.
-    This endpoint only adds the evolution workspace's profile bookkeeping after
-    that publication succeeds.
-    """
-    if payload.profile != "current":
-        from app.core.exceptions import AppError
-
-        raise AppError("Only the implemented current index profile can be rebuilt.", error_code="unsupported_index_profile", status_code=409)
-    report = await rebuild_managed_index(session, settings)
-    state = await session.get(KnowledgeState, 1)
-    if state is None:
-        state = KnowledgeState(id=1, epoch=1, index_generation=1, index_profile="current")
-        session.add(state)
-    else:
-        state.index_generation = max(state.index_generation + 1, 1)
-        state.index_profile = "current"
-    policy = await session.get(EvolutionPolicy, 1)
-    if policy is not None:
-        rules = _load(policy.rules_json, {})
-        if not isinstance(rules, dict):
-            rules = {}
-        policy.index_generation = state.index_generation
-        policy.rules_json = json.dumps(
-            {**rules, "chunk_profile": "current"},
-            ensure_ascii=False,
-            separators=(",", ":"),
-        )
-    await session.commit()
-    return {
-        "message": "Evolution RAG index rebuilt successfully.",
-        "profile": "current",
-        "index_generation": state.index_generation,
-        "report": {
-            "total_chunks": report.total_chunks,
-            "indexed_chunks": report.indexed_chunks,
-            "collection_name": report.collection_name,
-            "embedding_model_name": report.embedding_model_name,
-            "duration_ms": report.duration_ms,
-        },
-    }
+    raise AppError(
+        "Evolution index rebuild is retired. Use the standard knowledge index rebuild workflow.",
+        error_code="evolution_index_rebuild_retired",
+        status_code=409,
+    )

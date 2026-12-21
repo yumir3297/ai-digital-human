@@ -8,7 +8,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import evolution
-from app.core.config import Settings
 from app.core.deps import get_db_session
 from app.models.dynamic_evolution import EvolutionCandidate, EvolutionEvaluation, EvolutionSample
 from app.models.knowledge_workspace import KnowledgeState
@@ -185,13 +184,14 @@ def test_evaluator_reports_observed_statistics_without_claiming_candidate_effect
     result = EvolutionOfflineEvaluator().evaluate(candidate, [sample])
     assert result.passed is False
     assert result.baseline["recall_quality"] == 0.0
-    assert result.optimized == result.baseline
+    assert result.optimized is None
     assert result.baseline["latency_ms"]["count"] == 1
     assert result.metrics["validated"] is False
+    assert result.metrics["evaluation_mode"] == "observational-sample-summary"
     assert "candidate_behavior_not_executed" in result.metrics["gate"]["reasons"]
 
 
-def test_candidate_review_publish_and_rollback_update_epoch_and_cache() -> None:
+def test_candidate_approval_and_publication_fail_closed() -> None:
     async def scenario() -> None:
         engine, session = await open_test_session()
         try:
@@ -220,12 +220,27 @@ def test_candidate_review_publish_and_rollback_update_epoch_and_cache() -> None:
             candidate, evaluation = await service.evaluate_candidate(candidates[0].id)
             assert candidate.status == "evaluation_failed"
             assert evaluation.passed is False
+            assert json.loads(evaluation.optimized_json) is None
             try:
                 await service.review_candidate(candidate.id, type("Review", (), {"decision": "approved", "reviewer": "operator", "note": ""})())
             except Exception as exc:
-                assert getattr(exc, "error_code", None) == "evaluation_required"
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
             else:
                 raise AssertionError("observational evaluation must not allow approval")
+            candidate.status = "approved"
+            candidate.reviewer = "operator"
+            candidate.reviewed_at = datetime.now(UTC)
+            await session.commit()
+            state = await session.get(KnowledgeState, 1)
+            before = (state.epoch, state.index_generation, state.index_profile)
+            try:
+                await service.publish_candidate(candidate.id)
+            except Exception as exc:
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
+            else:
+                raise AssertionError("inconsistent approval must not publish")
+            state = await session.get(KnowledgeState, 1)
+            assert (state.epoch, state.index_generation, state.index_profile) == before
         finally:
             await session.close()
             await engine.dispose()
@@ -268,7 +283,7 @@ def test_chunking_candidate_requires_matching_rebuilt_index_profile() -> None:
             try:
                 await service.publish_candidate(candidate.id)
             except Exception as exc:
-                assert getattr(exc, "error_code", None) == "index_refresh_required"
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
             else:
                 raise AssertionError("chunking publication must require a matching rebuilt index")
         finally:
@@ -306,9 +321,9 @@ def test_candidate_cannot_publish_without_explicit_human_approval() -> None:
             try:
                 await service.publish_candidate(candidate.id)
             except Exception as exc:
-                assert getattr(exc, "error_code", None) == "candidate_not_approved"
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
             else:
-                raise AssertionError("publication must require explicit human approval")
+                raise AssertionError("approved status without a valid evaluation must not publish")
         finally:
             await session.close()
             await engine.dispose()
@@ -328,15 +343,16 @@ def test_historical_passing_evaluation_cannot_approve_or_publish_candidate() -> 
             )
             session.add(candidate)
             session.add(EvolutionEvaluation(
-                id="legacy-evaluation", candidate_id=candidate.id, evaluator_version="dynamic-evolution-v1",
-                sample_count=1, baseline_json="{}", optimized_json="{}", metrics_json="{}", passed=True,
+                id="legacy-evaluation", candidate_id=candidate.id, evaluator_version="dynamic-evolution-observational-v2",
+                sample_count=1, baseline_json="{}", optimized_json="{}",
+                metrics_json='{"evaluation_mode":"observational-sample-summary","validated":false}', passed=True,
             ))
             await session.commit()
             service = DynamicEvolutionService(session)
             try:
                 await service.review_candidate(candidate.id, type("Review", (), {"decision": "approved", "reviewer": "operator", "note": ""})())
             except Exception as exc:
-                assert getattr(exc, "error_code", None) == "evaluation_required"
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
             else:
                 raise AssertionError("legacy passing evaluation must not approve")
             candidate.status = "approved"
@@ -356,28 +372,55 @@ def test_historical_passing_evaluation_cannot_approve_or_publish_candidate() -> 
     asyncio.run(scenario())
 
 
-def test_rebuild_rejects_unimplemented_profile_before_index_work() -> None:
+def test_evolution_rollback_is_disabled_for_historical_candidate_and_rollback_releases() -> None:
     async def scenario() -> None:
-        async def no_rebuild(*_args, **_kwargs):
-            raise AssertionError("unsupported profile must fail before index build")
+        from app.models.dynamic_evolution import EvolutionRelease
 
-        original = evolution.rebuild_managed_index
-        evolution.rebuild_managed_index = no_rebuild
+        engine, session = await open_test_session()
         try:
-            engine, session = await open_test_session()
-            try:
+            session.add(KnowledgeState(id=1, epoch=9, index_generation=4, index_profile="balanced"))
+            releases = [
+                EvolutionRelease(id="old-candidate-release", candidate_id=None, release_type="candidate", status="active",
+                                 policy_version=9, rules_json="{}", previous_rules_json="{}", index_refresh_state="ready",
+                                 index_profile="balanced", previous_index_profile="current", knowledge_epoch=9, index_generation=4),
+                EvolutionRelease(id="old-rollback-release", candidate_id=None, release_type="rollback", status="active",
+                                 policy_version=9, rules_json="{}", previous_rules_json="{}", index_refresh_state="not_required",
+                                 index_profile="current", previous_index_profile="balanced", knowledge_epoch=9, index_generation=4),
+            ]
+            session.add_all(releases)
+            await session.commit()
+            service = DynamicEvolutionService(session)
+            for release in releases:
                 try:
-                    await evolution.rebuild_evolution_index(
-                        type("Payload", (), {"profile": "balanced"})(), session, Settings()
-                    )
+                    await service.rollback_release(release.id)
                 except Exception as exc:
-                    assert getattr(exc, "error_code", None) == "unsupported_index_profile"
+                    assert getattr(exc, "error_code", None) == "evolution_rollback_disabled"
                 else:
-                    raise AssertionError("unimplemented profile must be rejected")
-            finally:
-                await session.close()
-                await engine.dispose()
+                    raise AssertionError("historical strategy and rollback releases must not be rollbackable")
+            state = await session.get(KnowledgeState, 1)
+            assert state is not None and (state.epoch, state.index_generation, state.index_profile) == (9, 4, "balanced")
+            assert all(item.status == "active" for item in releases)
         finally:
-            evolution.rebuild_managed_index = original
+            await session.close()
+            await engine.dispose()
 
     asyncio.run(scenario())
+
+
+def test_rebuild_rejects_unimplemented_profile_before_index_work() -> None:
+    async def scenario() -> None:
+        try:
+            await evolution.rebuild_evolution_index()
+        except Exception as exc:
+            assert getattr(exc, "error_code", None) == "evolution_index_rebuild_retired"
+        else:
+            raise AssertionError("evolution index rebuild must be retired")
+
+    asyncio.run(scenario())
+
+
+def test_normal_knowledge_index_rebuild_route_remains_available() -> None:
+    from app.api import admin
+
+    route = next(route for route in admin.router.routes if getattr(route, "path", None) == "/build-rag-index")
+    assert "POST" in route.methods

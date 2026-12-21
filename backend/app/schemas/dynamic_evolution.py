@@ -61,7 +61,7 @@ class EvolutionEvaluationRead(BaseModel):
     evaluator_version: str
     sample_count: int
     baseline: dict[str, Any] = Field(default_factory=dict)
-    optimized: dict[str, Any] = Field(default_factory=dict)
+    optimized: dict[str, Any] | None = None
     metrics: dict[str, Any] = Field(default_factory=dict)
     passed: bool
     created_at: datetime

@@ -4,7 +4,7 @@
       <div>
         <p class="eyebrow">DYNAMIC-EVOLUTION RAG</p>
         <h1>检索研究预览</h1>
-        <p>把失败、盲点、GuideMatch 决策和游客反馈沉淀为可审核、可回放、可撤回的检索策略。</p>
+        <p>只读查看已记录的问答信号和历史策略；历史运行策略仅为兼容保留，不代表经过验证或适用于干净竞赛包。</p>
       </div>
       <el-button type="primary" :loading="generating" @click="generate">生成候选改进</el-button>
     </header>
@@ -25,12 +25,12 @@
         <h2>当前策略 v{{ overview.policy.version }}</h2>
         <p>知识 epoch {{ overview.policy.knowledge_epoch }} · 索引 generation {{ overview.policy.index_generation }}</p>
       </div>
-      <el-tag type="success">仅已审核策略生效</el-tag>
+      <el-tag type="warning">历史运行策略兼容保留；新策略审批、发布与回滚已关闭</el-tag>
     </section>
 
     <section class="panel">
       <div class="section-heading">
-        <div><h2>候选改进</h2><p>当前仅展示样本统计；候选策略未执行、效果未验证，审批与发布已关闭。</p></div>
+        <div><h2>候选改进</h2><p>仅展示样本统计；候选策略未执行，历史评测不能视为验证。审批与发布由后端拒绝。</p></div>
         <el-button text @click="load">刷新</el-button>
       </div>
       <el-empty v-if="!candidates.length && !loading" description="暂无候选改进；先生成一次候选。" />
@@ -44,7 +44,6 @@
         <el-table-column label="操作" min-width="300">
           <template #default="{ row }">
             <el-button size="small" :loading="busyId === row.id" @click="evaluate(row)" :disabled="row.status === 'published'">回放评测</el-button>
-            <el-button size="small" type="danger" plain @click="review(row, 'rejected')" :disabled="row.status === 'published'">拒绝</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -69,7 +68,7 @@
 
     <section class="panel">
       <div class="section-heading">
-        <div><h2>发布记录</h2><p>发布会推进知识 epoch、索引 generation 并清空问答缓存；回滚同样留下审计记录。</p></div>
+        <div><h2>历史策略记录</h2><p>仅供历史报表审阅；不提供策略回滚。已有运行策略保持兼容，不建议用于干净竞赛包。</p></div>
       </div>
       <el-empty v-if="!releases.length && !loading" description="暂无发布记录。" />
       <el-table v-else :data="releases" stripe>
@@ -81,11 +80,6 @@
           <template #default="{ row }">策略 v{{ row.policy_version }} · epoch {{ row.knowledge_epoch }} · index {{ row.index_generation }}</template>
         </el-table-column>
         <el-table-column prop="index_profile" label="分片 profile" width="130" />
-        <el-table-column label="操作" width="110">
-          <template #default="{ row }">
-            <el-button size="small" type="warning" plain :loading="busyId === row.id" :disabled="row.status !== 'active' || row.release_type === 'rollback'" @click="rollback(row)">回滚</el-button>
-          </template>
-        </el-table-column>
       </el-table>
     </section>
   </section>
@@ -100,8 +94,6 @@ import {
   fetchEvolutionReleases,
   fetchEvolutionSamples,
   generateEvolutionCandidates,
-  rollbackEvolutionRelease,
-  reviewEvolutionCandidate,
 } from "../../api/admin";
 
 const loading = ref(false);
@@ -117,7 +109,7 @@ const cards = computed(() => [
   { label: "演化样本", value: overview.value.sample_count || 0, note: `待处理 ${overview.value.pending_sample_count || 0}` },
   { label: "负反馈", value: overview.value.negative_feedback_count || 0, note: "纳入候选生成" },
   { label: "知识盲点", value: overview.value.blind_spot_count || 0, note: "无证据或降级" },
-  { label: "已发布策略", value: overview.value.published_count || 0, note: "可通过 epoch 回滚" },
+  { label: "历史策略记录", value: overview.value.published_count || 0, note: "只读；效果未验证" },
 ]);
 
 function messageFrom(errorValue) {
@@ -171,36 +163,12 @@ async function evaluate(candidate) {
   }
 }
 
-async function review(candidate, decision) {
-  busyId.value = candidate.id;
-  try {
-    await reviewEvolutionCandidate(candidate.id, { decision, reviewer: "admin" });
-    await load();
-  } catch (reviewError) {
-    error.value = `审核失败：${messageFrom(reviewError)}`;
-  } finally {
-    busyId.value = "";
-  }
-}
-
-async function rollback(release) {
-  busyId.value = release.id;
-  try {
-    await rollbackEvolutionRelease(release.id);
-    await load();
-  } catch (rollbackError) {
-    error.value = `回滚失败：${messageFrom(rollbackError)}`;
-  } finally {
-    busyId.value = "";
-  }
-}
-
 function statusLabel(status) {
-  return { draft: "待评测", evaluated: "评测通过", evaluation_failed: "评测失败", approved: "已审核", rejected: "已拒绝", published: "已发布", withdrawn: "已撤回" }[status] || status;
+  return { draft: "待观测汇总", evaluated: "历史通过状态（未验证）", evaluation_failed: "未验证", approved: "历史已审核（不代表有效）", rejected: "历史拒绝", published: "历史发布（仅报表）", withdrawn: "历史撤回" }[status] || status;
 }
 
 function statusType(status) {
-  return { evaluated: "success", approved: "success", published: "success", rejected: "danger", evaluation_failed: "danger", withdrawn: "warning" }[status] || "info";
+  return { evaluated: "warning", approved: "warning", published: "warning", rejected: "danger", evaluation_failed: "warning", withdrawn: "info" }[status] || "info";
 }
 
 onMounted(load);
