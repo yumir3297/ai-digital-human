@@ -22,8 +22,9 @@
     <section class="panel policy-panel" v-if="overview.policy">
       <div>
         <p class="eyebrow dark">ACTIVE POLICY</p>
-        <h2>当前策略 v{{ overview.policy.version }}</h2>
+        <h2>当前实际生效基线 v{{ overview.policy.version }}</h2>
         <p>知识 epoch {{ overview.policy.knowledge_epoch }} · 索引 generation {{ overview.policy.index_generation }}</p>
+        <p>以下规则是运行时实际读取的基线；候选 proposal 与旧候选版本号只是记录元数据，不代表已生效。</p>
       </div>
       <el-tag type="warning">历史运行策略兼容保留；新策略审批、发布与回滚已关闭</el-tag>
     </section>
@@ -51,7 +52,7 @@
 
     <section class="panel">
       <div class="section-heading">
-        <div><h2>演化样本</h2><p>样本中的 session_id 已脱敏为不可逆聚合键，问答证据保留用于审核与回放。</p></div>
+        <div><h2>已有观测样本（非候选回放）</h2><p>这里只展示历史请求的观测统计；不会把旧观测当作新对照或候选执行结果。session_id 已脱敏为不可逆聚合键。</p></div>
       </div>
       <el-table :data="samples" stripe max-height="360">
         <el-table-column prop="normalized_query" label="规范问题" min-width="240" />

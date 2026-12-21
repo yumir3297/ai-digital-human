@@ -6,10 +6,11 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.api import evolution
 from app.core.deps import get_db_session
-from app.models.dynamic_evolution import EvolutionCandidate, EvolutionEvaluation, EvolutionSample
+from app.models.dynamic_evolution import EvolutionCandidate, EvolutionEvaluation, EvolutionPolicy, EvolutionRelease, EvolutionSample
 from app.models.knowledge_workspace import KnowledgeState
 from app.services.evolution.evaluator import EvolutionOfflineEvaluator
 from app.services.evolution.policy import EvolutionPolicyService, EvolutionRuntimePolicy, normalize_runtime_rules
@@ -241,6 +242,51 @@ def test_candidate_approval_and_publication_fail_closed() -> None:
                 raise AssertionError("inconsistent approval must not publish")
             state = await session.get(KnowledgeState, 1)
             assert (state.epoch, state.index_generation, state.index_profile) == before
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_empty_candidate_generation_does_not_create_default_policy() -> None:
+    async def scenario() -> None:
+        engine, session = await open_test_session()
+        try:
+            assert await DynamicEvolutionService(session).generate_candidates(limit=20) == []
+            assert await session.get(EvolutionPolicy, 1) is None
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_historical_candidates_cannot_be_re_evaluated_or_reviewed() -> None:
+    async def scenario() -> None:
+        engine, session = await open_test_session()
+        try:
+            rows = [
+                EvolutionCandidate(id="published-at", fingerprint="b" * 64, candidate_version="candidate-v1", kind="alias_faq", title="legacy", proposal_json="{}", source_sample_ids_json="[]", status="draft", published_at=datetime.now(UTC)),
+                EvolutionCandidate(id="published-epoch", fingerprint="c" * 64, candidate_version="candidate-v1", kind="alias_faq", title="legacy", proposal_json="{}", source_sample_ids_json="[]", status="draft", published_epoch=2),
+                EvolutionCandidate(id="released", fingerprint="d" * 64, candidate_version="candidate-v1", kind="alias_faq", title="legacy", proposal_json="{}", source_sample_ids_json="[]", status="draft"),
+            ]
+            session.add_all(rows)
+            session.add(EvolutionRelease(id="legacy-release", candidate_id="released", release_type="candidate", status="active", policy_version=1, rules_json="{}", previous_rules_json="{}", index_refresh_state="ready", index_profile="current", previous_index_profile="current", knowledge_epoch=1, index_generation=1))
+            await session.commit()
+            service = DynamicEvolutionService(session)
+            for row in rows:
+                for action in (
+                    lambda row=row: service.evaluate_candidate(row.id),
+                    lambda row=row: service.review_candidate(row.id, type("Review", (), {"decision": "rejected", "reviewer": "operator", "note": ""})()),
+                ):
+                    try:
+                        await action()
+                    except Exception as exc:
+                        assert getattr(exc, "error_code", None) in {"candidate_not_evaluable", "candidate_not_reviewable"}
+                    else:
+                        raise AssertionError("historical candidate must be immutable")
+            assert await session.scalar(select(EvolutionEvaluation.id)) is None
         finally:
             await session.close()
             await engine.dispose()

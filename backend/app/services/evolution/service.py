@@ -63,6 +63,14 @@ class DynamicEvolutionService:
         await self.session.refresh(row)
         return row
 
+    async def _candidate_is_historical(self, candidate: EvolutionCandidate) -> bool:
+        if candidate.status in {"published", "withdrawn"} or candidate.published_at is not None or candidate.published_epoch is not None or candidate.withdrawn_at is not None:
+            return True
+        release_id = await self.session.scalar(
+            select(EvolutionRelease.id).where(EvolutionRelease.candidate_id == candidate.id).limit(1)
+        )
+        return release_id is not None
+
     async def list_samples(self, *, limit: int = 50, status: str | None = None) -> list[EvolutionSample]:
         stmt = select(EvolutionSample).order_by(EvolutionSample.created_at.desc(), EvolutionSample.id.desc()).limit(limit)
         if status:
@@ -100,6 +108,8 @@ class DynamicEvolutionService:
             key = (kind, sample.normalized_query or sample.raw_query)
             groups[key].append(sample)
 
+        if not groups:
+            return []
         policy = await self.get_policy()
         created: list[EvolutionCandidate] = []
         for (kind, query_key), grouped in list(groups.items())[:limit]:
@@ -136,7 +146,7 @@ class DynamicEvolutionService:
 
     async def review_candidate(self, candidate_id: str, payload: EvolutionReviewRequest) -> EvolutionCandidate:
         candidate = await self.get_candidate(candidate_id)
-        if candidate.status in {"published", "withdrawn"}:
+        if await self._candidate_is_historical(candidate):
             raise AppError("Published or withdrawn candidates cannot be reviewed.", error_code="candidate_not_reviewable", status_code=409)
         if payload.decision == "approved":
             raise AppError(
@@ -154,6 +164,8 @@ class DynamicEvolutionService:
 
     async def evaluate_candidate(self, candidate_id: str) -> tuple[EvolutionCandidate, EvolutionEvaluation]:
         candidate = await self.get_candidate(candidate_id)
+        if await self._candidate_is_historical(candidate):
+            raise AppError("Published or withdrawn candidates cannot be re-evaluated.", error_code="candidate_not_evaluable", status_code=409)
         if candidate.status == "rejected":
             raise AppError("Rejected candidates cannot be evaluated.", error_code="candidate_rejected", status_code=409)
         sample_ids = _load(candidate.source_sample_ids_json, [])
