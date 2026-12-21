@@ -807,7 +807,7 @@ class KnowledgePublicationService:
         return job, list(result.all())
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        message = error.message[:4000] if isinstance(error, AppError) else "Publication failed due to an internal error."
+        message = _safe_publication_error(error.message) if isinstance(error, AppError) else "Publication failed due to an internal error."
         db_now = _database_now_expression(self.session)
         failed = await self.session.execute(
             update(PublicationJob)
@@ -854,7 +854,7 @@ class KnowledgePublicationService:
                 state="queued",
                 lease_owner=None,
                 lease_until=retry_at,
-                error=error.message[:4000],
+                error=_safe_publication_error(error.message),
             )
             .execution_options(synchronize_session=False)
         )
@@ -972,6 +972,9 @@ def _safe_publication_error(error: str | None) -> str | None:
         "The selected knowledge draft was not found.",
         "Publication workers are not configured.",
         "The selected drafts contain no indexable text.",
+        "RAG publication incomplete; rebuild required.",
+        "RAG conflict",
+        "Another publication changed the published version.",
         "景点编号与已发布景点或本批次其他景点重复，请修改后重新发布。",
     }
     return error if error in allowed else "Publication failed due to an internal error."

@@ -30,30 +30,49 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"error": exc.error_code, "message": exc.message},
         )
 
-    # Starlette re-raises unexpected exceptions after this handler returns. The
-    # server's default error middleware would otherwise log a traceback (and its
-    # potentially sensitive exception text) even though the response is generic.
-    original = app.middleware_stack
-    if original is not None:
-        raise RuntimeError("Exception handlers must be registered before middleware is built.")
+    app.add_middleware(_SafeUnexpectedErrorMiddleware)
 
-    @app.middleware("http")
-    async def suppress_unhandled_tracebacks(request: Request, call_next):
+
+class _SafeUnexpectedErrorMiddleware:
+    """Pure ASGI boundary that redacts pre-header failures without masking stream truncation."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        response_started = False
+
+        async def send_checked(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
         try:
-            return await call_next(request)
-        except Exception as exc:
-            if isinstance(exc, AppError):
-                return JSONResponse(
-                    status_code=exc.status_code,
-                    content={"error": exc.error_code, "message": exc.message},
+            await self.app(scope, receive, send_checked)
+        except Exception as original:
+            if response_started:
+                # Preserve an interrupted stream; never manufacture a successful
+                # terminal event or replace already-sent headers/body.
+                raise RuntimeError("ASGI stream terminated after response start.") from None
+            if isinstance(original, AppError):
+                response = JSONResponse(
+                    status_code=original.status_code,
+                    content={"error": original.error_code, "message": original.message},
                 )
-            request_id = str(uuid4())
-            logger.error(
-                "Unhandled request failure request_id=%s exception_type=%s",
-                request_id,
-                type(exc).__name__,
-            )
-            return JSONResponse(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={"error": "internal_server_error", "message": "An unexpected error occurred.", "request_id": request_id},
-            )
+            else:
+                request_id = str(uuid4())
+                logger.error(
+                    "Unhandled request failure request_id=%s exception_type=%s",
+                    request_id,
+                    type(original).__name__,
+                )
+                response = JSONResponse(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    content={"error": "internal_server_error", "message": "An unexpected error occurred.", "request_id": request_id},
+                )
+            original = None
+            await response(scope, receive, send)

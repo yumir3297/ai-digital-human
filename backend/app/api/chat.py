@@ -364,15 +364,15 @@ class _ChatStreamingResponse(StreamingResponse):
                     await close()
                 except asyncio.CancelledError:
                     raise
-                except Exception:
-                    logger.exception("Chat SSE body iterator cleanup failed")
+                except Exception as exc:
+                    logger.error("Chat SSE body iterator cleanup failed exception_type=%s", type(exc).__name__)
         finally:
             try:
                 await self._stream_cleanup.close_session()
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("Chat SSE response cleanup failed")
+            except Exception as exc:
+                logger.error("Chat SSE response cleanup failed exception_type=%s", type(exc).__name__)
 
     async def _ensure_cleanup(self) -> None:
         if self._cleanup_task is None:
@@ -493,8 +493,8 @@ async def _stream_chat(
                                 yield event.to_sse()
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                logger.exception("Chat stream failed before completion")
+            except Exception as exc:
+                logger.error("Chat stream failed before completion stage=event_generation exception_type=%s", type(exc).__name__)
                 yield StreamEvent(
                     type="error",
                     data={"message": "导览服务处理回答时发生错误，请稍后重试。"},
@@ -563,8 +563,8 @@ async def replay_chat_answer(
                     ).synthesize(log.answer)
                 _replay_audio_cache.put(cache_key, audio)
             except Exception as exc:
-                logger.exception("Chat answer replay TTS failed")
-                raise HTTPException(status_code=503, detail="语音合成暂时不可用，请稍后重试。") from exc
+                logger.error("Chat answer replay TTS failed stage=replay_synthesis exception_type=%s", type(exc).__name__)
+                raise HTTPException(status_code=503, detail="语音合成暂时不可用，请稍后重试。") from None
         return ChatReplayResponse(
             base64_audio=audio.base64_audio,
             duration_ms=max(int(audio.duration_ms), 0),
