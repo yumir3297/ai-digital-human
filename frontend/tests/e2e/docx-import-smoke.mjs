@@ -8,7 +8,8 @@ if (process.env.DEMO_SYNTHETIC_CONFIRM !== '1' || !process.env.DEMO_ADMIN_PASSWO
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 try {
-  const base = 'http://127.0.0.1:5174';
+  const base = process.env.DEMO_ADMIN_URL || 'http://127.0.0.1:5174';
+  const touristUrl = process.env.DEMO_TOURIST_URL || 'http://127.0.0.1:5173';
   const password = process.env.DEMO_ADMIN_PASSWORD;
   await page.goto(base);
   await page.locator('input[type=password]').fill(password);
@@ -82,7 +83,7 @@ try {
     savedDraftId = updated.draft_revision_id;
     console.log('PASS: explicit save creates a new source-linked draft without publishing');
   }
-  const chat = await page.request.post('http://127.0.0.1:8000/api/chat/stream', { data: { query: '合成导入景点是什么？', session_id: 'synthetic-docx-check', text_only: true }, timeout: 30000 });
+  const chat = await page.request.post(`${touristUrl}/api/chat/stream`, { data: { query: '合成导入景点是什么？', session_id: 'synthetic-docx-check', text_only: true }, timeout: 30000 });
   assert.ok(chat.ok());
   const body = await chat.text();
   assert.ok(!body.includes(entry.draft_revision_id), 'unpublished revision must not appear in visitor stream');

@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
+const touristUrl = process.env.DEMO_TOURIST_URL || 'http://127.0.0.1:5173';
+const touristOrigin = new URL(touristUrl).origin;
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 try {
-  await page.route(url => url.origin === 'http://127.0.0.1:5173' && url.pathname.startsWith('/api/'), async route => {
+  await page.route(url => url.origin === touristOrigin && url.pathname.startsWith('/api/'), async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/guide/bootstrap') return route.fulfill({ json: { available: true, enabled: false, demo_enabled: false, catalog: [] } });
     return route.fulfill({ status: 404, json: { detail: 'mock unavailable' } });
@@ -17,8 +19,10 @@ try {
       clearWatch(id) { window.testGeo.cleared.push(id); },
     } });
   });
-  await page.goto('http://127.0.0.1:5173/tourist');
-  const state = page.locator('.cass-state').first();
+  await page.goto(`${touristUrl}/tourist`);
+  await page.getByRole('button', { name: '讲解辅助' }).click();
+  await page.getByRole('button', { name: '情境导览' }).click();
+  const state = page.getByRole('region', { name: '情境自适应导览' }).getByText(/^定位：/);
   await state.filter({ hasText: '地图未激活，定位已停止' }).waitFor();
   await page.getByRole('button', { name: '实时地图' }).click();
   await page.getByRole('button', { name: '开启讲解设置' }).click();

@@ -20,6 +20,11 @@ const spotCode = `synthetic-${run}`;
 const title = `合并验收演示景点${run}`;
 
 try {
+  const tourist = await browser.newPage();
+  const initialBootstrap = await tourist.request.get(`${touristUrl}/api/guide/bootstrap`);
+  assert.ok(initialBootstrap.ok(), `Tourist bootstrap preflight returned ${initialBootstrap.status()}: ${await initialBootstrap.text()}`);
+  const initialCatalog = await initialBootstrap.json();
+  assert.ok(initialCatalog.available && initialCatalog.enabled && Array.isArray(initialCatalog.catalog), 'CASS must be enabled with a catalog on the tourist origin before creating a draft.');
   const admin = await browser.newPage();
   const adminPage = await admin.goto(`${adminUrl}/`, { waitUntil: 'domcontentloaded' });
   assert.ok(adminPage?.ok(), `admin page returned ${adminPage?.status()}`);
@@ -42,9 +47,11 @@ try {
   assert.equal(draftResponse.status(), 201, await draftResponse.text());
   const draft = await draftResponse.json();
 
-  const before = await adminApi('/api/guide/bootstrap');
+  const before = await tourist.request.get(`${touristUrl}/api/guide/bootstrap`);
   assert.ok(before.ok(), await before.text());
-  assert.equal((await before.json()).catalog.some((item) => item.spot_code === spotCode), false);
+  const beforeBody = await before.json();
+  assert.ok(beforeBody.available && beforeBody.enabled && Array.isArray(beforeBody.catalog), 'CASS tourist catalog became unavailable before publication.');
+  assert.equal(beforeBody.catalog.some((item) => item.spot_code === spotCode), false);
 
   const publicationResponse = await adminApi('/api/knowledge-publications/', {
     method: 'POST',
@@ -66,7 +73,7 @@ try {
   }
   assert.equal(job?.state, 'succeeded', JSON.stringify(job));
 
-  const published = await adminApi('/api/guide/bootstrap');
+  const published = await tourist.request.get(`${touristUrl}/api/guide/bootstrap`);
   assert.ok(published.ok(), await published.text());
   const publishedCatalog = await published.json();
   const entry = publishedCatalog.catalog.find((item) => item.spot_code === spotCode);
@@ -76,7 +83,6 @@ try {
   // The tourist site must see the same published revision through its own
   // origin. This catches proxy and app-boundary mistakes between the two apps.
   await admin.close();
-  const tourist = await browser.newPage();
   const response = await tourist.goto(`${touristUrl}/tourist`, { waitUntil: 'domcontentloaded' });
   assert.ok(response?.ok(), `tourist page returned ${response?.status()}`);
   const touristBootstrap = await tourist.evaluate(async () => {
@@ -88,6 +94,8 @@ try {
   assert.ok(touristEntry, 'tourist origin cannot read the published attraction');
   assert.equal(touristEntry.published_revision_id, draft.draft_revision_id);
   if (touristBootstrap.body.enabled) {
+    await tourist.getByRole('button', { name: '讲解辅助' }).click();
+    await tourist.getByRole('button', { name: '情境导览' }).click();
     await tourist.getByRole('combobox', { name: '选择情境讲解景点' }).waitFor({ timeout: 10_000 });
     assert.ok(await tourist.getByRole('option', { name: title }).count(), 'tourist UI did not render published catalog');
   }
