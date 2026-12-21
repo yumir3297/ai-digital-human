@@ -3,7 +3,7 @@
     <header class="hero">
       <div>
         <p class="eyebrow">DYNAMIC-EVOLUTION RAG</p>
-        <h1>检索演化工作台</h1>
+        <h1>检索研究预览</h1>
         <p>把失败、盲点、GuideMatch 决策和游客反馈沉淀为可审核、可回放、可撤回的检索策略。</p>
       </div>
       <el-button type="primary" :loading="generating" @click="generate">生成候选改进</el-button>

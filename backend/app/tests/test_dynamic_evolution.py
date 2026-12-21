@@ -218,7 +218,7 @@ def test_candidate_review_publish_and_rollback_update_epoch_and_cache() -> None:
             assert len(candidates) == 1
 
             candidate, evaluation = await service.evaluate_candidate(candidates[0].id)
-            assert candidate.status == "evaluated"
+            assert candidate.status == "evaluation_failed"
             assert evaluation.passed is False
             try:
                 await service.review_candidate(candidate.id, type("Review", (), {"decision": "approved", "reviewer": "operator", "note": ""})())

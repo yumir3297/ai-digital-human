@@ -29,7 +29,7 @@
 <script setup>
 import { computed } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
-import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts } from "@element-plus/icons-vue";
+import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts, Search } from "@element-plus/icons-vue";
 import { touristAppUrl } from "../../src/utils/appLinks.js";
 
 const route = useRoute();
@@ -47,6 +47,7 @@ const adminLinkGroups = [
   { label: "运营分析", items: [
     { path: "/admin/analytics", label: "问答分析", icon: Monitor },
     { path: "/admin/experience-report", label: "游客反馈", icon: TrendCharts },
+    { path: "/admin/evolution", label: "检索研究预览", icon: Search },
   ] },
 ];
 </script>

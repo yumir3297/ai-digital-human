@@ -9,6 +9,7 @@ const DisplayAssets = () => import("../../src/views/admin/DisplayAssets.vue");
 const AnalyticsReport = () => import("../../src/views/admin/AnalyticsReport.vue");
 const ExperienceReport = () => import("../../src/views/admin/ExperienceReport.vue");
 const BlindSpotManage = () => import("../../src/views/admin/BlindSpotManage.vue");
+const EvolutionManage = () => import("../../src/views/admin/EvolutionManage.vue");
 
 const router = createRouter({
   history: createWebHistory(),
@@ -23,6 +24,7 @@ const router = createRouter({
     { path: "/admin/analytics", name: "analytics", component: AnalyticsReport },
     { path: "/admin/experience-report", name: "experience-report", component: ExperienceReport },
     { path: "/admin/blind-spots", name: "blind-spots", component: BlindSpotManage },
+    { path: "/admin/evolution", name: "evolution", component: EvolutionManage },
     { path: "/:pathMatch(.*)*", redirect: "/admin/dashboard" },
   ],
 });
