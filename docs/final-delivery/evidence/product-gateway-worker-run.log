@@ -1,0 +1,14 @@
+PRIVATE_RUN=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-gateway-worker.omhd1DHS SHA=7a05674d2e318f2c8af9746e4608a101afcc3c08
+nginx version: nginx/1.28.3
+Python 3.13.16
+v26.7.0
+pg_ctl (PostgreSQL) 17.11 (Homebrew)
+waiting for server to start.... done
+server started
+curl: (7) Failed to connect to 127.0.0.1 port 18044 after 0 ms: Couldn't connect to server
+curl: (7) Failed to connect to 127.0.0.1 port 18044 after 0 ms: Couldn't connect to server
+GATEWAY WORKER PASS
+waiting for server to shut down.... done
+server stopped
+docs/final-delivery/evidence/run-product-ui-worker.sh: line 22: 47311 Terminated: 15          ( cd "$D/backend"; exec "${SB[@]}" "$PY" scripts_local_demo_itinerary_provider.py ) > "$D/logs/provider.log" 2>&1
+PRIVATE_EVIDENCE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-gateway-worker.omhd1DHS/logs

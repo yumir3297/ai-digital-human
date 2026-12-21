@@ -1,0 +1,14 @@
+Integration SHA: 0a6a6a3a40fb37f1de73a329ce9278461e36e1e4
+_ test_ready_endpoint_accepts_volcengine_credentials_without_generic_asr_key[overrides0] _
+_ test_ready_endpoint_accepts_volcengine_credentials_without_generic_asr_key[overrides1] _
+_ test_ready_endpoint_accepts_volcengine_credentials_without_generic_asr_key[overrides2] _
+_ test_ready_endpoint_accepts_volcengine_credentials_without_generic_asr_key[overrides3] _
+_________ test_ready_endpoint_requires_complete_bailian_configuration __________
+_ test_ready_endpoint_accepts_synthetic_bailian_configuration_with_fake_dependencies _
+_____ test_ready_endpoint_rejects_bailian_without_public_audio_base_url[] ______
+E         At index 0 diff: 'faq_reload_failed' != 'bailian_asr_public_audio_base_url_missing'
+____ test_ready_endpoint_rejects_bailian_without_public_audio_base_url[   ] ____
+E         At index 0 diff: 'faq_reload_failed' != 'bailian_asr_public_audio_base_url_missing'
+____ test_ready_endpoint_explicit_stub_unaffected_without_public_audio_base ____
+9 failed, 1440 passed, 71 skipped, 47 warnings in 73.94s (0:01:13)
+Exit: 1

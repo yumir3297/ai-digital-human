@@ -18,13 +18,13 @@
 
 ## 复跑命令（仅私有一次性环境）
 
-预备条件：本机 `initdb`/`pg_ctl`/`createdb`、Chrome、Node、项目所需 Python 3.13 依赖及 frontend 依赖；设 `PY` 指向已安装依赖的 Python、`PYDEPS` 指向可选的只读 Chroma 依赖 overlay、`NODE_MODULES` 指向缓存的前端依赖，端口须空闲。切勿指向已有数据库或真实配置；如更换机器须编辑证据脚本中的 Chrome 路径。以下命令会在新目录写库、索引和合成记录；执行前确保业务网络受阻。
+优先使用[正式构建双站与实际 NGINX 的复跑入口](product-gateway-worker-acceptance.md)。以下命令用于复查本页的历史 Vite 试跑。预备条件：本机 `initdb`/`pg_ctl`/`createdb`、Chrome、Node、项目所需 Python 3.13 依赖及 frontend 依赖；设 `PY` 指向已安装依赖的 Python、`PYDEPS` 指向可选的只读 Chroma 依赖 overlay、`NODE_MODULES` 指向缓存的前端依赖，端口须空闲。历史浏览器脚本使用默认 Chrome 安装路径。以下命令会在新目录写库、索引和合成记录；执行前确保业务网络受阻，且只使用新建的数据库。
 
 ```sh
 ROOT="$PWD"; D="$(mktemp -d "${TMPDIR%/}/product-p4.XXXXXX")"; chmod 700 "$D"
 git archive e713283 | tar -x -C "$D"
 mkdir "$D/home" "$D/sock"; ln -s "$NODE_MODULES" "$D/frontend/node_modules"
-cp "$ROOT/docs/final-delivery/evidence/product-p4-browser.mjs" "$D/frontend/p4.mjs"
+git -C "$ROOT" show 0a6a6a3:docs/final-delivery/evidence/product-p4-browser.mjs > "$D/frontend/p4.mjs"
 initdb -D "$D/pg" --no-locale --encoding=UTF8 --auth=trust
 pg_ctl -D "$D/pg" -l "$D/pg.log" -o "-h 127.0.0.1 -p 15464 -k $D/sock" start
 createdb -h 127.0.0.1 -p 15464 p4

@@ -1,0 +1,466 @@
+{
+  "checks": {
+    "chromium": "159.0.8154.110",
+    "touristDefault": {
+      "background": "/licensed-landscape.svg",
+      "title": "清岚",
+      "state": "idle"
+    },
+    "speakingPathAnimation": "none",
+    "touristStates": [
+      "idle",
+      "listening (fake mic)",
+      "thinking (delayed SSE)",
+      "speaking (silent PCM fixture)",
+      "avatar-display state-idle"
+    ],
+    "onlineMap": {
+      "markerCount": 22,
+      "tileCount": 0,
+      "zoomAndColor": true
+    },
+    "adminAvatar": {
+      "count2D": 2,
+      "avatarLabels": [
+        "宁灵",
+        "沉稳男声"
+      ],
+      "saveAndResetEnabledButNoOp": true
+    },
+    "adminDisplay": {
+      "shown": {
+        "welcome": "欢迎来到这里，我会陪您探索景点、规划路线并了解景区服务。",
+        "brand": "数字人导览"
+      },
+      "fixture": {
+        "brand": "合成验收：这是已有品牌",
+        "welcome": "合成验收：这是已有运营欢迎语",
+        "edgeBlur": 27
+      },
+      "saved": {
+        "brand": "数字人导览",
+        "edgeBlur": 20
+      },
+      "noCustomInputs": true,
+      "readExistingAfterRefresh": false
+    },
+    "offlinePageWithSWBlocked": "图\n景区离线地图\n\n景区离线地图暂不可用\n\n此竞赛分发版本未包含经核验的景区实景地图，请以现场指示牌与工作人员指引为准。\n\n请以现场指示牌与工作人员指引为准，也可打开“紧急求助”联系景区。\n\n放大\n缩小\n复位",
+    "pass": true
+  },
+  "errors": [],
+  "events": [
+    {
+      "site": "tourist",
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "type": "document"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/main-h5FEQuh0.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/main-C_tp750C.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/TouristView-DtRAcxu4.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/TouristView-BVt6uXnI.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/visitor-config",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/guide/bootstrap",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/health",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/quick-select/bootstrap",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/weather/current",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline-precache-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/licensed-landscape.svg",
+      "method": "GET",
+      "status": 200,
+      "type": "image"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/chat/welcome-audio",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/tourist",
+      "method": "GET",
+      "status": 200,
+      "type": "document"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/main-h5FEQuh0.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/main-C_tp750C.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/TouristView-DtRAcxu4.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/TouristView-BVt6uXnI.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/visitor-config",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/guide/bootstrap",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/health",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/quick-select/bootstrap",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/weather/current",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline-precache-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/licensed-landscape.svg",
+      "method": "GET",
+      "status": 200,
+      "type": "image"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/chat/stream",
+      "method": "POST",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/api/itinerary/catalog",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "admin",
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "type": "document"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/index-UHn3uFFx.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/index-B454mGNd.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/AdminLogin-BFHZ_mvP.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/AdminLogin-CVke1qsj.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/api/auth/login",
+      "method": "POST",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/Dashboard-DmPnEIRB.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/Dashboard-D4GQ9gUB.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/admin-BzW9VBPO.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/adminInsights-CBbJncw4.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/api/admin/overview",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "admin",
+      "path": "/api/admin/analytics",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "admin",
+      "path": "/api/insights/qa-trend",
+      "method": "GET",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/AvatarConfig-HZtLN7IY.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/AvatarConfig-5aIGQ2bv.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/DisplayAssets-dq_fCfn6.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "admin",
+      "path": "/assets/DisplayAssets-gAXS_QCp.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "admin",
+      "path": "/api/admin/display-assets/tourist-settings",
+      "method": "PUT",
+      "status": 200,
+      "type": "xhr"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline.html",
+      "method": "GET",
+      "status": 200,
+      "type": "document"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/offline-BHkaLV9v.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "method": "GET",
+      "status": 200,
+      "type": "stylesheet"
+    },
+    {
+      "site": "tourist",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "method": "GET",
+      "status": 200,
+      "type": "script"
+    },
+    {
+      "site": "tourist",
+      "path": "/favicon.svg",
+      "method": "GET",
+      "status": 200,
+      "type": "other"
+    },
+    {
+      "site": "tourist",
+      "path": "/health",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline/map/map-meta.json",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline/help/contacts.json",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    },
+    {
+      "site": "tourist",
+      "path": "/offline-precache-manifest.json",
+      "method": "GET",
+      "status": 200,
+      "type": "fetch"
+    }
+  ]
+}

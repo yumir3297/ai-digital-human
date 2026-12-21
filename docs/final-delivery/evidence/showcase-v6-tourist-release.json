@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "app": "tourist",
+  "release_id": "tourist-v6-default",
+  "source_sha": "2a44974a75c1a2d2b0757233d08204c11f17716b",
+  "build_mode": "licensed-showcase",
+  "showcase_verified": true,
+  "build_tool": {
+    "name": "Vite",
+    "version": "7.3.3"
+  },
+  "required_backend_capabilities": [
+    "visitor-config-v1",
+    "chat-sse-v1",
+    "tourist-feedback-v1",
+    "guide-context-v1"
+  ],
+  "files": {
+    ".vite/manifest.json": "bd457c7521c8d62c87a01cfcc378523e800311fc0dfa92f659e0e84eadea9eed",
+    "assets/TouristView-BVt6uXnI.js": "c94f8c39082a6918892fdd9a73e454ef47cd18fb1345cc04ae091d448bdb6557",
+    "assets/TouristView-DtRAcxu4.css": "ac98a9e7d5aabf5a57f78e7b65ea28315ce38b99ec3ea8441506d923b7b1d3d4",
+    "assets/main-C_tp750C.js": "f02c780ac85df5c2612bc6d91f6cd7c2bfdb4acdbae000359a04bf5d29926404",
+    "assets/main-h5FEQuh0.css": "3e37f2810109fdedd156ab516eb5ebb43ca246d272a89f4bb5d364d79fcb4a3a",
+    "assets/modulepreload-polyfill-B5Qt9EMX.js": "d2a32840421496e872ade591618d2fa5c33797605d1aec04301717e5a90757d0",
+    "assets/offline-BHkaLV9v.js": "71f77748e5e621f0df030e7749edc13200349699606a6603408f5dfe5496394e",
+    "assets/offline-DB2Au_Cc.css": "192b79a26c749fb640b834699ae7cfe04a0acc4eb32034dcf9aefa8babfb4f91",
+    "assets/offline-registration-9U6C3C84.js": "62bc8fd0b3506fcfec0666ecff0838f3a3d269e5cbb70a00f2e5b932f82f8337",
+    "favicon.svg": "2f15104cb499492496fc7d81b81ba7535bbf3ec654f584fdf5efd8f64d4712cf",
+    "index.html": "c0e96ab003f4ff146f98cfcbed26ad839d50282d14d018d8ee17f9f063210b6c",
+    "licensed-landscape.svg": "a96c639444e088570feb4235bf39dfecd1852cefb2bc889954466264a502af14",
+    "offline/help/contacts.json": "a3b1b9ea89cc02d047379c46c8b76ccbc0b9d4f074dcb43179ed7355c285d6bd",
+    "offline/map/map-meta.json": "91febfa4372b705ace893dce458eb5ec7cdc1c3d0ffa93d6e2a229bb76b35688",
+    "offline/map/placeholder-scenic-map.svg": "62a3ad7ed13a1c960e9eb612dbab2665d86faac53c1ab6d7a8bd8c1409b79f08",
+    "offline-precache-manifest.json": "7bda687915a55ea888c95b04ca5a398a2c5f301c66ad5f3e9388e73e60ee39e4",
+    "offline.html": "e25b7daae2cf0028360e35a6cae32bb74e44c727d35141a2259d2980df89eb60",
+    "recorder-worklet.js": "dcf40aef1d7dc4f8b8bed76840dc2241496790aa34587328a8d29fde5cb9d4e6",
+    "sw.js": "9c18454c3a12fa4eb61aa2a160ea73b5243b00c3490e996c9fc2a89945561cf7"
+  }
+}

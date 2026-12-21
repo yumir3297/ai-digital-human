@@ -1,0 +1,358 @@
+{
+  "oldId": "54c80f69efff",
+  "newId": "98447dff44bc",
+  "checks": {
+    "oldClientAfterSwitch": {
+      "before": "unverified",
+      "waiting": {
+        "keys": [
+          "a5-offline-54c80f69efff",
+          "a5-offline-98447dff44bc"
+        ],
+        "status": "unverified"
+      }
+    },
+    "closedOldClientThenOffline": {
+      "keys": [
+        "a5-offline-98447dff44bc"
+      ],
+      "meta": {
+        "version": 1,
+        "attribution": "原创离线示意底图",
+        "tiles": []
+      }
+    }
+  },
+  "events": [
+    {
+      "origin": "local",
+      "path": "/offline.html",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-CEaXsHyY.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/favicon.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/health",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/help/contacts.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/sw.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-CEaXsHyY.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/placeholder-scenic-map.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/favicon.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline-precache-manifest.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline.html",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/help/contacts.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/placeholder-scenic-map.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline-precache-manifest.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/sw.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-BHkaLV9v.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline-precache-manifest.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/favicon.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/help/contacts.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline.html",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/placeholder-scenic-map.svg",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline.html",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-BHkaLV9v.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/favicon.svg",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/help/contacts.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/health",
+      "status": 200,
+      "fromSW": false
+    },
+    {
+      "origin": "local",
+      "path": "/offline-precache-manifest.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline.html",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-DB2Au_Cc.css",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-BHkaLV9v.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/assets/offline-registration-9U6C3C84.js",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/favicon.svg",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/help/contacts.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline-precache-manifest.json",
+      "status": 200,
+      "fromSW": true
+    },
+    {
+      "origin": "local",
+      "path": "/offline/map/map-meta.json",
+      "status": 200,
+      "fromSW": true
+    }
+  ]
+}

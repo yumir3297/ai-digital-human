@@ -1,0 +1,15 @@
+tourist suffix counts {'.css': 3, '.html': 2, '.js': 7, '.json': 4, '.svg': 3}
+tourist public bytes matching output:
+ inline assets/TouristView-BVt6uXnI.js image/gif 26 matches public archive: None matches installed dependency: ['leaflet/dist/leaflet-src.esm.js']
+ inline assets/TouristView-DtRAcxu4.css image/png 696 matches public archive: None matches installed dependency: ['leaflet/dist/images/layers.png']
+ inline assets/TouristView-DtRAcxu4.css image/png 1259 matches public archive: None matches installed dependency: ['leaflet/dist/images/layers-2x.png']
+ inline assets/TouristView-DtRAcxu4.css image/png 1466 matches public archive: None matches installed dependency: ['leaflet/dist/images/marker-icon.png']
+  recorder-worklet.js = recorder-worklet.js
+ off-map placeholder or metadata: {'version': 1, 'attribution': '原创离线示意底图', 'tiles': []}
+admin suffix counts {'.css': 9, '.html': 1, '.js': 13, '.json': 3, '.svg': 3}
+admin public bytes matching output:
+ inline literal assets/index-ABALcQPo.js image/svg+xml
+ inline assets/index-UHn3uFFx.css image/png 82 matches public archive: None matches installed dependency: ['element-plus/dist/index.css']
+ inline literal assets/index-UHn3uFFx.css image/svg+xml
+ inline literal assets/index-UHn3uFFx.css image/svg+xml
+ off-map placeholder or metadata: {'version': 1, 'attribution': '原创离线示意底图', 'tiles': []}

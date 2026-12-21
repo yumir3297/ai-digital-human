@@ -1,0 +1,60 @@
+Source: 0006b877bfca3cd416af9170ab936b460f0bd43b
+Full private logs: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-regression.m4uKdI
+
+backend
+=========== 1449 passed, 71 skipped, 47 warnings in 70.42s (0:01:10) ===========
+Exit: 0
+
+frontend-install
+added 371 packages in 5s
+Exit: 0
+
+frontend-test
+ℹ tests 310
+ℹ pass 310
+ℹ fail 0
+Exit: 0
+
+frontend-sse
+PASS: DOCX visitor assertion checks SSE type, done, error and draft visibility
+PASS: OCR visitor assertion checks SSE type, done, error and draft visibility
+PASS: completed SSE accepted; HTML, error, truncated/no-done and leaked draft IDs rejected
+Exit: 0
+
+frontend-build
+✓ built in 1.95s
+✓ built in 5.59s
+Exit: 0
+
+gateway-policy
+Exit: 0
+
+postgres-init
+Exit: 0
+
+guide_test_acceptance-migrate
+INFO  [alembic.runtime.migration] Running upgrade 8ab42c17d3e9 -> f1b4c9d76e20, add durable tool execution records
+INFO  [alembic.runtime.migration] Running upgrade f1b4c9d76e20 -> 6e1a4c7d9b20, Reconcile speech metadata omitted by the legacy W02 migration lineage.
+Exit: 0
+
+guide_test_acceptance-schema
+Exit: 0
+
+postgres-tests
+======================== 53 passed, 1 warning in 6.91s =========================
+Exit: 0
+
+guide_test_chroma-migrate
+INFO  [alembic.runtime.migration] Running upgrade 8ab42c17d3e9 -> f1b4c9d76e20, add durable tool execution records
+INFO  [alembic.runtime.migration] Running upgrade f1b4c9d76e20 -> 6e1a4c7d9b20, Reconcile speech metadata omitted by the legacy W02 migration lineage.
+Exit: 0
+
+guide_test_chroma-schema
+Exit: 0
+
+chroma-tests
+======================== 34 passed, 1 warning in 17.72s ========================
+Exit: 0
+
+PostgreSQL cleanup:
+2026-12-22 03:43:33.014 CST [49433] LOG:  database system is shut down

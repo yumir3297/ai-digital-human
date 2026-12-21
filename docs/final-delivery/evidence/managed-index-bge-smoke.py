@@ -11,6 +11,7 @@ from app.api.chat import build_pipeline, close_cached_llm_service
 from app.core.config import get_settings
 from app.db.session import AsyncSessionLocal, engine
 from app.models.knowledge_workspace import KnowledgeState
+from app.services.evolution.policy import EvolutionPolicyService, normalize_runtime_rules
 from app.services.knowledge.jobs import run_publication_worker
 from app.services.rag.chroma_retriever import VectorBackedRAGService
 from app.services.rag.retriever import RepositoryBackedRAGService
@@ -31,6 +32,22 @@ async def main() -> None:
     query = title
     worker = asyncio.create_task(run_publication_worker(settings))
     try:
+        async with AsyncSessionLocal() as session:
+            policies = EvolutionPolicyService(session)
+            default_row = await policies.get_policy_row()
+            # The original evolution migration seeds this neutral row on an empty database.
+            if default_row is not None:
+                assert default_row.version == 1 and default_row.candidate_id is None
+                assert json.loads(default_row.rules_json) == {}
+            pipeline = await build_pipeline(session, settings)
+            policy = pipeline.evolution_policy
+            assert policy.version == 1 and policy.candidate_id is None
+            assert policy.rules == normalize_runtime_rules(None)
+            assert await policies.get_policy_row() is default_row
+            print(json.dumps({"phase": "default runtime baseline", "policy": policy.to_dict(),
+                              "seeded_default_row": default_row is not None},
+                             ensure_ascii=False), flush=True)
+
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             async def api(method, path, status, **kwargs):
                 response = await client.request(method, path, **kwargs)
@@ -70,6 +87,8 @@ async def main() -> None:
                     epoch = (await session.get(KnowledgeState, 1)).epoch
                     raw = []
                     if vector:
+                        assert not rag.vector_store.pending_path.exists()
+                        assert rag.vector_store.is_current(state["indexed_generation"])
                         hits = rag.vector_store.query(rag.embedder.embed(query), top_k=3,
                                                       generation=state["knowledge_generation"])
                         raw = [(hit.metadata["revision_id"], hit.metadata["chunk_id"]) for hit in hits]

@@ -1,0 +1,19 @@
+{
+  "buildId": "98447dff44bc",
+  "version": "0.1.0",
+  "generatedAt": "2026-12-21T18:14:37.334Z",
+  "cachePrefix": "a5-offline-",
+  "urls": [
+    "/assets/modulepreload-polyfill-B5Qt9EMX.js",
+    "/assets/offline-BHkaLV9v.js",
+    "/assets/offline-DB2Au_Cc.css",
+    "/assets/offline-registration-9U6C3C84.js",
+    "/favicon.svg",
+    "/offline-precache-manifest.json",
+    "/offline.html",
+    "/offline/help/contacts.json",
+    "/offline/map/map-meta.json",
+    "/offline/map/placeholder-scenic-map.svg"
+  ],
+  "totalBytes": 56720
+}

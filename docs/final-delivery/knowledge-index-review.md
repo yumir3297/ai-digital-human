@@ -30,3 +30,7 @@ macOS arm64 / PostgreSQL 17.11 / Chroma 1.5.9 / Python 3.13.16；独立 UTF-8 �
 sh docs/final-delivery/evidence/run-managed-index-bge-smoke.sh \
   94fddd3 "$RUNTIME_PYTHON" "$BGE_MODEL_DIR" "$POSTGRES_BIN_DIR" "$PRIVATE_TEMP_ROOT"
 ```
+
+### 集成快照 `0006b87` 复跑
+
+[运行记录](evidence/managed-index-bge-0006b87.txt)通过全部七个阶段；增加检查每次向量阶段的受管 active collection 与代际一致，且没有 pending。还在实际聊天 pipeline 上核对干净库的运行规则：历史迁移 `e7d4a8b1c2f3` 会写入默认 v1、`rules_json={}`、无候选关联的种子；运行时规范化后为 `top_k=5`、`candidate_k=20`、`chunk_profile=current`，没有候选改写。最初误判新库应无行，已按真实迁移契约修正断言。另一轮遇主机在运行期间休眠、被执行器超时结束；用 `caffeinate -i` 保持主机唤醒后重跑通过。每轮私有 PostgreSQL 均已停止。

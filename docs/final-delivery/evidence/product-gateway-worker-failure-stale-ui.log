@@ -1,0 +1,19 @@
+NETWORK_BLOCKED_COUNT 0
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+0 !== 1
+
+    at file:///private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-gateway-worker.pnnIQVo4/frontend/p4.mjs:20:289 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 0,
+  expected: 1,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.7.0

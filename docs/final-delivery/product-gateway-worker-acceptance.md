@@ -1,0 +1,30 @@
+# 本机 NGINX 双站与 worker 验收（冻结前试跑）
+
+2026-12-22，`git archive 7a05674d2e318f2c8af9746e4608a101afcc3c08`，独立私有一次性目录。**管理行发布和游客行程确认两条流程通过；尚未对之后冻结 SHA 独立复跑，也不代表目标 HTTPS、真实供应商或生产验收。** 入口为 [run-product-ui-worker.sh](evidence/run-product-ui-worker.sh)，浏览器测试为 [product-p4-browser.mjs](evidence/product-p4-browser.mjs)。
+
+## 结果
+
+- **编译**：从归档的 lockfile 用离线 npm 缓存执行 `npm ci --offline` 和 `npm run build`，游客/管理端均构建成功，有大 chunk 警告。[构建日志](evidence/product-gateway-worker-build.log)、[依赖日志](evidence/product-gateway-worker-npm-ci.log)。使用运行时 Python 现成只读虚拟环境和 overlay，并非全新锁定后端依赖，实际 reranker 因 tokenizers 版本冲突加载失败并降级；不是检索质量验收。
+- **实际 NGINX**：`render_api_policy.py --check --render-nginx` 成功，生成的两个 map 与归档文件逐字节一致，[证据](evidence/product-gateway-worker-maps.log)；NGINX 1.28.3 `-t` 成功，[日志](evidence/product-gateway-worker-nginx-test.log)。从两个正式构建目录服务真实页面和生成的路由策略。模板只适配回环监听、静态根、snippet 位置、上游，以及转发 Host 为 `$http_host` 以保留非默认端口。原始模板 `$host` 在两端口本地配置下会丢端口，使后端 Origin 与 Host 不一致；这是本地配置适配，不声称线上 HTTPS 已验证。
+- **管理发布**：真实浏览器登录，API 创建合成草稿，确认游客端发布前不含条目，管理端知识行实际点击发布；job `f17d0b2c-43dd-4640-8391-530c620728e3` succeeded，管理条目与游客 API 均指向 revision `faee3183-0a7c-40f1-a865-fa0ac6ef9a87`。游客页重新加载后相应选项存在。草稿创建不是通过 UI。
+- **独立工具 worker**：游客界面提交后先观察 `queued` 和 base version 2，才启动独立 `--once` worker；它请求本地 synthetic provider 并退出 0。PostgreSQL job `4c4ab309-6f35-4c27-ad1a-cfa181bfdd08` succeeded，attempt succeeded/confirmed_success，事件顺序 queued → running → step_started → external_call_started → step_succeeded → succeeded；界面确认后保存 version 3、revision `f43491a4-618d-4d58-b986-793487a02c4a`，游客同身份 GET 读回一致且界面显示模拟休息点。[浏览器记录](evidence/product-gateway-worker-browser.log)、[数据库证据与断言](evidence/product-gateway-worker-db-proof.log)。知识发布 worker 是 API lifespan 内后台任务，工具 worker 是单独进程。
+- **网络与失败**：浏览器阻止非两个本地 origin 请求并记录，最后拦截数 0；记录到一次本地 welcome-audio `ERR_ABORTED`，发生于刷新，不影响本次两个断言链。API、provider、NGINX、浏览器及构建进程应用 macOS sandbox 的 outbound 限制，仅允许 localhost；PG 仅本地 TCP。未对 sandbox 实施完整对抗性验证，不保证其他进程的系统级隔离。没有业务网络、真实身份、真实点位或真实业务数据。`simple-dev-embedder` 和固定规则 synthetic planner 不是真实模型。
+
+## 实际试跑中失败
+
+首次 PostgreSQL 因私有目录过长造成 Unix socket 超长，随后改为仅监听本地 TCP；[日志](evidence/product-gateway-worker-failure-pg-socket.log)。另一次 NGINX 进程因环境变量 `NGINX` 与其内部继承 socket 变量冲突、守护进程阻塞脚本；改为移除该变量、前台运行并回收。浏览器独立请求上下文无法解析 `admin.localhost`；改为页面内同源 fetch，让 Chrome 的回环域名映射生效，[日志](evidence/product-gateway-worker-failure-dns.log)。游客页面在发布前就已载入 catalog，发布后未重载导致选项断言失败；脚本补真实刷新，[日志](evidence/product-gateway-worker-failure-stale-ui.log)。清空环境后 PostgreSQL 因 locale 启动失败，显式 `LC_ALL=C` 后通过，[日志](evidence/product-gateway-worker-failure-pg-locale.log)。[最终完整运行摘要](evidence/product-gateway-worker-run.log)中的两次 curl 拒绝连接是 API 启动前健康检查重试，最终通过。
+
+## 独立复跑
+
+在 macOS、仓库根目录运行，先将 `FROZEN_SHA` 设为待验源码提交。所有路径必须指向本机预先准备、可信且离线可用的依赖，不使用生产配置，端口 15464、18044、18765、15144、18144 须空闲。`PY` 是具备项目依赖的 Python；`PYDEPS` 可选，为已有 Chroma 等 overlay；`NGINX` 和 `MIME_TYPES` 来自现有本地 NGINX；`NPM_CACHE` 为 npm 缓存根目录。脚本复制缓存后离线安装，不修改输入缓存；构建直接来自指定 SHA。Chrome 可执行路径通过 `CHROME` 传入。需要足够磁盘存放私有缓存副本、构建、数据库和日志。
+
+```sh
+SHA="$FROZEN_SHA" \
+PY=/绝对路径/python3.13 PYDEPS=/绝对路径/只读依赖overlay \
+NGINX=/绝对路径/nginx MIME_TYPES=/绝对路径/mime.types \
+CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
+./docs/final-delivery/evidence/run-product-ui-worker.sh
+```
+
+退出 0 且输出 `GATEWAY WORKER PASS` 才算脚本通过；`PRIVATE_EVIDENCE` 给出各阶段日志。脚本清空继承环境，自动停止其进程和一次性数据库；目录和合成数据保留供检查，需操作者之后在确认路径后清理。运行会加载快照内历史前端素材，只限私有本机，不对外分发。未进行完整视觉检查、真人桌面交互、移动真机、目标 TLS、权限边界全覆盖、真实 AI、真实定位或地图测试。未改业务代码、未提交推送。

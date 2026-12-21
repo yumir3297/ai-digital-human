@@ -30,3 +30,21 @@ pytest 的 skip 摘要包含模块级跳过，不等同全部为收集到的测�
 - 前端：同提交在独立目录使用 V5 缓存副本执行 `npm ci --offline --no-audit --no-fund --strict-peer-deps`、`npm test`、`npm run build`，均退出 0，**310 passed，0 failed，0 skipped**，游客和管理端双站构建成功，均有大 chunk 提示。此提交未合入展示素材限制，产物用于本机验证。[日志](evidence/quality-frontend-integration-e713283.log)
 
 上述是同一集成快照的测试结果。合入后续功能时应在最终冻结 SHA 上再跑上述命令和真实双站流程。
+
+## 供应商变更合入后：全量才触发的测试隔离问题
+
+`0a6a6a3` 第一次全量后端 **9 failed、1440 passed、71 skipped、47 warnings**；相同供应商定向测试此前 129 项通过。单跑就绪用例成功，按 `test_faq_runtime_epoch.py`、`test_faq_runtime_health.py`、`test_startup_degraded.py`、`test_readiness_configuration.py` 的顺序执行时稳定复现同 9 项失败：测试进程遗留的 FAQ 失败标记使断言看到 `faq_reload_failed`。`0006b87` 仅让供应商就绪用例使用健康的、无关的 FAQ 依赖；生产就绪路由及真实 FAQ 降级测试不变。相同复现顺序改后 **57 passed**。[首次集成失败记录](evidence/quality-backend-0a6a6a3-failure.txt)
+
+### `0006b87` 干净归档回归
+
+[运行摘要](evidence/quality-0006b87.txt)：后端 **1449 通过、71 跳过、47 warnings**；前端 **310 通过**，双站构建、DOCX/OCR 流式断言和网关清单通过。两个分别迁移的 PostgreSQL 测试库执行 **53 项 PostgreSQL、34 项 Chroma** 专项，全部通过，集群已停止。另见同 SHA 的[实际 BGE 生命周期](knowledge-index-review.md#集成快照-0006b87-复跑)。这次仍是冻结前快照。前几次运行被外层超时终止，没有计为通过；系统休眠日志至少与其中两次中断重合，用 `caffeinate -di` 的完整运行退出 0。
+
+在仓库根目录用现成 Python 测试环境、离线 npm 缓存和 PostgreSQL 17 执行：
+
+```sh
+/usr/bin/caffeinate -di sh docs/final-delivery/evidence/run-integration-regression.sh \
+  0006b87 "$TEST_PYTHON" "$TEST_PYTHON_DEPS" "$OFFLINE_NPM_CACHE" \
+  "$POSTGRES_BIN_DIR" "$PRIVATE_TEMP_ROOT"
+```
+
+路径变量均应指向本机的绝对路径；脚本创建新归档、缓存副本和数据库。最终复验把 `0006b87` 换为待验源码 SHA，并记录全部退出码和跳过原因。
