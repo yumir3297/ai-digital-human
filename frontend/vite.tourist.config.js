@@ -23,7 +23,15 @@ export default defineConfig(({ command }) => {
   return {
     ...config,
     define: { __APP_VERSION__: JSON.stringify(version), "import.meta.env.VITE_PUBLIC_BUILD_MODE": JSON.stringify(process.env.PUBLIC_BUILD_MODE || "licensed") },
-    plugins: [vue(), offlineServiceWorkerPlugin({
+    plugins: [vue(), {
+      name: "licensed-build-strip-spot-images",
+      transform(code, id) {
+        if ((process.env.PUBLIC_BUILD_MODE || "licensed") !== "internal" && id.endsWith("/src/constants/touristCatalog.js")) {
+          return code.replace(/"\/assets\/slides\/[^\"]+"/g, '""');
+        }
+        return null;
+      },
+    }, offlineServiceWorkerPlugin({
       templatePath: `${frontendRoot}/src/offline/service-worker.js`,
       publicDir: `${frontendRoot}/.public-tourist`,
       distDir: `${frontendRoot}/dist/tourist`,
