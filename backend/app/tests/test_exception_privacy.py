@@ -54,16 +54,18 @@ def test_publication_item_error_uses_same_allowlist():
         revision_id="synthetic-revision", expected_lock_version=1, state="failed", error=marker,
     )
     projection = _to_publication_item(orm_item)
-    assert projection.to_read().error == "Publication failed due to an internal error."
+    assert projection.error == "Publication failed due to an internal error."
     assert orm_item.error == marker  # projection must not dirty or rewrite legacy ORM state
 
 
 def test_publication_rag_error_code_mapping_keeps_product_messages():
-    from app.services.knowledge.publication import _safe_publication_error
+    from app.services.knowledge.publication import safe_publication_error
 
-    assert _safe_publication_error("RAG publication superseded.", error_code="rag_generation_conflict") == "RAG publication superseded."
-    assert _safe_publication_error("RAG generation changed during write.", error_code="rag_generation_conflict") == "RAG publication superseded."
-    assert _safe_publication_error("untrusted message", error_code="rag_generation_conflict") == "Publication failed due to an internal error."
+    assert safe_publication_error("RAG publication superseded.") == "RAG publication superseded."
+    assert safe_publication_error("RAG generation changed during write.") == "RAG generation changed during write."
+    assert safe_publication_error("RAG publication superseded.", error_code="rag_generation_conflict") == "RAG publication superseded."
+    assert safe_publication_error("RAG generation changed during write.", error_code="rag_generation_conflict") == "RAG generation changed during write."
+    assert safe_publication_error("untrusted message", error_code="rag_generation_conflict") == "Publication failed due to an internal error."
 
 
 def test_uvicorn_redacts_before_headers_and_truncates_after_headers(caplog):

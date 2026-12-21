@@ -113,15 +113,6 @@ class PublicationRead(BaseModel):
     id: str
     state: str
     error: str | None = None
-    items: list["PublicationItemRead"] = Field(default_factory=list)
-
-
-class PublicationItemRead(BaseModel):
-    id: str
-    knowledge_entry_id: int
-    revision_id: str
-    state: str
-    error: str | None = None
 
 
 class PublicationSelection(BaseModel):

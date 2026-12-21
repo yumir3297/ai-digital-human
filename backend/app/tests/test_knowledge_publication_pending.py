@@ -225,7 +225,7 @@ def test_only_rag_pending_is_deferred_other_errors_stay_failed(tmp_path):
                 assert failed.lease_owner is None
                 assert failed.lease_until is None
                 if isinstance(error, AppError):
-                    expected_error = "RAG publication superseded." if error.error_code == "rag_generation_conflict" else error.message
+                    expected_error = error.message if error.message == "RAG conflict" else ("RAG publication superseded." if error.error_code == "rag_generation_conflict" else error.message)
                     assert expected_error in (failed.error or "")
                 else:
                     assert failed.error == "Publication failed due to an internal error."

@@ -26,7 +26,7 @@ from app.models.knowledge_workspace import (
     PublicationJob,
     VectorPublicationIntent,
 )
-from app.schemas.knowledge_workspace import PublicationItemRead, PublicationSelection
+from app.schemas.knowledge_workspace import PublicationSelection
 from app.services.data_import.chunker import KnowledgeChunker
 from app.services.rag.embedder import BaseEmbedder
 from app.services.rag.vector_store import BaseVectorStore, MetadataValue, VectorStoreRecord
@@ -55,17 +55,6 @@ class PublicationItemSnapshot:
     expected_lock_version: int
     state: str
     error: str | None
-
-    def to_read(self) -> PublicationItemRead:
-        return PublicationItemRead(
-            id=self.id,
-            knowledge_entry_id=self.knowledge_entry_id,
-            revision_id=self.revision_id,
-            state=self.state,
-            error=self.error,
-        )
-
-
 def _to_publication_item(item: PublicationItem) -> PublicationItemSnapshot:
     return PublicationItemSnapshot(
         id=item.id,
@@ -73,15 +62,11 @@ def _to_publication_item(item: PublicationItem) -> PublicationItemSnapshot:
         revision_id=item.revision_id,
         expected_lock_version=item.expected_lock_version,
         state=item.state,
-        error=_safe_publication_error(item.error),
+        error=safe_publication_error(item.error),
     )
 
 
-def publication_error_for_output(error: str | None, *, error_code: str | None = None) -> str | None:
-    return _safe_publication_error(error, error_code=error_code)
-
-
-def _safe_publication_error(error: str | None, *, error_code: str | None = None) -> str | None:
+def safe_publication_error(error: str | None, *, error_code: str | None = None) -> str | None:
     if error is None:
         return None
     code_messages = {"rag_pending": "RAG publication incomplete; rebuild required."}
@@ -89,8 +74,10 @@ def _safe_publication_error(error: str | None, *, error_code: str | None = None)
         return code_messages[error_code]
     if error_code == "rag_generation_conflict":
         if error in {"RAG conflict", "RAG publication superseded.", "RAG generation changed during write."}:
-            return "RAG publication superseded."
+            return error
         return "Publication failed due to an internal error."
+    if error in {"RAG conflict", "RAG publication superseded.", "RAG generation changed during write."}:
+        return error
     safe_messages = {
         "Publication failed due to an internal error.",
         "The selected draft changed. Reload it before publishing.",
@@ -866,16 +853,8 @@ class KnowledgePublicationService:
         )
         return job, [(_to_publication_item(item), entry, revision) for item, entry, revision in result.all()]
 
-    async def load_publication_items_for_output(self, job_id: str) -> list[PublicationItemSnapshot]:
-        result = await self.session.scalars(
-            select(PublicationItem)
-            .where(PublicationItem.job_id == job_id)
-            .order_by(PublicationItem.knowledge_entry_id)
-        )
-        return [_to_publication_item(item) for item in result.all()]
-
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        message = _safe_publication_error(error.message, error_code=error.error_code) if isinstance(error, AppError) else "Publication failed due to an internal error."
+        message = safe_publication_error(error.message, error_code=error.error_code) if isinstance(error, AppError) else "Publication failed due to an internal error."
         db_now = _database_now_expression(self.session)
         failed = await self.session.execute(
             update(PublicationJob)
@@ -922,7 +901,7 @@ class KnowledgePublicationService:
                 state="queued",
                 lease_owner=None,
                 lease_until=retry_at,
-                error=_safe_publication_error(error.message, error_code=error.error_code),
+                error=safe_publication_error(error.message, error_code=error.error_code),
             )
             .execution_options(synchronize_session=False)
         )
