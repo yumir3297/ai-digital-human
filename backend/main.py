@@ -59,10 +59,14 @@ def configuration_failures(settings) -> list[str]:
     if asr_provider != "stub":
         if asr_provider not in SUPPORTED_ASR_PROVIDERS:
             failures.append("asr_provider_unknown")
-        elif asr_provider == "volcengine" and not settings.volcengine_asr_ready:
-            failures.append("volcengine_asr_api_key_missing")
-        elif not settings.asr_api_key.strip() and asr_provider != "local_sensevoice":
-            failures.append("asr_api_key_missing")
+        elif asr_provider == "volcengine":
+            if not settings.volcengine_asr_ready:
+                failures.append("volcengine_asr_api_key_missing")
+        elif asr_provider == "bailian":
+            if not settings.asr_api_key.strip():
+                failures.append("asr_api_key_missing")
+            elif not settings.bailian_asr_ready:
+                failures.append("bailian_asr_configuration_incomplete")
 
     if tts_provider != "stub":
         if tts_provider not in {"bailian", "volcengine"}:

@@ -1,6 +1,10 @@
 import asyncio
 
+import pytest
+
 from app.core.config import Settings
+from app.services.asr.bailian import BailianASRService
+from app.services.asr.volcengine import VolcengineASRService
 from main import configuration_failures
 
 
@@ -197,3 +201,233 @@ def test_ready_response_does_not_echo_provider_configuration(monkeypatch) -> Non
     assert "asr_provider_unknown" in failures
     assert "tts_provider_unknown" in failures
     assert "vision_provider_unknown" in failures
+
+
+def _volcengine_ready_settings(**overrides) -> Settings:
+    values = {
+        "llm_provider": "stub",
+        "asr_provider": "volcengine",
+        "asr_api_key": "",
+        "tts_provider": "stub",
+        "vision_provider": "stub",
+        "volcengine_asr_api_key": "",
+        "volcengine_asr_app_id": "",
+        "volcengine_asr_access_key": "",
+        "volcengine_tts_api_key": "",
+        "volcengine_tts_app_id": "",
+        "volcengine_tts_access_key": "",
+    }
+    values.update(overrides)
+    return Settings(**values)
+
+
+def _bailian_ready_settings(**overrides) -> Settings:
+    values = {
+        "llm_provider": "stub",
+        "asr_provider": "bailian",
+        "asr_api_key": "test-bailian-key",
+        "asr_model": "fun-asr",
+        "asr_base_url": "https://dashscope.example.com/api/v1/services/audio/asr/transcription",
+        "asr_task_url": "https://dashscope.example.com/api/v1/tasks",
+        "tts_provider": "stub",
+        "vision_provider": "stub",
+    }
+    values.update(overrides)
+    return Settings(**values)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "ready"),
+    [
+        ({"volcengine_asr_api_key": "dedicated-key"}, True),
+        ({"volcengine_asr_api_key": " dedicated-key "}, True),
+        (
+            {
+                "volcengine_asr_app_id": "legacy-app-id",
+                "volcengine_asr_access_key": "legacy-access-key",
+            },
+            True,
+        ),
+        (
+            {
+                "volcengine_asr_app_id": " legacy-app-id ",
+                "volcengine_asr_access_key": " legacy-access-key ",
+            },
+            True,
+        ),
+        ({"volcengine_tts_api_key": "shared-volcengine-tts-key"}, True),
+        ({"volcengine_tts_api_key": " shared-volcengine-tts-key "}, True),
+        (
+            {
+                "volcengine_tts_app_id": "tts-app-id",
+                "volcengine_tts_access_key": "tts-access-key",
+            },
+            True,
+        ),
+        (
+            {
+                "volcengine_asr_app_id": "asr-app-id",
+                "volcengine_tts_access_key": "shared-access-key",
+            },
+            True,
+        ),
+        ({"asr_api_key": "unrelated-generic-key"}, False),
+        ({"tts_api_key": "unrelated-bailian-tts-key"}, False),
+        ({"volcengine_asr_api_key": "   ", "volcengine_tts_api_key": "\t"}, False),
+        (
+            {
+                "volcengine_asr_app_id": "   ",
+                "volcengine_asr_access_key": "  ",
+                "asr_api_key": "unrelated-generic-key",
+            },
+            False,
+        ),
+        (
+            {
+                "volcengine_asr_api_key": "dedicated-key",
+                "volcengine_asr_resource_id": "   ",
+            },
+            False,
+        ),
+        (
+            {
+                "volcengine_asr_api_key": "dedicated-key",
+                "volcengine_asr_ws_url": "   ",
+            },
+            False,
+        ),
+    ],
+)
+def test_volcengine_readiness_matches_adapter_credentials(overrides, ready) -> None:
+    settings = _volcengine_ready_settings(**overrides)
+    failures = configuration_failures(settings)
+    adapter = VolcengineASRService(settings)
+
+    assert settings.volcengine_asr_ready is ready
+    assert adapter._is_configured() is ready
+    if ready:
+        assert failures == []
+    else:
+        assert "volcengine_asr_api_key_missing" in failures
+        assert "asr_api_key_missing" not in failures
+
+
+def test_volcengine_adapter_keeps_explicit_override_precedence_and_strips() -> None:
+    settings = _volcengine_ready_settings(volcengine_asr_api_key="settings-key")
+
+    with_key = VolcengineASRService(settings, api_key=" override-key ")
+    assert with_key._is_configured() is True
+    assert with_key._build_headers()["X-Api-Key"] == "override-key"
+
+    whitespace_override = VolcengineASRService(settings, api_key="   ")
+    assert whitespace_override._is_configured() is True
+    assert whitespace_override._build_headers()["X-Api-Key"] == "settings-key"
+
+    unconfigured = VolcengineASRService(
+        _volcengine_ready_settings(), api_key="   ", app_id="  ", access_key=" "
+    )
+    assert unconfigured._is_configured() is False
+
+
+@pytest.mark.parametrize(
+    ("overrides", "ready"),
+    [
+        ({}, True),
+        ({"asr_api_key": "   "}, False),
+        ({"asr_model": "   "}, False),
+        ({"asr_base_url": "   "}, False),
+        ({"asr_task_url": "   "}, False),
+    ],
+)
+def test_bailian_readiness_matches_adapter_configuration(overrides, ready) -> None:
+    settings = _bailian_ready_settings(**overrides)
+    failures = configuration_failures(settings)
+    adapter = BailianASRService(settings)
+
+    assert settings.bailian_asr_ready is ready
+    assert adapter._is_configured() is ready
+    if ready:
+        assert failures == []
+    elif "asr_api_key" in overrides:
+        assert "asr_api_key_missing" in failures
+    else:
+        assert "bailian_asr_configuration_incomplete" in failures
+
+
+def _ready_response(monkeypatch, settings: Settings):
+    import main
+    from httpx import ASGITransport, AsyncClient
+
+    monkeypatch.setattr(main, "get_settings", lambda: settings)
+
+    class Session:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def execute(self, _query):
+            class Result:
+                def scalar_one(self):
+                    return 1
+
+            return Result()
+
+    monkeypatch.setattr(main, "AsyncSessionLocal", Session)
+
+    async def scenario():
+        async with AsyncClient(
+            transport=ASGITransport(app=main.create_app()), base_url="http://test"
+        ) as client:
+            return await client.get("/ready")
+
+    return asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"volcengine_asr_api_key": "dedicated-key"},
+        {
+            "volcengine_asr_app_id": "legacy-app-id",
+            "volcengine_asr_access_key": "legacy-access-key",
+        },
+        {"volcengine_tts_api_key": "shared-volcengine-tts-key"},
+        {
+            "tts_provider": "volcengine",
+            "volcengine_tts_api_key": "shared-volcengine-tts-key",
+        },
+    ],
+)
+def test_ready_endpoint_accepts_volcengine_credentials_without_generic_asr_key(
+    monkeypatch, overrides
+) -> None:
+    settings = _volcengine_ready_settings(**overrides)
+    assert settings.asr_api_key == ""
+
+    response = _ready_response(monkeypatch, settings)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert response.json()["failures"] == []
+
+
+def test_ready_endpoint_rejects_volcengine_with_only_generic_asr_key(monkeypatch) -> None:
+    settings = _volcengine_ready_settings(asr_api_key="unrelated-generic-key")
+
+    response = _ready_response(monkeypatch, settings)
+
+    assert response.status_code == 503
+    assert "volcengine_asr_api_key_missing" in response.json()["failures"]
+
+
+def test_ready_endpoint_requires_complete_bailian_configuration(monkeypatch) -> None:
+    ready = _ready_response(monkeypatch, _bailian_ready_settings())
+    assert ready.status_code == 200
+    assert ready.json()["failures"] == []
+
+    for field in ("asr_api_key", "asr_model", "asr_base_url", "asr_task_url"):
+        incomplete = _ready_response(monkeypatch, _bailian_ready_settings(**{field: "   "}))
+        assert incomplete.status_code == 503
+        assert incomplete.json()["failures"]

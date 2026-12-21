@@ -176,14 +176,7 @@ class BailianASRService(BaseASRService):
         return " ".join(parts).strip()
 
     def _is_configured(self) -> bool:
-        return all(
-            (
-                self.settings.asr_api_key.strip(),
-                self.settings.asr_base_url.strip(),
-                self.settings.asr_task_url.strip(),
-                self.settings.asr_model.strip(),
-            )
-        )
+        return self.settings.bailian_asr_ready
 
     def _unavailable(
         self,

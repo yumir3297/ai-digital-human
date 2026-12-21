@@ -250,6 +250,25 @@ def test_volcengine_asr_can_use_legacy_app_id_and_access_key() -> None:
     assert headers["X-Api-Access-Key"] == "test-access-key"
 
 
+def test_volcengine_asr_strips_credentials_and_rejects_whitespace_only() -> None:
+    padded = asr_settings(
+        volcengine_asr_api_key=" dedicated-key ",
+        volcengine_tts_api_key=" shared-key ",
+    )
+    service = VolcengineASRService(padded)
+    assert service._is_configured() is True
+    assert service._build_headers()["X-Api-Key"] == "dedicated-key"
+
+    whitespace = asr_settings(
+        volcengine_asr_api_key="   ",
+        volcengine_tts_api_key="\t",
+        volcengine_asr_app_id=" ",
+        volcengine_asr_access_key="\n",
+    )
+    assert whitespace.volcengine_asr_ready is False
+    assert VolcengineASRService(whitespace)._is_configured() is False
+
+
 def test_volcengine_asr_resamples_audio_when_wav_is_not_16khz_mono(monkeypatch) -> None:
     service = VolcengineASRService(asr_settings())
     converted = wav_audio(sample_rate=16_000)

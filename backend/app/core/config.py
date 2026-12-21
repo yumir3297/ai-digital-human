@@ -7,6 +7,51 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def _clean_credential(value: str | None) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
+def resolve_volcengine_asr_credentials(
+    settings: Settings,
+    *,
+    api_key: str | None = None,
+    app_id: str | None = None,
+    access_key: str | None = None,
+) -> tuple[str, str, str]:
+    """Resolve Volcengine ASR auth with the same precedence as the adapter."""
+
+    def resolve(*values: str | None) -> str:
+        for value in values:
+            cleaned = _clean_credential(value)
+            if cleaned:
+                return cleaned
+        return ""
+
+    return (
+        resolve(api_key, settings.volcengine_asr_api_key, settings.volcengine_tts_api_key),
+        resolve(app_id, settings.volcengine_asr_app_id, settings.volcengine_tts_app_id),
+        resolve(access_key, settings.volcengine_asr_access_key, settings.volcengine_tts_access_key),
+    )
+
+
+def volcengine_asr_credentials_ready(
+    *,
+    api_key: str | None,
+    app_id: str | None,
+    access_key: str | None,
+    resource_id: str | None,
+    ws_url: str | None,
+) -> bool:
+    api_key = _clean_credential(api_key)
+    app_id = _clean_credential(app_id)
+    access_key = _clean_credential(access_key)
+    return bool(
+        (api_key or (app_id and access_key))
+        and _clean_credential(resource_id)
+        and _clean_credential(ws_url)
+    )
+
+
 class Settings(BaseSettings):
     app_name: str = Field(default="A5 Scenic Guide AI")
     scenic_name: str = Field(default="景区")
@@ -264,15 +309,26 @@ class Settings(BaseSettings):
     @property
     def volcengine_asr_ready(self) -> bool:
         """火山 ASR 凭据/资源是否齐备；可显式配置 ASR auth，或复用已授权的 TTS auth。"""
-        has_api_key = bool(self.volcengine_asr_api_key or self.volcengine_tts_api_key)
-        has_legacy_auth = bool(
-            (self.volcengine_asr_app_id or self.volcengine_tts_app_id)
-            and (self.volcengine_asr_access_key or self.volcengine_tts_access_key)
+        api_key, app_id, access_key = resolve_volcengine_asr_credentials(self)
+        return volcengine_asr_credentials_ready(
+            api_key=api_key,
+            app_id=app_id,
+            access_key=access_key,
+            resource_id=self.volcengine_asr_resource_id,
+            ws_url=self.volcengine_asr_ws_url,
         )
-        return bool(
-            (has_api_key or has_legacy_auth)
-            and self.volcengine_asr_resource_id.strip()
-            and self.volcengine_asr_ws_url.strip()
+
+    @property
+    def bailian_asr_ready(self) -> bool:
+        """百炼 ASR 凭据、模型与提交/轮询地址是否齐备，与 BailianASRService 判定一致。"""
+        return all(
+            value.strip()
+            for value in (
+                self.asr_api_key,
+                self.asr_model,
+                self.asr_base_url,
+                self.asr_task_url,
+            )
         )
 
     @property

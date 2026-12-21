@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from app.core.config import Settings
 from app.services.asr.bailian import BailianASRService
@@ -85,3 +86,15 @@ def test_bailian_asr_reports_unavailable_for_raw_bytes() -> None:
     assert result.confidence_source == "unavailable"
     assert result.needs_confirmation is True
     assert "公网访问" in result.error_message
+
+
+@pytest.mark.parametrize("field", ["asr_api_key", "asr_model", "asr_base_url", "asr_task_url"])
+def test_bailian_asr_configuration_matches_readiness_predicate(field: str) -> None:
+    settings = asr_settings(**{field: "   "})
+    service = BailianASRService(settings)
+
+    assert settings.bailian_asr_ready is False
+    assert service._is_configured() is False
+    result = asyncio.run(service.transcribe("https://public.example.com/audio.webm"))
+    assert result.provider == "bailian_unavailable"
+    assert result.error_message == "百炼 ASR 配置不完整。"

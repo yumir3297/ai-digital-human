@@ -15,7 +15,11 @@ from typing import Any
 
 import websockets
 
-from app.core.config import Settings
+from app.core.config import (
+    Settings,
+    resolve_volcengine_asr_credentials,
+    volcengine_asr_credentials_ready,
+)
 from app.services.asr.base import ASRResult, BaseASRService
 from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
@@ -64,20 +68,11 @@ class VolcengineASRService(BaseASRService):
         self.settings = settings
         # The same new-console key can be reused only when it is authorized for
         # the ASR resource. A dedicated ASR key takes precedence when supplied.
-        self._api_key = (
-            api_key
-            or settings.volcengine_asr_api_key.strip()
-            or settings.volcengine_tts_api_key.strip()
-        )
-        self._app_id = (
-            app_id
-            or settings.volcengine_asr_app_id.strip()
-            or settings.volcengine_tts_app_id.strip()
-        )
-        self._access_key = (
-            access_key
-            or settings.volcengine_asr_access_key.strip()
-            or settings.volcengine_tts_access_key.strip()
+        self._api_key, self._app_id, self._access_key = resolve_volcengine_asr_credentials(
+            settings,
+            api_key=api_key,
+            app_id=app_id,
+            access_key=access_key,
         )
 
     async def transcribe(self, content: bytes | str) -> ASRResult:
@@ -163,12 +158,12 @@ class VolcengineASRService(BaseASRService):
             return wav.getnframes() / wav.getframerate()
 
     def _is_configured(self) -> bool:
-        has_api_key = bool(self._api_key)
-        has_legacy_auth = bool(self._app_id and self._access_key)
-        return bool(
-            (has_api_key or has_legacy_auth)
-            and self.settings.volcengine_asr_resource_id.strip()
-            and self.settings.volcengine_asr_ws_url.strip()
+        return volcengine_asr_credentials_ready(
+            api_key=self._api_key,
+            app_id=self._app_id,
+            access_key=self._access_key,
+            resource_id=self.settings.volcengine_asr_resource_id,
+            ws_url=self.settings.volcengine_asr_ws_url,
         )
 
     def _build_headers(self) -> dict[str, str]:
