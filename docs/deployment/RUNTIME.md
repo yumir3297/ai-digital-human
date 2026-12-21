@@ -108,6 +108,7 @@ python scripts/render_api_policy.py --render-nginx var/nginx/generated \
 
 - `/health` 是进程活性检查；它不证明数据库 schema、知识内容或模型已可用。
 - `/ready` 检查数据库与检索/供应商可用状态，可在空库或模型缺失时返回 503；不能把它当作进程重启策略。
+- `ASR_PROVIDER=bailian` 时，`/ready` 只检查四项内部 ASR 配置及 `ASR_PUBLIC_AUDIO_BASE_URL` 非空（稳定标签 `bailian_asr_public_audio_base_url_missing`），不探测公网可达性，也不代表公开录音模式已获准放行；当前公开录音模式未授权启用，浏览器上传录音仍按既有降级返回不可用，录音存储和公开访问逻辑未改变。
 - API 的 schema head 检查通过 CLI `python -m app.cli.deployment` 显式执行；API 启动不会自动修复 schema。
 
 最终生产验收仍需目标 OS/架构、真实数据库副本、镜像 digest、容量峰值和真实 HTTPS 域名；此文件不代表已部署。

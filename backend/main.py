@@ -67,6 +67,8 @@ def configuration_failures(settings) -> list[str]:
                 failures.append("asr_api_key_missing")
             elif not settings.bailian_asr_ready:
                 failures.append("bailian_asr_configuration_incomplete")
+            elif not settings.bailian_asr_app_ready:
+                failures.append("bailian_asr_public_audio_base_url_missing")
 
     if tts_provider != "stub":
         if tts_provider not in {"bailian", "volcengine"}:

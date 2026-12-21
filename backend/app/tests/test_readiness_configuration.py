@@ -36,6 +36,7 @@ def test_readiness_accepts_valid_cloud_and_local_provider_choices() -> None:
         llm_provider="stub",
         asr_provider="bailian",
         asr_api_key="test-key",
+        asr_public_audio_base_url="https://public.example.com/api/asr/files",
         tts_provider="stub",
         vision_provider="deepseek",
         vision_api_key="test-key",
@@ -229,6 +230,7 @@ def _bailian_ready_settings(**overrides) -> Settings:
         "asr_model": "fun-asr",
         "asr_base_url": "https://dashscope.example.com/api/v1/services/audio/asr/transcription",
         "asr_task_url": "https://dashscope.example.com/api/v1/tasks",
+        "asr_public_audio_base_url": "https://public.example.com/api/asr/files",
         "tts_provider": "stub",
         "vision_provider": "stub",
     }
@@ -354,6 +356,23 @@ def test_bailian_readiness_matches_adapter_configuration(overrides, ready) -> No
         assert "bailian_asr_configuration_incomplete" in failures
 
 
+@pytest.mark.parametrize("public_audio_base_url", ["", "   "])
+def test_bailian_adapter_keeps_four_field_readiness_but_app_requires_public_audio_base(
+    public_audio_base_url: str,
+) -> None:
+    settings = _bailian_ready_settings(
+        asr_public_audio_base_url=public_audio_base_url
+    )
+    adapter = BailianASRService(settings)
+
+    assert settings.bailian_asr_ready is True
+    assert adapter._is_configured() is True
+    assert settings.bailian_asr_app_ready is False
+    assert configuration_failures(settings) == [
+        "bailian_asr_public_audio_base_url_missing"
+    ]
+
+
 def _ready_response(monkeypatch, settings: Settings):
     import main
     from httpx import ASGITransport, AsyncClient
@@ -431,3 +450,45 @@ def test_ready_endpoint_requires_complete_bailian_configuration(monkeypatch) -> 
         incomplete = _ready_response(monkeypatch, _bailian_ready_settings(**{field: "   "}))
         assert incomplete.status_code == 503
         assert incomplete.json()["failures"]
+
+
+def test_ready_endpoint_accepts_synthetic_bailian_configuration_with_fake_dependencies(
+    monkeypatch,
+) -> None:
+    settings = _bailian_ready_settings()
+
+    response = _ready_response(monkeypatch, settings)
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "failures": []}
+
+
+@pytest.mark.parametrize("public_audio_base_url", ["", "   "])
+def test_ready_endpoint_rejects_bailian_without_public_audio_base_url(
+    monkeypatch, public_audio_base_url: str
+) -> None:
+    settings = _bailian_ready_settings(
+        asr_public_audio_base_url=public_audio_base_url
+    )
+
+    response = _ready_response(monkeypatch, settings)
+
+    assert response.status_code == 503
+    assert response.json()["failures"] == [
+        "bailian_asr_public_audio_base_url_missing"
+    ]
+
+
+def test_ready_endpoint_explicit_stub_unaffected_without_public_audio_base(monkeypatch) -> None:
+    settings = Settings(
+        llm_provider="stub",
+        asr_provider="stub",
+        tts_provider="stub",
+        vision_provider="stub",
+        asr_public_audio_base_url="",
+    )
+
+    assert configuration_failures(settings) == []
+    response = _ready_response(monkeypatch, settings)
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "failures": []}

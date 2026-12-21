@@ -332,6 +332,11 @@ class Settings(BaseSettings):
         )
 
     @property
+    def bailian_asr_app_ready(self) -> bool:
+        """百炼 ASR 应用级就绪：浏览器录音还需要配置公开音频基础地址。"""
+        return self.bailian_asr_ready and bool(self.asr_public_audio_base_url.strip())
+
+    @property
     def tts_ready(self) -> bool:
         """按 tts_provider 判断对应凭据是否齐备，作为是否启用真实 TTS 的统一开关。"""
         if self.tts_provider == "volcengine":
