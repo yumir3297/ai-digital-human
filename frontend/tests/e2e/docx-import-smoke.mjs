@@ -85,7 +85,10 @@ try {
   }
   const chat = await page.request.post(`${touristUrl}/api/chat/stream`, { data: { query: '合成导入景点是什么？', session_id: 'synthetic-docx-check', text_only: true }, timeout: 30000 });
   assert.ok(chat.ok());
+  assert.match(chat.headers()['content-type'] || '', /^text\/event-stream\b/i, 'visitor response must be SSE');
   const body = await chat.text();
+  assert.match(body, /(?:^|\n)event: done\r?\n/, 'visitor SSE must terminate with done');
+  assert.doesNotMatch(body, /(?:^|\n)event: error\r?\n/, 'visitor SSE must not contain an error event');
   assert.ok(!body.includes(entry.draft_revision_id), 'unpublished revision must not appear in visitor stream');
   if (savedDraftId) assert.ok(!body.includes(savedDraftId), 'saved candidate draft must not appear in visitor stream');
   console.log('PASS: DOCX browser upload creates source-linked unpublished draft; visitor stream excludes its revision');

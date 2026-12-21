@@ -44,6 +44,10 @@ try {
   assert.deepEqual(await readFile(await download.path()), await readFile(process.env.DEMO_SCAN_PATH));
   const chat = await page.request.post('http://127.0.0.1:8000/api/chat/stream', { data: { query: '合成景点资料是什么？', session_id: 'synthetic-ocr-check', text_only: true } });
   assert.ok(chat.ok());
-  assert.ok(!(await chat.text()).includes(entry.draft_revision_id));
+  assert.match(chat.headers()['content-type'] || '', /^text\/event-stream\b/i, 'visitor response must be SSE');
+  const stream = await chat.text();
+  assert.match(stream, /(?:^|\n)event: done\r?\n/, 'visitor SSE must terminate with done');
+  assert.doesNotMatch(stream, /(?:^|\n)event: error\r?\n/, 'visitor SSE must not contain an error event');
+  assert.ok(!stream.includes(entry.draft_revision_id));
   console.log('PASS: Chinese OCR creates an unpublished draft and downloaded source matches upload');
 } finally { await browser.close(); }
