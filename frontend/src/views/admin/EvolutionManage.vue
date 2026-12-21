@@ -21,10 +21,11 @@
 
     <section class="panel policy-panel" v-if="overview.policy">
       <div>
-        <p class="eyebrow dark">ACTIVE POLICY</p>
-        <h2>当前实际生效基线 v{{ overview.policy.version }}</h2>
-        <p>知识 epoch {{ overview.policy.knowledge_epoch }} · 索引 generation {{ overview.policy.index_generation }}</p>
-        <p>以下规则是运行时实际读取的基线；候选 proposal 与旧候选版本号只是记录元数据，不代表已生效。</p>
+        <p class="eyebrow dark">POLICY SNAPSHOT / RUNTIME</p>
+        <h2>策略行记录快照 v{{ overview.policy.version }}</h2>
+        <p>策略行元数据：candidate {{ overview.policy.candidate_id || "无" }} · epoch {{ overview.policy.knowledge_epoch }} · generation {{ overview.policy.index_generation }}</p>
+        <p>运行时规范化规则（来自 runtime_policy）：{{ JSON.stringify(overview.runtime_policy?.rules || {}) }}</p>
+        <p>上方策略行数值是存储快照；runtime epoch/generation 来自知识状态，不是受管索引代际。候选 base_* 也只是创建时记录。</p>
       </div>
       <el-tag type="warning">历史运行策略兼容保留；新策略审批、发布与回滚已关闭</el-tag>
     </section>
@@ -44,7 +45,7 @@
         <el-table-column prop="reviewer" label="审核人" width="120" />
         <el-table-column label="操作" min-width="300">
           <template #default="{ row }">
-            <el-button size="small" :loading="busyId === row.id" @click="evaluate(row)" :disabled="row.status === 'published'">回放评测</el-button>
+            <el-button size="small" :loading="busyId === row.id" @click="evaluate(row)" :disabled="['published', 'withdrawn'].includes(row.status) || row.published_at || row.published_epoch != null || row.withdrawn_at">汇总已有样本</el-button>
           </template>
         </el-table-column>
       </el-table>

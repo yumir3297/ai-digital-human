@@ -63,13 +63,35 @@ class DynamicEvolutionService:
         await self.session.refresh(row)
         return row
 
+    async def get_policy_snapshot(self) -> EvolutionPolicy:
+        row = await EvolutionPolicyService(self.session).get_policy_row()
+        if row is not None:
+            return row
+        # A transient view only: callers must not persist this fallback.
+        return EvolutionPolicy(
+            id=0,
+            policy_key="default",
+            version=1,
+            rules_json="{}",
+            knowledge_epoch=1,
+            index_generation=1,
+        )
+
     async def _candidate_is_historical(self, candidate: EvolutionCandidate) -> bool:
         if candidate.status in {"published", "withdrawn"} or candidate.published_at is not None or candidate.published_epoch is not None or candidate.withdrawn_at is not None:
             return True
         release_id = await self.session.scalar(
             select(EvolutionRelease.id).where(EvolutionRelease.candidate_id == candidate.id).limit(1)
         )
-        return release_id is not None
+        if release_id is not None:
+            return True
+        active_reference = await self.session.scalar(
+            select(EvolutionPolicy.id).where(
+                EvolutionPolicy.policy_key == "default",
+                EvolutionPolicy.candidate_id == candidate.id,
+            ).limit(1)
+        )
+        return active_reference is not None
 
     async def list_samples(self, *, limit: int = 50, status: str | None = None) -> list[EvolutionSample]:
         stmt = select(EvolutionSample).order_by(EvolutionSample.created_at.desc(), EvolutionSample.id.desc()).limit(limit)
@@ -110,7 +132,7 @@ class DynamicEvolutionService:
 
         if not groups:
             return []
-        policy = await self.get_policy()
+        policy = await self.get_policy_snapshot()
         created: list[EvolutionCandidate] = []
         for (kind, query_key), grouped in list(groups.items())[:limit]:
             sample_ids = sorted({sample.id for sample in grouped})[:20]
@@ -215,7 +237,8 @@ class DynamicEvolutionService:
         )
 
     async def overview(self) -> dict[str, Any]:
-        policy = await self.get_policy()
+        policy = await self.get_policy_snapshot()
+        runtime_policy = await EvolutionPolicyService(self.session).get_runtime_policy("default")
         counts = {}
         for name, model in (("sample_count", EvolutionSample), ("candidate_count", EvolutionCandidate)):
             counts[name] = int((await self.session.execute(select(func.count()).select_from(model))).scalar_one() or 0)
@@ -246,6 +269,7 @@ class DynamicEvolutionService:
             "negative_feedback_count": int(negative),
             "blind_spot_count": int(blind),
             "policy": policy,
+            "runtime_policy": runtime_policy.to_dict(),
         }
 
     @staticmethod

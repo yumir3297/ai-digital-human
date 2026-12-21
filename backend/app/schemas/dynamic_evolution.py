@@ -104,6 +104,7 @@ class EvolutionOverview(BaseModel):
     negative_feedback_count: int
     blind_spot_count: int
     policy: EvolutionPolicyRead
+    runtime_policy: dict[str, Any] = Field(default_factory=dict)
 
 
 class EvolutionGenerateRequest(BaseModel):

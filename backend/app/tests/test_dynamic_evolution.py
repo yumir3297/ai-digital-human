@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from sqlalchemy import event
 
 from app.api import evolution
 from app.core.deps import get_db_session
@@ -262,6 +263,38 @@ def test_empty_candidate_generation_does_not_create_default_policy() -> None:
     asyncio.run(scenario())
 
 
+def test_overview_and_candidate_generation_do_not_insert_policy() -> None:
+    async def scenario() -> None:
+        engine, session = await open_test_session()
+        statements: list[str] = []
+        @event.listens_for(engine.sync_engine, "before_cursor_execute")
+        def capture(_conn, _cursor, statement, _parameters, _context, _executemany):
+            if statement.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE")):
+                statements.append(statement.strip().upper())
+        try:
+            app = FastAPI()
+            app.include_router(evolution.router, prefix="/api/evolution")
+            app.dependency_overrides[get_db_session] = lambda: session
+            from app.api.auth import require_admin_token
+            app.dependency_overrides[require_admin_token] = lambda: None
+            client = TestClient(app)
+            overview = client.get("/api/evolution/overview")
+            assert overview.status_code == 200
+            empty_response = client.post("/api/evolution/candidates/generate", json={"limit": 20})
+            assert empty_response.status_code == 201 and empty_response.json() == []
+            session.add(EvolutionSample(session_id="hash", raw_query="q", normalized_query="q", signal_type="blind_spot", trigger_codes_json='["no_evidence"]', evidence_json="[]", answer_snapshot="", hit_level="rag_insufficient", guide_runtime_json="{}", retrieval_runtime_json="{}", latency_ms=1, cost_micros=0))
+            await session.commit()
+            response = await asyncio.to_thread(client.post, "/api/evolution/candidates/generate", json={"limit": 20})
+            assert response.status_code == 201 and len(response.json()) == 1
+            assert not any("RAG_EVOLUTION_POLICY" in sql for sql in statements)
+            assert await session.get(EvolutionPolicy, 1) is None
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
 def test_historical_candidates_cannot_be_re_evaluated_or_reviewed() -> None:
     async def scenario() -> None:
         engine, session = await open_test_session()
@@ -286,6 +319,36 @@ def test_historical_candidates_cannot_be_re_evaluated_or_reviewed() -> None:
                         assert getattr(exc, "error_code", None) in {"candidate_not_evaluable", "candidate_not_reviewable"}
                     else:
                         raise AssertionError("historical candidate must be immutable")
+            assert await session.scalar(select(EvolutionEvaluation.id)) is None
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_default_policy_reference_protects_candidate_without_release() -> None:
+    async def scenario() -> None:
+        engine, session = await open_test_session()
+        try:
+            candidate = EvolutionCandidate(id="referenced-candidate", fingerprint="e" * 64, candidate_version="candidate-v1", kind="alias_faq", title="active legacy", proposal_json="{}", source_sample_ids_json="[]", status="draft")
+            policy = EvolutionPolicy(id=1, policy_key="default", version=9, rules_json="{}", candidate_id=candidate.id, knowledge_epoch=3, index_generation=4)
+            session.add_all([candidate, policy])
+            await session.commit()
+            before = (candidate.status, candidate.evaluation_id, candidate.reviewer, policy.candidate_id)
+            service = DynamicEvolutionService(session)
+            for action in (
+                lambda: service.evaluate_candidate(candidate.id),
+                lambda: service.review_candidate(candidate.id, type("Review", (), {"decision": "rejected", "reviewer": "new-reviewer", "note": "new note"})()),
+            ):
+                try:
+                    await action()
+                except Exception as exc:
+                    assert getattr(exc, "error_code", None) in {"candidate_not_evaluable", "candidate_not_reviewable"}
+                else:
+                    raise AssertionError("policy-referenced candidate must remain historical")
+            await session.refresh(candidate)
+            assert (candidate.status, candidate.evaluation_id, candidate.reviewer, policy.candidate_id) == before
             assert await session.scalar(select(EvolutionEvaluation.id)) is None
         finally:
             await session.close()
