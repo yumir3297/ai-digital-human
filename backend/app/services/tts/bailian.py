@@ -3,6 +3,7 @@ import logging
 from typing import Any
 
 import httpx
+from app.core.logging import private_provider_http_logs
 from app.services.qa.stream_events import SSECleanupContext
 
 from app.services.tts.base import BaseTTSService, TTSAudio
@@ -40,9 +41,10 @@ class BailianTTSService(BaseTTSService):
         if budget is not None and budget.enabled:
             raise ProviderBudgetExceeded("Bailian TTS is unsupported under provider budget")
 
-        if self.use_compatible_api:
-            return await self._synthesize_compatible(text)
-        return await self._synthesize_native(text)
+        with private_provider_http_logs():
+            if self.use_compatible_api:
+                return await self._synthesize_compatible(text)
+            return await self._synthesize_native(text)
 
     async def _synthesize_compatible(self, text: str) -> TTSAudio:
         headers = {

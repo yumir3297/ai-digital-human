@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.core.logging import private_provider_http_logs
 from app.services.asr.base import ASRResult, BaseASRService
 from app.services.provider_budget import ProviderBudgetExceeded, get_active_provider_budget
 
@@ -50,12 +51,15 @@ class BailianASRService(BaseASRService):
 
         try:
             client = self._client or self._build_client()
-            async with asyncio.timeout(self.settings.asr_timeout_seconds):
-                task_id = await self._submit_task(client, audio_url)
-                task_payload = await self._poll_task(client, task_id)
-                text = await self._extract_text(client, task_payload)
+            with private_provider_http_logs():
+                async with asyncio.timeout(self.settings.asr_timeout_seconds):
+                    task_id = await self._submit_task(client, audio_url)
+                    task_payload = await self._poll_task(client, task_id)
+                    text = await self._extract_text(client, task_payload)
         except Exception as exc:
             logger.warning("Bailian ASR failed.")
+            if isinstance(exc, httpx.HTTPStatusError):
+                logger.warning("Bailian ASR HTTP failure: status=%s", exc.response.status_code)
             return self._unavailable(
                 self._safe_error_message(exc),
                 started_at=started_at,
