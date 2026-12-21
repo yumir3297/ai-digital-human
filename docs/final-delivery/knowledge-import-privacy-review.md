@@ -1,6 +1,6 @@
 # I8｜知识导入与理解错误独立复验
 
-**`d841927` 暂不合入。** 导入和理解常规失败的新写入、API 对旧 `error` 的投影都已脱敏；但导入 worker 外层仍会记异常原文，启用 OCR 后的四类可操作提示被统一降级，旧 job 的非标准 `stage` 也仍会直出。三个问题在候选及集成叠加版均复现。
+**当前结论：`d841927 → 783e6a8` 可按顺序合入 I8。** 详见下方[续修复验](#续修-783e6a8独立复验)。初审时 `d841927` 单独不通过：导入 worker 外层仍会记异常原文，启用 OCR 后的四类可操作提示被统一降级，旧 job 的非标准 `stage` 也仍会直出。
 
 ## 阻断项（按严重性）
 
@@ -37,3 +37,19 @@
 
 - 本机私有证据：`$TMPDIR/opencode/i8-review.YFmgnD/`（此处 `$TMPDIR` 指系统临时根），`/bin/zsh run-regression.sh`、`/bin/zsh run-probe.sh` 及 `probe.py`；输出为 `{baseline,candidate,integration}-isolated-pytest.txt` 和 `*-verify-probe.txt`。探针断言包含“应复现的缺口”，退出码 0 不表示验收放行。
 - 隔离：实际应用路由/鉴权与 worker 循环，进程内 ASGI，不启动生产 lifespan；每个版本使用全新合成 SQLite、上传目录和干净环境，供应商、OCR 及异常仅用私有替身，macOS sandbox 禁止网络。未检查真实历史库、PostgreSQL 并发/升级、真实供应商或日志采集链，也未运行全量回归。本记录仅对 I8，不替代[全局异常验收](error-privacy-review.md)。
+
+## 续修 `783e6a8`：独立复验
+
+**三个前次阻断均闭合。** 从真实集成 `ca5211a` 分别构造对照 `ca5211a + d841927` 和返修 `ca5211a + d841927 + 783e6a8`，每笔补丁单独检查、按顺序叠加。上面的九文件定向 pytest 在对照上 **82 通过**、返修上 **89 通过**，各一条相同依赖弃用警告。实际 `main:app`（进程内 ASGI、正常登录）和真实 `run_import_worker()` 的独立探针两组执行完成；对照复现原有失败，返修通过验收断言。
+
+| 前次阻断 | 续修证据 |
+| --- | --- |
+| worker 日志泄露 | 真实 worker 从队列选取 job 后，私有 SQLite 触发器在真实领取 `UPDATE` 上拒绝写入，产生含合成标记的 `IntegrityError`；另在队列查询边界注入合成 `RuntimeError`。对照两条日志含标记和 traceback。返修各只记一行：`stage=processing job_id=<该任务 ID> exception_type=IntegrityError` 或 `stage=polling job_id=None exception_type=RuntimeError`，无标记、原异常或 traceback。两组调用仍使用 2 秒退避参数，退避中取消均传播；领取中主动取消不记录故障也不退避。失败领取不改 job 或租约，移除故障后同一 job 正常完成，空队列休眠参数仍为 1 秒。见 [`jobs.py:73–93`](../../backend/app/services/knowledge/jobs.py#L73)。 |
+| OCR 四种提示回归 | 启用 OCR，用扫描解析替身触发项目实际 OCR 分支：不存在的可执行文件、锁忙、私有子进程超时、退出非零。对照均为 `parse_failed`；返修分别返回 `ocr_unavailable`（检查配置或联系管理员）、`ocr_busy`（稍后重试）、`ocr_timeout`（拆分或重试）、`ocr_failed`（人工处理后重试）。batch/job/source-version 持久值与 API 一致，仍为失败且未带出替身 stderr 或异常原文。普通 `needs_ocr` 保留；未知解析异常仍只给 `parse_failed`，新任务 `AppError` 码即使带已知码和冒号后缀也走兜底。见 [`imports.py:61–89`](../../backend/app/services/knowledge/imports.py#L61)。 |
+| 旧 job `stage` 透传 | 用同一旧批次混合成功、处理中和失败 job。详情及 recent（200）、同幂等键创建（202）保留 `drafts_created`、`saving`、`needs_ocr`、`empty_file`、`ocr_timeout`，两种未知值（任意旧码、已知码接冒号和原文）投影为 `failed`，整个响应无标记。逐次快照确认不改 job 的状态、stage、error 或租约。retry（202）只重新排队失败 job、清空其错误；已成功任务和进行中的有效租约不动，新排队任务完成。定向测试也验证旧 owner 不能覆盖已被接管或过期的租约。见 [`knowledge_imports.py:29–38,86–100`](../../backend/app/api/knowledge_imports.py#L29)。 |
+
+正常路径复查：401、404、400、422 与上传校验码仍正常，真实 JSON 导入成功且只形成未发布草稿；理解 POST/GET 成功、拒绝无效证据、传输异常与旧错误脱敏均保持。未检查生产数据、真实供应商、PostgreSQL 锁竞态及部署日志链。环境隔离同初审；本轮新加的是 SQLite 真实写入故障和两处取消时序，不等同于目标部署验收。
+
+**合入顺序：** 从已测集成 `ca5211a` 先应用 `d841927ba5ea77f5ebafdf2b36cc5896ae107849`，再应用 `783e6a8b6893476cb52462eb47b7765cfee7909c`，不能只应用一笔。复验时集成后来推进到 `d15a043`，相对 `ca5211a` 的 `backend/`、`data/` 未变。I6 截至 `c155425` 的序列 `b3dc57a → da708f6 → 493aaa0 → 3219bab → c155425` 只在 `jobs.py` 修改发布恢复/发布 worker，I8 则改导入 worker；临时归档上依次验证 I8→I6 与 I6→I8 各补丁均干净应用，最终 `backend/` 逐文件一致。这只是叠加检查，**不放行 I6**。
+
+精简命令与对照输出见 [I8 续修证据](evidence/i8-783e6a8-retest.txt)。完整本机私有证据保留于系统临时根 `opencode/i8-783e-retest.GXJAPX/`，包括 `run-probe.sh`、`probe.py`、`run-regression.sh`、`{control,fixed}-verify-probe.txt` 和 `*-isolated-pytest.txt`。仅写验收文档和证据；未更改产品、提交或推送。

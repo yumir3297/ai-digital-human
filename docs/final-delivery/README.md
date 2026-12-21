@@ -27,17 +27,17 @@
 | 编号 | 工作分支 / 文件范围 | 完成边界 |
 | --- | --- | --- |
 | I1 / V1 | `delivery/gateway-policy`：路由清单与生成器 | `44bf26e` 通过[独立审查](gateway-review.md)；[本机 NGINX 双站](gateway-local-acceptance.md)通过。运行时路由测试修正已合入 `6099935`、`2731dd3`，定向 5 项及清单检查通过。 |
-| I2 / V2 | `delivery/evolution-gate`：检索演化候选与管理界面 | [独立复验](evolution-review.md)通过 22 次关闭门禁和 18 次历史记录保护；`5c73099` 修正迁移种子说明。overview／有样本生成仍写策略，当前策略展示与实际不符，另有被生效策略引用的旧候选可改，正在返修。 |
+| I2 / V2 | `delivery/evolution-gate`：检索演化候选与管理界面 | [独立复验](evolution-review.md)通过 22 次关闭门禁和 18 次历史记录保护；`75b0f95` 返修预览写策略、实际规则展示及生效候选保护，待同一上下文复验。 |
 | I3 / V4 | `delivery/provider-dispatch`：ASR、视觉的配置派发 | [独立复验](provider-review.md)通过；已合入 `737323a`、`f107a53`、`7a05674`。百炼检查配置是否齐全；真实供应商与公开录音仍未放行。 |
 | I4 / V6 | `delivery/licensed-showcase`：原创导游和静态发布 | [`2a44974` 独立复验](showcase-review.md)确认双站构建、正常发布回滚和本地 2D；存量配置覆盖、Leaflet 通知、数字人管理按钮、口型动画和嵌套清单校验已返修为 `7b3cb30`，待复验。 |
 | I5 / V5 | `delivery/frontend-dependency-fixes`：锁文件及版本约束 | [独立复验](frontend-dependency-review.md)通过，已合入 `80513cf`。干净安装、310 项测试和双站构建通过；生产图审计 0 项，现有 glTF CLI 开发链余 4 项 moderate。 |
-| I6 / V8 | `delivery/public-error-privacy`：错误与旧发布状态 | [`3219bab` 独立复验](error-privacy-review.md)通过流和日志路径；新增 `items` 超出原接口、非失败态旧错误未脱敏、两条 RAG 提示读出被降级，正在返修。 |
+| I6 / V8 | `delivery/public-error-privacy`：错误与旧发布状态 | [`3219bab` 独立复验](error-privacy-review.md)通过流和日志路径；`c155425` 恢复原接口，并返修旧错误全状态投影及两条 RAG 提示，待复验。 |
 | K1 / I7 / V9 | `delivery/managed-index-startup`：发布到检索的索引代际 | [独立复验](knowledge-index-review.md)的 BGE/Chroma 生命周期通过；`4774cb6`、`e713283` 已合入。首次发布走回退，首次向量索引必须显式重建。 |
 | P2 / P3 / V7 | 双站浏览器与脚本 | [实际流程](product-acceptance.md#p2本机真实应用与隔离数据库2026-12-21)：PostgreSQL、合成 DOCX 导入与发布、游客可见及数据库回退问答。[流式断言返修](browser-smoke-review.md)通过独立离线复验，已合入至 `e1e7d4d`。 |
 | P4 | 管理端发布和游客行程确认 | [双 Vite 站点](product-ui-worker-acceptance.md)和 [`0006b87` 构建双站 + NGINX](product-gateway-worker-acceptance.md#0006b87-同-sha-回归)均通过：管理 UI 点击发布，游客读取同一版本；独立工具 worker 处理合成行程，确认后保存并读回。 |
 | D3 / Q3 / R4 | 安装、历史 schema、真实模型对照 | [干净 macOS 安装](deployment-audit.md#d3-复验macos-后端干净安装成功)及导入通过；[W02](postgres-acceptance.md#w02-历史对照复验)四项通过；[固定 BGE/Chroma 对照](research-method-and-evidence.md)已落盘，未观察到重排改善。 |
-| I8 | `i8-error-privacy`：知识导入和理解的错误边界 | [`d841927` 独立复验](knowledge-import-privacy-review.md)确认常规新写入及旧 `error` 读侧脱敏；worker 领取异常、四条 OCR 提示及旧 `stage` 已返修为 `783e6a8`，待复验。 |
-| I9 | 百炼 ASR/TTS 错误边界 | ASR 诊断出站和 TTS 上游原文日志已返修为 `09f7745`，待独立复验。范围仅为错误响应和日志；公开录音和生产出站仍未放行。 |
+| I8 | `i8-error-privacy`：知识导入和理解的错误边界 | [`783e6a8` 独立复验](knowledge-import-privacy-review.md)通过 89 项及 worker、OCR、旧 `stage` 探针；逐笔合入 `f9f5ee4`、`b5451ad`。 |
+| I9 | 百炼 ASR/TTS 错误边界 | [`09f7745` 复验](provider-error-privacy-review.md)通过本地适配器输出检查；HTTP 客户端仍记录完整 URL 和上游原因短语，正在返修。公开录音和生产出站仍未放行。 |
 
 `620705c` 已在集成分支历史中；浏览器双移动视口已确认核心地图全屏行为，不重复移植。外网瓦片、手机真机、现场地图信息仍未验收。独立的[创新证据复核](research-review.md)确认当前只支持场景机制说明，没有可用于申报真实用户收益或模型准确率的量化结果。
 
