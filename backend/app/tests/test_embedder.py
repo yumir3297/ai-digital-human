@@ -4,8 +4,7 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
-from app.api import chat as chat_module
-from app.services.rag.embedder import SentenceTransformerEmbedder, SimpleEmbedder
+from app.services.rag.embedder import SentenceTransformerEmbedder, SimpleEmbedder, get_cached_embedder
 
 
 class FakeSentenceTransformer:
@@ -53,21 +52,21 @@ def test_chat_cached_embedder_always_uses_local_files(monkeypatch, tmp_path: Pat
         ) -> None:
             calls.append((model_name, cache_dir, local_files_only))
 
-    monkeypatch.setattr(chat_module, "SentenceTransformerEmbedder", FakeEmbedder)
-    chat_module.get_cached_embedder.cache_clear()
+    monkeypatch.setattr("app.services.rag.embedder.SentenceTransformerEmbedder", FakeEmbedder)
+    get_cached_embedder.cache_clear()
     try:
-        chat_module.get_cached_embedder("offline-model", str(tmp_path))
+        get_cached_embedder("offline-model", str(tmp_path))
     finally:
-        chat_module.get_cached_embedder.cache_clear()
+        get_cached_embedder.cache_clear()
 
     assert calls == [("offline-model", tmp_path, True)]
 
 
 def test_chat_cached_embedder_requires_explicit_simple_demo_name(tmp_path: Path) -> None:
-    chat_module.get_cached_embedder.cache_clear()
+    get_cached_embedder.cache_clear()
     try:
-        embedder = chat_module.get_cached_embedder(SimpleEmbedder.model_name, str(tmp_path))
+        embedder = get_cached_embedder(SimpleEmbedder.model_name, str(tmp_path))
         assert isinstance(embedder, SimpleEmbedder)
         assert len(embedder.embed("演示资料")) == 16
     finally:
-        chat_module.get_cached_embedder.cache_clear()
+        get_cached_embedder.cache_clear()

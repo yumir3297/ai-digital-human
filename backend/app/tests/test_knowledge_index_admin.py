@@ -61,7 +61,7 @@ def _client(tmp_path, monkeypatch, *, fail_build=False, change_knowledge_during_
                                title="标题", category="景点", content="内容", source="资料")]
 
     monkeypatch.setattr(admin.KnowledgeChunkRepository, "list_all", list_chunks)
-    monkeypatch.setattr(index_publication, "SentenceTransformerEmbedder", lambda *_args, **_kwargs: FakeEmbedder())
+    monkeypatch.setattr(index_publication, "get_cached_embedder", lambda *_args, **_kwargs: FakeEmbedder())
     monkeypatch.setattr(index_publication, "ChromaVectorStore", lambda *_args: store)
     monkeypatch.setattr(admin, "ChromaVectorStore", lambda *_args: store)
     app.dependency_overrides[get_db_session] = override_db_session

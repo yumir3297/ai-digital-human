@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol, Sequence
 
@@ -67,3 +68,15 @@ class SentenceTransformerEmbedder:
 
     def embed(self, text: str) -> list[float]:
         return self.embed_texts([text])[0]
+
+
+@lru_cache(maxsize=2)
+def get_cached_embedder(model_name: str, cache_dir: str) -> BaseEmbedder:
+    """Build the configured embedder without fetching uncached model files."""
+    if model_name == SimpleEmbedder.model_name:
+        return SimpleEmbedder()
+    return SentenceTransformerEmbedder(
+        model_name,
+        cache_dir=Path(cache_dir),
+        local_files_only=True,
+    )

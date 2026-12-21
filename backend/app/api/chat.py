@@ -57,7 +57,7 @@ from app.services.rag.bm25_reranker import BM25Reranker
 from app.services.rag.cross_encoder_reranker import CrossEncoderReranker
 from app.services.rag.query_rewriter import QueryRewriter
 from app.services.rag.chroma_retriever import VectorBackedRAGService
-from app.services.rag.embedder import BaseEmbedder, SentenceTransformerEmbedder, SimpleEmbedder
+from app.services.rag.embedder import BaseEmbedder, get_cached_embedder
 from app.services.rag.reranker import Reranker
 from app.services.rag.resilient_reranker import ResilientReranker
 from app.services.rag.retriever import RepositoryBackedRAGService
@@ -82,19 +82,6 @@ logger = logging.getLogger(__name__)
 _cached_llm_service: OpenAICompatibleLLMService | None = None
 _cached_llm_signature: tuple | None = None
 _replay_audio_cache = ReplayAudioCache()
-@lru_cache(maxsize=2)
-def get_cached_embedder(model_name: str, cache_dir: str) -> BaseEmbedder:
-    # The deterministic embedder is an explicit local-demo escape hatch. It
-    # avoids silently treating a synthetic demo as a real model deployment.
-    if model_name == SimpleEmbedder.model_name:
-        return SimpleEmbedder()
-    return SentenceTransformerEmbedder(
-        model_name,
-        cache_dir=Path(cache_dir),
-        local_files_only=True,
-    )
-
-
 @lru_cache(maxsize=2)
 def get_cached_vector_store(persist_dir: str, collection_name: str) -> ChromaVectorStore:
     return ChromaVectorStore(Path(persist_dir), collection_name)

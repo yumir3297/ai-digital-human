@@ -7,7 +7,7 @@ from app.core.exceptions import AppError
 from app.models.knowledge_generation import KnowledgeGeneration
 from app.repositories.knowledge_chunk import KnowledgeChunkRepository
 from app.repositories.knowledge_generation import KnowledgeGenerationRepository
-from app.services.rag.embedder import SentenceTransformerEmbedder
+from app.services.rag.embedder import get_cached_embedder
 from app.services.rag.index_builder import RAGIndexBuilder, RAGIndexBuildReport
 from app.services.rag.vector_store import ChromaVectorStore
 
@@ -18,7 +18,7 @@ async def rebuild_managed_index(session: AsyncSession, settings: Settings) -> RA
     vector_store = ChromaVectorStore(settings.chroma_persist_root, settings.rag_collection_name)
     builder = RAGIndexBuilder(
         KnowledgeChunkRepository(session),
-        SentenceTransformerEmbedder(settings.embedding_model_name, cache_dir=settings.model_cache_root),
+        get_cached_embedder(settings.embedding_model_name, str(settings.model_cache_root)),
         vector_store,
         batch_size=settings.rag_index_batch_size,
     )
