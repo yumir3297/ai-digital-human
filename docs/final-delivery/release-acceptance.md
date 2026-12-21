@@ -6,10 +6,10 @@
 
 | 场景 | 结果与适用范围 |
 | --- | --- |
-| 游客与管理站网关 | [真实本机 NGINX](gateway-local-acceptance.md)：双站分流、管理登录与令牌检查、未知路径拒绝；[`7a05674` 的构建双站和 worker](product-gateway-worker-acceptance.md)亦通过回环浏览器的发布及行程流程。目标 HTTPS、正式端口与限入管理网仍待实测。 |
+| 游客与管理站网关 | [真实本机 NGINX](gateway-local-acceptance.md)：双站分流、管理登录与令牌检查、未知路径拒绝；[`0006b87` 的构建双站和 worker](product-gateway-worker-acceptance.md#0006b87-同-sha-回归)亦通过回环浏览器的发布及行程流程。目标 HTTPS、正式端口与限入管理网仍待实测。 |
 | 游客与工作台 | [真实 API 和浏览器](product-acceptance.md)：合成 DOCX 导入、草稿隔离、游客目录和引用；开发期 embedding、数据库回退和业务 stub。[双站 UI 实测](product-ui-worker-acceptance.md)验证实际点击发布、游客读到同一版本，以及独立 worker 处理合成行程、确认保存后读回。地图覆盖两个移动视口；真实瓦片、定位、音频不在范围。 |
 | 版本与索引 | [PostgreSQL](postgres-acceptance.md)：三个构造起点、W02 历史对照，`e713283` 复跑 PostgreSQL 53 项、Chroma 34 项。本机 [BGE + Chroma](knowledge-index-review.md) 用实际候选和最终证据验证重建、增量发布与撤回，不代表线上数据恢复或检索总体效果。 |
-| 供应商与异常响应 | [配置派发与就绪](provider-review.md)离线复验通过，保持默认 stub；[异常脱敏](error-privacy-review.md)尚有发布阻断。 |
+| 供应商与异常响应 | [配置派发与就绪](provider-review.md)离线复验通过，保持默认 stub；[发布与流式错误](error-privacy-review.md)、[知识导入与理解错误](knowledge-import-privacy-review.md)尚有发布阻断。 |
 | 安装与构建 | [候选前端依赖](frontend-dependency-review.md)及 [macOS 后端](deployment-audit.md)干净安装通过。[集成快照 `0006b87`](quality-baseline.md#0006b87-干净归档回归)后端 1449 通过、71 跳过，前端 310 通过、双站构建成功。目标 Linux 无镜像及平台哈希锁实证。 |
 | 创新 | [独立证据复核](research-review.md)与[逐例实验](research-method-and-evidence.md)支持主体范围、撤回可见性和引用版本机制的说明。固定 BGE 对照未观察到 BM25 改善相关条目排名，且有跨景区结果和无答案题的错例；不申报总体准确率、语义检索提升或游客收益。 |
 

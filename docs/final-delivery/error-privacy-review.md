@@ -51,3 +51,24 @@
 3. **发布后台日志维持通过。** 补偿双故障、心跳、发布 worker、intent 恢复的合成日志无标记、无原 traceback；心跳仍按未知租约状态处理，intent 保持待恢复，心跳及 worker 取消均传播。结论不扩展到真实日志采集或其他子系统。
 
 **pytest：** 相同 11 个定向测试文件，`0006b87 + … + da708f6` 为 **111 通过、2 失败**（RAG 提示断言，以及心跳续租时序用例；后者单独重跑通过）；叠加 `493aaa0` 为 **115 通过**（3 条依赖弃用警告）。`git diff --check da708f6 493aaa0` 通过。上述两个阻断均已独立动态确认。证据在初审同一 `v8-audit.fZJNZH/`：`0006b87-plus-*-pytest.txt`、两协议 `*-http.txt`/`*-keepalive.txt`、`493aaa0-retest493-jobs.txt`、`493aaa0-retest-workers.txt`、`493aaa0-retest493-cancel.txt`。
+
+## 返修 `3219bab`：独立复验（集成基线 `ca5211a`）
+
+**结论：暂不合入。** 内部旧 item 的安全投影已生效，且读操作未改历史行；但三条发布 API 无必要地扩大了响应，两个 RAG 提示在 HTTP 输出层仍被丢弃，非失败态任务的历史 `error` 仍可能原样返回。
+
+### 发布接口与最小披露
+
+- `knowledge_publications.py:14–56`、`schemas/knowledge_workspace.py:112–124`：原 GET、创建/幂等 POST、retry 成功响应只有 `id/state/error`。候选保留这三个字段及原状态码，新增 `items[]`，逐条返回 item ID、知识条目 ID、修订 ID、状态和脱敏错误。实际 HTTP 检查三条入口仍要求管理员；未返回合成内容/标题、知识 metadata、幂等键、期望版本、租约或时间戳。它确实新增了整个历史批次的选稿 ID 关联（特别是 GET 返回调用方未提交过的选稿），不是内容泄露，也不是未授权访问；但对当前交付并无必要。前端 `PublicationStatus.vue:2–13,23` 只使用 job 状态和错误；`_load_job_items()` 的内部安全投影不依赖公开 `items`。建议恢复三条入口的原响应形状，把内部投影留在服务层；如需逐项管理能力，应另立接口需求和最小字段约定。
+- `publication.py:856–875`：真实三条入口的对照 SQL 实测，候选均新增一次按 job ID 查询全部 items。无逐条 N+1；但 GET/幂等 POST 的查询从 1 次变成 2 次，单条合成 item 的 JSON 从 **117 → 292 B**，新建和 retry 从 **75 → 208 B**。retry 本次总语句数因少一次 ORM UPDATE 抵消额外 SELECT，不能据此认为读取是免费的。新增负担随批次大小线性增长（正常创建最多 100 项、未压测生产）；查询还在创建/重试提交之后执行，把额外的失败点放在已发生状态变化的响应路径上。job 与 item 是分开读取的，worker 并发时是否出现跨时点快照未动态验证。
+
+### 历史数据、输出安全与业务文案
+
+- **失败态历史记录通过。** 在隔离 SQLite 预置不同的 job/item 原文标记，用回环 `main:app` 调真实 GET 200、幂等 POST 202（故意提交不同选择，仍返回原 job 和原选稿）。两层输出均为固定通用文案。直接 SQL 再查，两条原始错误完全不变，无读时改写；同一旧 item 走内部 `_load_job_items()` 安全投影也无原文。真实 retry 202 保留原 ID/选稿，把目标 job/item 回到 `queued` 并按既有语义清空目标错误，其他旧行不变；再次 retry 为 409。新建仍 202，缺失为 404。这里未把 retry 的业务性清空误判为脱敏副作用。
+- **非失败态残留（既有，阻断脱敏验收）。** 合成旧 `queued` job 顶层 `error` 含任意旧值时，真实 GET 和幂等 POST 仍逐字返回；该 job 的 item 错误本身已被投影脱敏，DB 原值也未改。`knowledge_publications.py:14–19` 只处理 `failed`，而 `queued` 本来就可带 RAG defer 的诊断字段。未假定真实数据库存在这类异常记录；建议对所有状态的输出同样执行安全投影，留住已知 queued 提示，不按状态信任旧字段。
+- **RAG 映射只写对了一半。** `publication.py:84–106,877–878`：分别注入产品固定 `RAG publication superseded.`，以及从实际 worker 的 `publication_identity()` 路径抛 `RAG generation changed during write.`，两者均在 DB 的 job/item 中规范成 `RAG publication superseded.`。合并可表达索引代际冲突，但失去“写期间发生”的诊断信息；两条原文均无独立操作说明，管理页通用“重试发布”仍在。关键是随后 GET 的 job、items 及内部 item 投影都**再次降级成通用内部失败**：读路径没传 `error_code`，而无 code 的安全文案集合漏掉了规范文案。操作时无法由响应区分 RAG 冲突和未知失败。未知同码、不同文案的合成异常在 DB、内部投影和 HTTP 都安全降级；`rag_pending` 仍排队并保留明确 `rebuild required` 提示。建议确保规范化的已知提示能读写往返，在不放行未知同码原文的前提下保留操作建议，并用真实 GET 断言，而不是只测映射函数。
+
+### 流、取消、日志与证据
+
+- 在 `ca5211a` 上按序叠加 `b3dc57a → da708f6 → 493aaa0 → 3219bab`（`ca5211a` 相比 `0006b87` 无产品代码变化），独立执行相同 11 个定向测试文件：**117 通过**、3 条依赖弃用警告。`git diff --check 493aaa0 3219bab` 通过。
+- 回环真实应用用 `h11`、`httptools` 重跑：流前 500 可用 `request_id` 关联安全日志，已知 HTTP 状态/CORS 表现与上一版一致（异常 500 无 CORS 头仍未变）；正常 SSE 单 `done`，流内业务失败单 `error`，普通流故障只收到已发 chunk 后断开，无二次 500 或假终止块。已完成后台异常仍保留完整响应，两个协议关闭连接并只记录替代异常；无原文/原栈。断连清理保持，直接 ASGI 三阶段取消原样传播。补偿、心跳、发布 worker、intent 恢复的独立合成日志无原文或原 traceback；未发现这些路径回归。
+- 仅使用初审隔离 venv、临时 SQLite/归档、合成凭据、回环及 stub/fake，无真实出站或业务数据。临时证据同目录 `v8-audit.fZJNZH/`：`*-publication3219-wire.txt`（HTTP、SQL、行状态与三个映射对照）、`*-publication3219-wire-logs.txt`、`3219bab-*-stream.txt`、`3219bab-retest*.txt`、`3219bab-pytest.txt`。合入门槛：收回非必要的公开 items、覆盖非失败态旧错误、修复两条 RAG 提示端到端读写，并保留已有通过项。

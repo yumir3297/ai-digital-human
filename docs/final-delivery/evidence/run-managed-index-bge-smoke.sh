@@ -9,19 +9,36 @@ model=${3:?absolute path to the local BGE model}
 pg=${4:?absolute path to the PostgreSQL executables}
 temp=${5:?private temporary directory root}
 smoke="$PWD/docs/final-delivery/evidence/managed-index-bge-smoke.py"
+sha=$(git rev-parse --verify "$revision^{commit}")
+expected_model_hash=354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026
+model_hash=$(shasum -a 256 < "$model/model.safetensors")
+if [ "${model_hash%% *}" != "$expected_model_hash" ]; then
+    printf 'Unexpected BGE weights SHA-256: %s\n' "${model_hash%% *}" >&2
+    exit 1
+fi
 root=$(mktemp -d "$temp/i7-bge.XXXXXX")
 sock=$(mktemp -d /private/tmp/scenic-i7.XXXXXX)
 port=18637
 
+pg_started=no
+cleanup() {
+    if [ "$pg_started" = yes ]; then
+        "$pg/pg_ctl" -D "$root/db" -m fast -w stop
+    fi
+    rmdir "$sock"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 mkdir "$root/home" "$root/chroma" "$root/src"
-git archive "$revision" backend > "$root/backend.tar"
+git archive "$sha" backend > "$root/backend.tar"
 tar -xf "$root/backend.tar" -C "$root/src"
 "$pg/initdb" -D "$root/db" -E UTF8 --auth-local=trust --auth-host=scram-sha-256 >/dev/null
-trap '"$pg/pg_ctl" -D "$root/db" -m fast -w stop; rmdir "$sock"' EXIT
 "$pg/pg_ctl" -D "$root/db" -l "$root/server.log" -o "-c listen_addresses='' -k $sock -p $port" -w start
+pg_started=yes
 "$pg/createdb" -h "$sock" -p "$port" guide_test_bge_smoke
-printf 'Source: %s; logs: %s\n' "$(git rev-parse "$revision")" "$root"
-shasum -a 256 "$model/model.safetensors"
+printf 'Source: %s; logs: %s\nBGE weights SHA-256: %s\n' "$sha" "$root" "$expected_model_hash"
 cd "$root/src/backend"
 
 run_clean() {

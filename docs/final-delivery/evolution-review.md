@@ -29,3 +29,47 @@
 3. **E1/P2 研究 baseline**不是候选字段、默认配置模板或旧历史分数。如果要代表现行部署，先取得经授权的隔离快照，再在快照上封存实际生效的规范化 `default` 规则（含 version/candidate）、`KnowledgeState` epoch/profile/演化 generation、独立受管索引代际和 active collection、知识 revision/chunk 快照；另外记录模型与回退、查询改写、scope、实际检索后端、有效 `top_k/candidate_k`，关闭答案缓存，并冻结查询集、标注和输出预算。`append_subject` 同时可能改写 normalized query 和加主体 scope（`policy.py:81–97,117–154`）；后者可切到 repository fallback（`chroma_retriever.py:119–130`），不能把这个开关的总效果归因给单一机制。`reranker_mode` 和 `chunk_profile` 也不能仅凭规则名推断已执行：`chat.py:264–268` 仅在 RAG 对象原本有 `reranker_mode` 属性时设置它，当前向量/仓库实现不由该字段驱动；标准重建链路没有 profile 参数。按 `research-method-and-evidence.md:49–51,104–110` 和 `research-review.md:42`，缺授权标注、同一有效索引或真实组件时只验功能，不报告召回、支持率、收益或真实消融；不要使用 evaluator 代理值计分。
 
 **未验证与剩余风险**：未连接业务、未查看真实数据和配置、未执行真实 embedding/reranker/provider、未跑生产 PostgreSQL 迁移或双进程切换、浏览器权限与显示仅源码断言，未重复整个应用的 SSE/E2E 或重跑全量套件。目标包清洁性、真实模型与数据效果均不在本次通过范围。未改产品代码或发布评论。
+
+## 续修复验：`f50a06c6ebe0fc5fc7e7bb39c00236cdc33a47bf`
+
+**结论：不建议按完整 I2 合入 `f50a06c`，迁移说明续修 `5c73099` 也未解除代码阻断。** 历史终态保护已覆盖本轮要求的状态、时间、epoch 和 release 证据；原门禁与普通知识发布/重建保持。仍需修掉空策略 GET/有效样本生成的策略 DML，以及把存储快照误标为“当前实际生效基线”的界面/API，才可签收。存量策略继续执行属兼容行为，不要求修改迁移或删除正常种子；干净包按本节修正后的条件核验。`5c73099` 相对被测提交仅改 `docs/evolution-preview-freeze.md`，本节分别评价两版文档。
+
+### 阻断与已关闭项
+
+| 优先级 | 源码位置（`f50a06c`） | 实证与合入条件 |
+| --- | --- | --- |
+| **P2 · 阻断：空策略路径仍写运行策略** | `backend/app/services/evolution/service.py:42–64,101–114,217–218`；`backend/app/api/evolution.py:136–139,152–158` | 三个互不污染的无策略私有库：有效认证 `GET /overview` → 200、**1 条策略 INSERT**；空样本 `POST /candidates/generate` → 201 `[]`、**0 条策略 DML**；有一条 `no_evidence` 样本的生成 → 201、一条候选且 **1 条策略 INSERT**。两条 INSERT 均已提交并从独立连接读到。`f50a06c` 只对无分组早退，没有去掉共有 helper 的 `add/commit/refresh`。必须让缺行时读取无持久化副作用：GET 零写；空生成零写；有样本生成只写候选，不碰策略、epoch 或索引。测试应分别覆盖这些入口，不能只测空生成。 |
+| **P2 · 阻断：实际生效与历史元数据没有分开** | `backend/app/api/evolution.py:38–47,136–139`；`backend/app/services/evolution/service.py:42–45,135–137`；`backend/app/services/evolution/policy.py:170–199`；`frontend/src/views/admin/EvolutionManage.vue:22–29,44–47,53–55` | 合成旧策略 v9：overview 展示存储 epoch/generation `3/4`、`current`，连一个 runtime 不支持的原始字段也原样返回；真正 runtime 是 `12/18`、`balanced` 且忽略该字段。候选 `base_*` 仍抄 `3/4`；两条观测实际来自 epoch 10、11。界面本次反而把原快照改名为“当前实际生效基线”，并把下方内容称为实际规则。候选元数据可保留为快照，但不能冒充实际运行；应分栏/分字段展示，或至少标明 overview 是存储快照并提供明确的只读 runtime 核验入口。`KnowledgeState.index_generation` 也不是受管索引代际。样本区“非候选回放”表述已改善，按钮仍叫“回放评测”。 |
+| **P2 · 已证实的额外不一致：只被生效策略引用的候选** | `backend/app/services/evolution/service.py:66–72,147–161,165–193`；`backend/app/services/evolution/policy.py:189–198` | 指定的六类历史候选测试通过，见下。另用 `default.candidate_id` 指向一个仍为 `draft`、无时间/epoch、无 release 的合成候选：`evaluate` 和 reject 均 200，覆盖 evaluation 指针和 reviewer，实际策略依然引用该候选。这个组合仅在存量数据不一致时出现，未声称正常发布会产生；不绕过 publish，但与“运行中的历史候选仅留报表”不符。若要对任意存量不一致声明历史只读，应保护此类关联，或通过可执行的预检拒绝该状态。 |
+| **P1 · 干净包条件：保留兼容不等于已经冻结** | `backend/app/services/evolution/policy.py:170–199`；`backend/app/api/chat.py:234–268`；`backend/alembic/versions/e7d4a8b1c2f3_add_dynamic_evolution_rag.py:102–115` | 再次实际构建聊天 pipeline：存量 v9 自动改写“原词”为“甲景点 改写词”、生成主体 scope，使用 `top_k=8/candidate_k=33`（配置中的候选数是 37）；关闭演化门禁及普通发布/重建后也不变。正常迁移种子不是这样的存量规则，具体核验见下。没有证据表明目标包带非默认策略；也不凭合成库签目标包的清洁性。 |
+
+### 路由与保全复验
+
+- 未新增、删除或改路由注册；服务改动影响既有 `GET /api/evolution/overview`、`POST /api/evolution/candidates/generate`、`POST /api/evolution/candidates/{id}/review`、`POST /api/evolution/candidates/{id}/evaluate`。另查 `GET /api/evolution/{samples,candidates,releases}` 均 200；正常草稿新观测仍为 `optimized: null`、`passed: false`、`validated: false`，允许 reject，reject 后重评为 409。
+- **历史保护：18 次 HTTP 409。** 六种独立标记：`published`、`withdrawn`、只有 `published_at`、只有 `published_epoch`、只有 `withdrawn_at`、`draft` 但关联已回滚 release。每类尝试 `evaluate`、approve 和 reject（带不同 reviewer/note）；分别得到 `candidate_not_evaluable`、`candidate_not_reviewable`、`candidate_not_reviewable`。无 SQL DML；逐行比对候选、旧 evaluation、release、策略、知识状态和缓存，全字段不变，实际本地索引指针也不变。此结论不包含上表额外的“仅策略引用”反例。
+- **原矩阵：22 次 HTTP 409，无 DML。** 原七种候选 approve/publish、四条候选/回滚 release、四种伪 rebuild 请求均保持；候选、旧 evaluation、release、策略、知识状态/代际、缓存快照及实际本地 Chroma active/pending、collection 名称和记录数均不变。
+- **普通路径：** `POST /api/knowledge-publications/` 202，真实发布服务执行后 `GET /api/knowledge-publications/{job_id}` 为 `succeeded`，revision 切换、epoch `12→13`，演化 generation/profile 不变。标准 `POST /api/admin/build-rag-index` 200，实际本地 Chroma 激活新 collection 并收录一条合成 chunk；`GET /api/admin/knowledge-index-status` 得 `4/4, current=true`。确定性 embedding，测试直接驱动正式发布服务，不是后台 worker 调度验证。
+- **定向回归：46 passed**（1 条依赖弃用警告），同上轮四个后端文件；`node --test frontend/tests/admin-evolution-route.test.mjs` **1 passed**，`git diff --check 5628f8b..f50a06c` 通过。`test_dynamic_evolution.py:252–263` 只覆盖空样本生成；无法发现 GET 和有样本生成的策略 INSERT。前端仍是源码断言，未做浏览器交互。
+
+### 冻库判定修正：接受正常迁移种子，不删行
+
+用户补充的集成证据：干净 `git archive 0006b87` 加 PostgreSQL migrate 后，BGE 探针断言不存在 `default` 行而失败。独立核验：`0006b87` 与 `f50a06c` 的该迁移文件无差异；`e7d4a8b1c2f3_add_dynamic_evolution_rag.py:108,115` 创建 nullable `candidate_id` 并插入 `(1,'default',1,'{}',1,1)`，没有给 candidate 赋值。本轮在 **`f50a06c` 全新隔离 SQLite 实际迁移到 head `f8a1b2c3d4e5`** 后只读查询，确得 `id=1/default/v1/'{}'/NULL` 一行，候选、评估、release 均零行。复用实际 `EvolutionPolicyService.get_runtime_policy('default')` 得 v1、无 candidate、无别名/改写、`top_k=5/candidate_k=20`、`scope_mode=preserve_explicit`、`reject_cross_scope=true`、`reranker_mode=resilient`、profile `current`；`KnowledgeState` 为 `1/1/current`，受管代际为 `1/0`（**只迁移尚无当前索引**）。未复跑 PostgreSQL/BGE；共享迁移 SQL 和实际 SQLite 结果已独立证实 PG 现象的代码原因。
+
+可执行的核验顺序（对私有目标 DB 快照只读，下列 SQL 已在迁移测试库运行；替换上文 `5628f8b` 的冻库表述）：
+
+```sql
+SELECT version_num FROM alembic_version;
+SELECT id, policy_key, version, rules_json, candidate_id
+FROM rag_evolution_policy ORDER BY id;
+SELECT count(*) FROM rag_evolution_candidates;
+SELECT count(*) FROM rag_evolution_evaluations;
+SELECT count(*) FROM rag_evolution_releases;
+SELECT id, epoch, index_generation, index_profile FROM knowledge_state;
+SELECT id, generation, indexed_generation FROM knowledge_generations;
+```
+
+1. 用目标代码新迁移/导入、不混入旧 dump 或卷。接受可信 `default/v1/{}/NULL` 种子；**核对无非默认策略行、无历史候选/评估/release、无 candidate 关联**。缺种子不是正常迁移结果；不删除种子、不修迁移来通过断言。记录目标 SHA、迁移版本和实际行值。
+2. 读 `EvolutionPolicyService(session).get_runtime_policy('default').to_dict()`，逐项比对规范化规则及独立的 `KnowledgeState`。不要用管理页 overview、候选 `base_*`、旧分数或环境变量替代。正常套件的 `current` profile 与实际索引状态仍须分别核实。
+3. 只在准备交付 vector 路径时要求实际索引有效：正常导入/构建后用标准索引状态确认 `current=true`，核对 `generation=indexed_generation`、active collection 和无 pending，固定 revision/chunk 及模型配置，再跑隔离合成聊天探针，记录实际后端、scope、改写、top-k、候选数与回退。不允许本地缺真实证据时跳过检查并宣称效果。
+
+`f50a06c:docs/evolution-preview-freeze.md:7,11` 两处文案有阻断：声称无策略 GET 不写、并把没有 `default` 行当干净库要求。`5c73099:docs/evolution-preview-freeze.md:7,11` **已更正允许正常迁移种子**，但仍错误声称无策略 overview 不写；也应补齐对额外策略行/历史候选的显式检查。其定向 `pytest` 命令主要走测试建表与注入 session，不能作为迁移或实装索引的证明。以上是报告建议，未修改产品文档、迁移、测试文件或提交。

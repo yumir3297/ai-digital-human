@@ -43,6 +43,7 @@ async def main() -> None:
             policy = pipeline.evolution_policy
             assert policy.version == 1 and policy.candidate_id is None
             assert policy.rules == normalize_runtime_rules(None)
+            assert (policy.top_k(), policy.candidate_k(), policy.chunk_profile()) == (5, 20, "current")
             assert await policies.get_policy_row() is default_row
             print(json.dumps({"phase": "default runtime baseline", "policy": policy.to_dict(),
                               "seeded_default_row": default_row is not None},
@@ -86,9 +87,12 @@ async def main() -> None:
                     state = await index_status()
                     epoch = (await session.get(KnowledgeState, 1)).epoch
                     raw = []
+                    active_index = None
                     if vector:
                         assert not rag.vector_store.pending_path.exists()
                         assert rag.vector_store.is_current(state["indexed_generation"])
+                        active_index = json.loads(rag.vector_store.pointer_path.read_text(encoding="utf-8"))
+                        assert active_index["generation"] == state["indexed_generation"]
                         hits = rag.vector_store.query(rag.embedder.embed(query), top_k=3,
                                                       generation=state["knowledge_generation"])
                         raw = [(hit.metadata["revision_id"], hit.metadata["chunk_id"]) for hit in hits]
@@ -99,7 +103,8 @@ async def main() -> None:
                     if content is not None:
                         assert content in documents[0].content
                     print(json.dumps({"phase": phase, "index": state, "mode": mode,
-                                      "epoch": epoch, "revisions": revisions, "chunks": chunks,
+                                      "active_index": active_index, "epoch": epoch,
+                                      "revisions": revisions, "chunks": chunks,
                                       "raw_chroma": raw},
                                      ensure_ascii=False), flush=True)
                     return state, epoch
