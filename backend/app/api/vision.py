@@ -21,12 +21,41 @@ _cached_vision_service: BaseVisionService | None = None
 _cached_vision_signature: tuple | None = None
 
 ALLOWED_VISION_MIME = frozenset({"image/jpeg", "image/png", "image/webp"})
+SUPPORTED_VISION_PROVIDERS = frozenset({"deepseek"})
+
+
+class UnsupportedVisionService(BaseVisionService):
+    """Explicit configuration failure; never presents itself as a real model."""
+
+    def __init__(self, provider: str) -> None:
+        self.provider_name = provider
+
+    async def analyze(
+        self,
+        content: bytes,
+        *,
+        filename: str | None = None,
+        mime_type: str | None = None,
+        prompt: str | None = None,
+    ) -> VisionResult:
+        return VisionResult(
+            scene_summary="不支持的图片识别 provider。",
+            confidence=0.0,
+            provider="unsupported",
+            raw={
+                "configured_provider": self.provider_name,
+                "filename": filename,
+                "mime_type": mime_type,
+                "error": "unsupported_provider",
+            },
+        )
 
 
 def get_cached_vision_service(settings: Settings) -> BaseVisionService:
     global _cached_vision_service, _cached_vision_signature
+    provider = settings.vision_provider.strip().lower()
     signature = (
-        settings.vision_provider,
+        provider,
         settings.vision_base_url,
         settings.vision_model,
         settings.vision_max_tokens,
@@ -40,10 +69,12 @@ def get_cached_vision_service(settings: Settings) -> BaseVisionService:
     if _cached_vision_service is not None and signature == _cached_vision_signature:
         return _cached_vision_service
 
-    if settings.vision_provider.strip().lower() == "deepseek":
+    if provider == "deepseek":
         _cached_vision_service = DeepSeekVisionService(settings)
-    else:
+    elif provider == "stub":
         _cached_vision_service = StubVisionService()
+    else:
+        _cached_vision_service = UnsupportedVisionService(provider)
     _cached_vision_signature = signature
     return _cached_vision_service
 
@@ -125,6 +156,7 @@ async def analyze_image(
                     mime_type=mime,
                     prompt=question,
                 )
+            result = _ensure_supported_result(result)
             return _to_response(result, question).model_dump()
         finally:
             lease.release()
@@ -140,7 +172,17 @@ async def analyze_image(
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Idempotency key was used for a different request.")
         except IdempotencyCapacityExceeded:
             raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="识别请求过多，请稍后重试。")
-    return _to_response(await _run_vision(content, filename, mime, question, request, settings, vision_service), question)
+    result = _ensure_supported_result(await _run_vision(content, filename, mime, question, request, settings, vision_service))
+    return _to_response(result, question)
+
+
+def _ensure_supported_result(result: VisionResult) -> VisionResult:
+    if result.provider == "unsupported":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="不支持的图片识别 provider。",
+        )
+    return result
 
 
 async def _run_vision(content, filename, mime, question, request, settings, vision_service):

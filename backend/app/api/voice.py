@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from app.core.config import Settings, get_settings
 from app.api.bounded_body import read_bounded_body
 from app.api.capacity import acquire_capacity
-from app.services.asr.base import BaseASRService
+from app.services.asr.base import ASRResult, BaseASRService
 from app.services.asr.stub import StubASRService
 from app.services.idempotency import IdempotencyCapacityExceeded, IdempotencyConflict, idempotency_coordinator
 from app.services.audio_duration import AudioProbeError, AudioProbeUnavailable, probe_audio_duration
@@ -21,23 +21,41 @@ from app.services.provider_budget import provider_budget_scope
 
 router = APIRouter()
 
+SUPPORTED_ASR_PROVIDERS = frozenset({"local_sensevoice", "volcengine", "bailian"})
+
+
+class UnsupportedASRService(BaseASRService):
+    """Explicit configuration failure; never presents itself as a real model."""
+
+    def __init__(self, provider: str) -> None:
+        self.provider_name = provider
+
+    async def transcribe(self, content: bytes | str) -> ASRResult:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="不支持的 ASR provider。",
+        )
+
 
 def get_asr_service(settings: Settings = Depends(get_settings)) -> BaseASRService:
-    if settings.asr_provider == "local_sensevoice":
+    provider = settings.asr_provider.strip().lower()
+    if provider == "local_sensevoice":
         from app.services.asr.local_sensevoice import LocalSenseVoiceASRService
 
         return LocalSenseVoiceASRService(settings=settings)
-    if settings.asr_provider == "volcengine":
+    if provider == "volcengine":
         from app.services.asr.volcengine import VolcengineASRService
 
         return VolcengineASRService(settings=settings)
-    if settings.asr_provider == "bailian":
+    if provider == "bailian":
         if settings.provider_budget_enabled:
             raise HTTPException(status_code=503, detail="预算验收模式下暂不支持百炼 ASR。")
         from app.services.asr.bailian import BailianASRService
 
         return BailianASRService(settings=settings)
-    return StubASRService()
+    if provider == "stub":
+        return StubASRService()
+    return UnsupportedASRService(provider)
 
 
 @router.post("/transcribe")
@@ -76,6 +94,11 @@ async def transcribe_audio(
     async def execute():
         lease = acquire_capacity(request, settings, "asr")
         try:
+            if isinstance(asr_service, UnsupportedASRService):
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="不支持的 ASR provider。",
+                )
             provider_needs_audio = not (
                 getattr(asr_service, "requires_public_audio_url", False)
                 and not settings.asr_public_audio_base_url.strip()

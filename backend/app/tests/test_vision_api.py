@@ -8,10 +8,15 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.api.vision import close_cached_vision_service, get_cached_vision_service, get_vision_service
+from app.api.vision import (
+    UnsupportedVisionService,
+    close_cached_vision_service,
+    get_cached_vision_service,
+    get_vision_service,
+)
 from app.core.config import Settings
 from app.core.deps import get_app_settings
-from app.services.vision import BaseVisionService, VisionResult
+from app.services.vision import BaseVisionService, StubVisionService, VisionResult
 from app.services.vision.deepseek import DeepSeekVisionService
 from app.services.capacity import CapacityLimiter
 from app.services.persistent_budget import initialize_ledger
@@ -301,3 +306,167 @@ def test_vision_over_capacity_returns_clear_busy_status() -> None:
     finally:
         lease.release()
         del app.state.guide_capacity
+
+
+def _close_vision_cache() -> None:
+    asyncio.run(close_cached_vision_service())
+
+
+@pytest.mark.parametrize("provider", ["deepseek", " DeepSeek ", "DEEPSEEK"])
+def test_vision_factory_normalizes_deepseek_provider(provider: str) -> None:
+    _close_vision_cache()
+    settings = Settings(
+        vision_provider=provider,
+        vision_api_key="test-key",
+        vision_base_url="https://api.deepseek.com",
+        vision_model="deepseek-flash",
+    )
+    try:
+        service = get_cached_vision_service(settings)
+        assert isinstance(service, DeepSeekVisionService)
+    finally:
+        _close_vision_cache()
+
+
+@pytest.mark.parametrize("provider", ["stub", " STUB "])
+def test_vision_factory_keeps_explicit_stub_selection(provider: str) -> None:
+    _close_vision_cache()
+    try:
+        service = get_cached_vision_service(Settings(vision_provider=provider))
+        assert isinstance(service, StubVisionService)
+    finally:
+        _close_vision_cache()
+
+
+@pytest.mark.parametrize("provider", ["unknown", " Qwen ", " DeepSeek_Extra "])
+def test_vision_factory_unknown_provider_is_explicit_not_stub(provider: str) -> None:
+    _close_vision_cache()
+    try:
+        service = get_cached_vision_service(Settings(vision_provider=provider))
+        assert isinstance(service, UnsupportedVisionService)
+        result = asyncio.run(service.analyze(b"image"))
+        assert result.provider == "unsupported"
+        assert result.raw["error"] == "unsupported_provider"
+    finally:
+        _close_vision_cache()
+
+
+@pytest.mark.parametrize("idempotent", [False, True])
+def test_unknown_vision_provider_returns_service_unavailable(idempotent: bool) -> None:
+    sentinel = "unknown-vision-<sentinel>"
+    settings = Settings(vision_provider=f" {sentinel} ")
+    previous = app.dependency_overrides.get(get_app_settings)
+    app.dependency_overrides[get_app_settings] = lambda: settings
+    _close_vision_cache()
+    try:
+        headers = {"Content-Type": "image/jpeg"}
+        if idempotent:
+            headers["Idempotency-Key"] = "vision-unknown-provider-key"
+        client = TestClient(app)
+        image = (_IMAGES / "tiny.jpg").read_bytes()
+        response = client.post("/api/vision/analyze", content=image, headers=headers)
+        if idempotent:
+            retry = client.post("/api/vision/analyze", content=image, headers=headers)
+            assert retry.status_code == 503
+            assert retry.json() == response.json()
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_app_settings, None)
+        else:
+            app.dependency_overrides[get_app_settings] = previous
+        _close_vision_cache()
+
+    assert response.status_code == 503
+    assert "不支持的图片识别 provider" in response.json()["detail"]
+    assert sentinel not in response.text
+
+
+def test_unknown_vision_provider_keeps_input_validation_priority() -> None:
+    settings = Settings(vision_provider="unknown")
+    previous = app.dependency_overrides.get(get_app_settings)
+    app.dependency_overrides[get_app_settings] = lambda: settings
+    _close_vision_cache()
+    try:
+        client = TestClient(app)
+        empty = client.post("/api/vision/analyze", content=b"", headers={"Content-Type": "image/jpeg"})
+        gif = client.post(
+            "/api/vision/analyze",
+            content=(_IMAGES / "tiny.jpg").read_bytes(),
+            headers={"Content-Type": "image/gif"},
+        )
+        mismatch = client.post(
+            "/api/vision/analyze",
+            content=(_IMAGES / "tiny.png").read_bytes(),
+            headers={"Content-Type": "image/jpeg"},
+        )
+        truncated = client.post(
+            "/api/vision/analyze",
+            content=(_IMAGES / "tiny.png").read_bytes()[:25],
+            headers={"Content-Type": "image/png"},
+        )
+        oversized = client.post(
+            "/api/vision/analyze",
+            content=b"x" * (5 * 1024 * 1024 + 1),
+            headers={"Content-Type": "image/jpeg"},
+        )
+        valid = client.post(
+            "/api/vision/analyze",
+            content=(_IMAGES / "tiny.jpg").read_bytes(),
+            headers={"Content-Type": "image/jpeg"},
+        )
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_app_settings, None)
+        else:
+            app.dependency_overrides[get_app_settings] = previous
+        _close_vision_cache()
+
+    assert empty.status_code == 400
+    assert gif.status_code == 415
+    assert mismatch.status_code == 415
+    assert truncated.status_code == 400
+    assert oversized.status_code == 413
+    assert valid.status_code == 503
+
+
+def test_stub_vision_normalized_upload_and_idempotency_work_offline() -> None:
+    settings = Settings(vision_provider=" StUb ")
+    previous = app.dependency_overrides.get(get_app_settings)
+    app.dependency_overrides[get_app_settings] = lambda: settings
+    _close_vision_cache()
+    try:
+        client = TestClient(app)
+        image = (_IMAGES / "tiny.jpg").read_bytes()
+        headers = {
+            "Content-Type": "image/jpeg",
+            "Idempotency-Key": "vision-stub-normalized-provider-key",
+        }
+        first = client.post(
+            "/api/vision/analyze",
+            content=image,
+            params={"question": "这是什么"},
+            headers=headers,
+        )
+        retry = client.post(
+            "/api/vision/analyze",
+            content=image,
+            params={"question": "这是什么"},
+            headers=headers,
+        )
+        conflict = client.post(
+            "/api/vision/analyze",
+            content=image,
+            params={"question": "不同问题"},
+            headers=headers,
+        )
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_app_settings, None)
+        else:
+            app.dependency_overrides[get_app_settings] = previous
+        _close_vision_cache()
+
+    assert first.status_code == retry.status_code == 200
+    assert first.json() == retry.json()
+    assert first.json()["provider"] == "stub"
+    assert conflict.status_code == 409
