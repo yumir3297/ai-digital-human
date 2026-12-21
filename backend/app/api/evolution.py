@@ -230,14 +230,18 @@ async def rebuild_evolution_index(
     This endpoint only adds the evolution workspace's profile bookkeeping after
     that publication succeeds.
     """
+    if payload.profile != "current":
+        from app.core.exceptions import AppError
+
+        raise AppError("Only the implemented current index profile can be rebuilt.", error_code="unsupported_index_profile", status_code=409)
     report = await rebuild_managed_index(session, settings)
     state = await session.get(KnowledgeState, 1)
     if state is None:
-        state = KnowledgeState(id=1, epoch=1, index_generation=1, index_profile=payload.profile)
+        state = KnowledgeState(id=1, epoch=1, index_generation=1, index_profile="current")
         session.add(state)
     else:
         state.index_generation = max(state.index_generation + 1, 1)
-        state.index_profile = payload.profile
+        state.index_profile = "current"
     policy = await session.get(EvolutionPolicy, 1)
     if policy is not None:
         rules = _load(policy.rules_json, {})
@@ -245,14 +249,14 @@ async def rebuild_evolution_index(
             rules = {}
         policy.index_generation = state.index_generation
         policy.rules_json = json.dumps(
-            {**rules, "chunk_profile": payload.profile},
+            {**rules, "chunk_profile": "current"},
             ensure_ascii=False,
             separators=(",", ":"),
         )
     await session.commit()
     return {
         "message": "Evolution RAG index rebuilt successfully.",
-        "profile": payload.profile,
+        "profile": "current",
         "index_generation": state.index_generation,
         "report": {
             "total_chunks": report.total_chunks,

@@ -139,12 +139,17 @@ class DynamicEvolutionService:
         candidate = await self.get_candidate(candidate_id)
         if candidate.status in {"published", "withdrawn"}:
             raise AppError("Published or withdrawn candidates cannot be reviewed.", error_code="candidate_not_reviewable", status_code=409)
-        if payload.decision == "approved" and candidate.evaluation_id is None:
+        evaluation = await self.get_evaluation(candidate)
+        if payload.decision == "approved" and (
+            evaluation is None or not evaluation.passed or evaluation.evaluator_version != EVALUATOR_VERSION
+        ):
             raise AppError(
                 "Run the offline evaluation before approving a candidate.",
                 error_code="evaluation_required",
                 status_code=409,
             )
+        if payload.decision == "approved":
+            raise AppError("Candidate evidence is observational only and cannot be approved.", error_code="evaluation_gate_failed", status_code=409)
         candidate.status = payload.decision
         candidate.reviewer = payload.reviewer.strip()[:120]
         candidate.review_note = payload.note.strip() if payload.note else None
@@ -189,7 +194,7 @@ class DynamicEvolutionService:
         evaluation = await self.get_evaluation(candidate)
         if candidate.reviewer is None or candidate.reviewed_at is None or candidate.status != "approved":
             raise AppError("A candidate needs human approval before publication.", error_code="candidate_not_approved", status_code=409)
-        if evaluation is None or not evaluation.passed:
+        if evaluation is None or not evaluation.passed or evaluation.evaluator_version != EVALUATOR_VERSION:
             raise AppError("A passing offline evaluation is required before publication.", error_code="evaluation_gate_failed", status_code=409)
 
         policy = await self.get_policy()

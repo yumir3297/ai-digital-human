@@ -2,13 +2,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import evolution
+from app.core.config import Settings
 from app.core.deps import get_db_session
-from app.models.dynamic_evolution import EvolutionSample
+from app.models.dynamic_evolution import EvolutionCandidate, EvolutionEvaluation, EvolutionSample
 from app.models.knowledge_workspace import KnowledgeState
 from app.services.evolution.evaluator import EvolutionOfflineEvaluator
 from app.services.evolution.policy import EvolutionPolicyService, EvolutionRuntimePolicy, normalize_runtime_rules
@@ -151,7 +153,7 @@ def test_runtime_policy_applies_scope_mode_and_cross_scope_guard() -> None:
     assert unbound == RetrievalScope(category="景点信息", reject_cross_scope=False)
 
 
-def test_evaluator_records_release_gate_metrics() -> None:
+def test_evaluator_reports_observed_statistics_without_claiming_candidate_effect() -> None:
     sample = EvolutionSample(
         session_id="hashed-session",
         raw_query="景点介绍",
@@ -181,11 +183,12 @@ def test_evaluator_records_release_gate_metrics() -> None:
     )
 
     result = EvolutionOfflineEvaluator().evaluate(candidate, [sample])
-    assert result.passed is True
+    assert result.passed is False
     assert result.baseline["recall_quality"] == 0.0
-    assert result.optimized["recall_quality"] == 0.35
-    assert "cache_hit_rate" in result.metrics["delta"]
-    assert "fallback_rate" in result.metrics["delta"]
+    assert result.optimized == result.baseline
+    assert result.baseline["latency_ms"]["count"] == 1
+    assert result.metrics["validated"] is False
+    assert "candidate_behavior_not_executed" in result.metrics["gate"]["reasons"]
 
 
 def test_candidate_review_publish_and_rollback_update_epoch_and_cache() -> None:
@@ -216,27 +219,13 @@ def test_candidate_review_publish_and_rollback_update_epoch_and_cache() -> None:
 
             candidate, evaluation = await service.evaluate_candidate(candidates[0].id)
             assert candidate.status == "evaluated"
-            assert evaluation.passed is True
-            approved = await service.review_candidate(
-                candidate.id,
-                type("Review", (), {"decision": "approved", "reviewer": "operator", "note": "回放通过"})(),
-            )
-            assert approved.status == "approved"
-
-            _, release, policy = await service.publish_candidate(candidate.id)
-            assert release.status == "active"
-            assert policy.version == 2
-            assert policy.knowledge_epoch == 5
-            assert policy.index_generation == 8
-
-            rollback = await service.rollback_release(release.id)
-            assert rollback.release_type == "rollback"
-            assert rollback.status == "active"
-            assert (await service.get_policy()).version == 3
-            state = await session.get(KnowledgeState, 1)
-            assert state is not None
-            assert state.epoch == 6
-            assert state.index_generation == 9
+            assert evaluation.passed is False
+            try:
+                await service.review_candidate(candidate.id, type("Review", (), {"decision": "approved", "reviewer": "operator", "note": ""})())
+            except Exception as exc:
+                assert getattr(exc, "error_code", None) == "evaluation_required"
+            else:
+                raise AssertionError("observational evaluation must not allow approval")
         finally:
             await session.close()
             await engine.dispose()
@@ -312,7 +301,7 @@ def test_candidate_cannot_publish_without_explicit_human_approval() -> None:
             service = DynamicEvolutionService(session)
             candidate = (await service.generate_candidates(limit=1))[0]
             candidate, evaluation = await service.evaluate_candidate(candidate.id)
-            assert evaluation.passed is True
+            assert evaluation.passed is False
 
             try:
                 await service.publish_candidate(candidate.id)
@@ -323,5 +312,72 @@ def test_candidate_cannot_publish_without_explicit_human_approval() -> None:
         finally:
             await session.close()
             await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_historical_passing_evaluation_cannot_approve_or_publish_candidate() -> None:
+    async def scenario() -> None:
+        engine, session = await open_test_session()
+        try:
+            candidate = EvolutionCandidate(
+                id="legacy-candidate", fingerprint="a" * 64, candidate_version="candidate-v1",
+                kind="alias_faq", title="legacy", description="legacy", proposal_json="{}",
+                source_sample_ids_json="[]", base_policy_version=1, base_epoch=1,
+                base_index_generation=1, status="evaluated", evaluation_id="legacy-evaluation",
+            )
+            session.add(candidate)
+            session.add(EvolutionEvaluation(
+                id="legacy-evaluation", candidate_id=candidate.id, evaluator_version="dynamic-evolution-v1",
+                sample_count=1, baseline_json="{}", optimized_json="{}", metrics_json="{}", passed=True,
+            ))
+            await session.commit()
+            service = DynamicEvolutionService(session)
+            try:
+                await service.review_candidate(candidate.id, type("Review", (), {"decision": "approved", "reviewer": "operator", "note": ""})())
+            except Exception as exc:
+                assert getattr(exc, "error_code", None) == "evaluation_required"
+            else:
+                raise AssertionError("legacy passing evaluation must not approve")
+            candidate.status = "approved"
+            candidate.reviewer = "operator"
+            candidate.reviewed_at = datetime.now(UTC)
+            await session.commit()
+            try:
+                await service.publish_candidate(candidate.id)
+            except Exception as exc:
+                assert getattr(exc, "error_code", None) == "evaluation_gate_failed"
+            else:
+                raise AssertionError("legacy passing evaluation must not publish")
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_rebuild_rejects_unimplemented_profile_before_index_work() -> None:
+    async def scenario() -> None:
+        async def no_rebuild(*_args, **_kwargs):
+            raise AssertionError("unsupported profile must fail before index build")
+
+        original = evolution.rebuild_managed_index
+        evolution.rebuild_managed_index = no_rebuild
+        try:
+            engine, session = await open_test_session()
+            try:
+                try:
+                    await evolution.rebuild_evolution_index(
+                        type("Payload", (), {"profile": "balanced"})(), session, Settings()
+                    )
+                except Exception as exc:
+                    assert getattr(exc, "error_code", None) == "unsupported_index_profile"
+                else:
+                    raise AssertionError("unimplemented profile must be rejected")
+            finally:
+                await session.close()
+                await engine.dispose()
+        finally:
+            evolution.rebuild_managed_index = original
 
     asyncio.run(scenario())

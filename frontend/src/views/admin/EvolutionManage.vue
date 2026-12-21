@@ -30,7 +30,7 @@
 
     <section class="panel">
       <div class="section-heading">
-        <div><h2>候选改进</h2><p>必须经过离线 baseline/optimized 回放与人工审核后才能发布。</p></div>
+        <div><h2>候选改进</h2><p>当前仅展示样本统计；候选策略未执行、效果未验证，审批与发布已关闭。</p></div>
         <el-button text @click="load">刷新</el-button>
       </div>
       <el-empty v-if="!candidates.length && !loading" description="暂无候选改进；先生成一次候选。" />
@@ -44,10 +44,7 @@
         <el-table-column label="操作" min-width="300">
           <template #default="{ row }">
             <el-button size="small" :loading="busyId === row.id" @click="evaluate(row)" :disabled="row.status === 'published'">回放评测</el-button>
-            <el-button size="small" type="success" :loading="busyId === row.id" @click="review(row, 'approved')" :disabled="!row.evaluation_id || row.status === 'published'">通过审核</el-button>
             <el-button size="small" type="danger" plain @click="review(row, 'rejected')" :disabled="row.status === 'published'">拒绝</el-button>
-            <el-button v-if="row.kind === 'chunking'" size="small" type="warning" plain :loading="busyId === row.id" @click="rebuildIndex(row)">重建索引</el-button>
-            <el-button size="small" type="primary" @click="publish(row)" :disabled="row.status !== 'approved'">发布</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -103,8 +100,6 @@ import {
   fetchEvolutionReleases,
   fetchEvolutionSamples,
   generateEvolutionCandidates,
-  publishEvolutionCandidate,
-  rebuildEvolutionIndex,
   rollbackEvolutionRelease,
   reviewEvolutionCandidate,
 } from "../../api/admin";
@@ -183,31 +178,6 @@ async function review(candidate, decision) {
     await load();
   } catch (reviewError) {
     error.value = `审核失败：${messageFrom(reviewError)}`;
-  } finally {
-    busyId.value = "";
-  }
-}
-
-async function publish(candidate) {
-  busyId.value = candidate.id;
-  try {
-    await publishEvolutionCandidate(candidate.id);
-    await load();
-  } catch (publishError) {
-    error.value = `发布失败：${messageFrom(publishError)}`;
-  } finally {
-    busyId.value = "";
-  }
-}
-
-async function rebuildIndex(candidate) {
-  const profile = candidate.proposal?.runtime_rules?.chunk_profile || "current";
-  busyId.value = candidate.id;
-  try {
-    await rebuildEvolutionIndex(profile);
-    await load();
-  } catch (rebuildError) {
-    error.value = `索引重建失败：${messageFrom(rebuildError)}`;
   } finally {
     busyId.value = "";
   }

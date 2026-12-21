@@ -8,7 +8,7 @@ from typing import Any
 from app.models.dynamic_evolution import EvolutionCandidate, EvolutionSample
 
 
-EVALUATOR_VERSION = "dynamic-evolution-v1"
+EVALUATOR_VERSION = "dynamic-evolution-observational-v2"
 
 
 def _decode(raw: str | None, fallback: Any) -> Any:
@@ -51,45 +51,19 @@ class EvolutionOfflineEvaluator:
         samples: list[EvolutionSample],
     ) -> EvolutionEvaluationResult:
         baseline_rows = [self._row(sample) for sample in samples]
-        optimized_rows = [self._optimized(row, candidate.kind) for row in baseline_rows]
         baseline = self._aggregate(baseline_rows)
-        optimized = self._aggregate(optimized_rows)
-        reasons: list[str] = []
-        if not samples:
-            reasons.append("no_replay_samples")
-        if optimized["recall_quality"] < baseline["recall_quality"]:
-            reasons.append("recall_regressed")
-        if optimized["source_support_rate"] < baseline["source_support_rate"]:
-            reasons.append("source_support_regressed")
-        if optimized["cross_poi_error_rate"] > baseline["cross_poi_error_rate"]:
-            reasons.append("cross_poi_error_increased")
-        if optimized["latency_ms"]["p95_ms"] > max(baseline["latency_ms"]["p95_ms"] * 1.5, 250.0):
-            reasons.append("latency_budget_exceeded")
-        if optimized["cost_micros"] > max(baseline["cost_micros"] * 1.25, baseline["cost_micros"] + 1000):
-            reasons.append("cost_budget_exceeded")
-        if optimized["fallback_rate"] > baseline["fallback_rate"]:
-            reasons.append("fallback_rate_increased")
+        reasons = ["candidate_behavior_not_executed", "live_or_labelled_validation_required"]
         metrics = {
             "sample_count": len(samples),
-            "delta": {
-                "recall_quality": round(optimized["recall_quality"] - baseline["recall_quality"], 4),
-                "source_support_rate": round(optimized["source_support_rate"] - baseline["source_support_rate"], 4),
-                "cross_poi_error_rate": round(optimized["cross_poi_error_rate"] - baseline["cross_poi_error_rate"], 4),
-                "latency_p95_ms": round(
-                    optimized["latency_ms"]["p95_ms"] - baseline["latency_ms"]["p95_ms"], 2
-                ),
-                "cost_micros": optimized["cost_micros"] - baseline["cost_micros"],
-                "cache_hit_rate": round(optimized["cache_hit_rate"] - baseline["cache_hit_rate"], 4),
-                "fallback_rate": round(optimized["fallback_rate"] - baseline["fallback_rate"], 4),
-            },
             "gate": {"passed": not reasons, "reasons": reasons},
-            "evaluation_mode": "recorded-signal-replay",
+            "evaluation_mode": "observational-sample-summary",
+            "validated": False,
             "limitations": [
-                "未连接真实 provider、线上数据库或景区游客流量；optimized 是策略回放估计。",
-                "发布前仍需人工审核，并建议补充带标注的离线基准集。",
+                "仅统计已记录样本；未执行候选策略，也未测量候选效果。",
+                "缺少真实或带标注对照验证，不能用于候选审批或发布。",
             ],
         }
-        return EvolutionEvaluationResult(baseline, optimized, metrics, not reasons)
+        return EvolutionEvaluationResult(baseline, dict(baseline), metrics, False)
 
     @staticmethod
     def _row(sample: EvolutionSample) -> dict[str, Any]:
@@ -122,28 +96,6 @@ class EvolutionOfflineEvaluator:
             ),
             "no_evidence": not bool(evidence),
         }
-
-    @staticmethod
-    def _optimized(row: dict[str, Any], kind: str) -> dict[str, Any]:
-        optimized = dict(row)
-        improvement = {
-            "alias_faq": 0.35,
-            "query_rewrite": 0.25,
-            "scope_guard": 0.10,
-            "chunking": 0.12,
-            "reranker": 0.15,
-        }.get(kind, 0.05)
-        if row["no_evidence"] and kind in {"alias_faq", "query_rewrite", "reranker", "chunking"}:
-            optimized["recall_quality"] = min(1.0, row["recall_quality"] + improvement)
-            optimized["source_support"] = min(1.0, row["source_support"] + improvement)
-            optimized["fallback"] = max(0.0, row["fallback"] - improvement)
-        if kind == "scope_guard" and row["cross_poi_error"]:
-            optimized["cross_poi_error"] = 0.0
-            optimized["source_support"] = min(1.0, row["source_support"] + 0.1)
-        overhead = {"alias_faq": 1, "query_rewrite": 2, "scope_guard": 1, "chunking": 5, "reranker": 8}.get(kind, 2)
-        optimized["latency_ms"] = row["latency_ms"] + overhead
-        optimized["cost_micros"] = row["cost_micros"]
-        return optimized
 
     @staticmethod
     def _aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
