@@ -1,7 +1,7 @@
 <template>
   <div :class="['avatar-display', `state-${state}`]" aria-label="原创二维数字人导游小灵">
     <div class="avatar-ring">
-      <svg class="avatar-face" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <svg class="avatar-face" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-label="二维说话状态口型节奏为 CSS 模拟，不是语音口型同步">
         <circle class="avatar-head" cx="50" cy="48" r="34" />
         <g class="avatar-eyes">
           <ellipse class="eye" cx="36" cy="44" rx="4.5" ry="5.5" />
@@ -9,10 +9,10 @@
           <circle v-if="state === 'thinking'" class="eye-pupil" cx="36" cy="42" r="2" />
           <circle v-if="state === 'thinking'" class="eye-pupil" cx="64" cy="42" r="2" />
         </g>
-        <g class="avatar-mouth" :class="{ speaking: state === 'speaking' }">
+        <g class="avatar-mouth">
           <path v-if="state === 'happy'" class="mouth happy" d="M36 62 Q50 78 64 62" />
           <path v-else-if="state === 'apology'" class="mouth apology" d="M36 64 Q50 52 64 64" />
-          <path v-else class="mouth neutral" d="M38 62 Q50 68 62 62" />
+          <path v-else :class="['mouth', 'neutral', { speaking: state === 'speaking' }]" d="M38 62 Q50 68 62 62" />
         </g>
         <circle v-if="state === 'speaking' || state === 'happy'" class="cheek blush left" cx="24" cy="54" r="5" />
         <circle v-if="state === 'speaking' || state === 'happy'" class="cheek blush right" cx="76" cy="54" r="5" />
@@ -86,6 +86,8 @@ defineProps({
 
 .mouth.speaking {
   animation: mouthTalk 0.25s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 @keyframes mouthTalk {
@@ -95,6 +97,10 @@ defineProps({
   100% {
     d: path("M34 58 Q50 74 66 58");
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mouth.speaking { animation-duration: 0.6s; }
 }
 
 .cheek.blush {

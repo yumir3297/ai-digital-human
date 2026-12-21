@@ -64,6 +64,15 @@ class StaticReleaseContractTest(unittest.TestCase):
                 static_release._current(web)
             self.assertEqual(old.read_bytes(), b"keep")
 
+    def test_nested_release_json_is_not_exempt_from_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = make_package(root, "candidate", "safe")
+            nested = package / "assets/release.json"
+            nested.write_text("{}")
+            with self.assertRaisesRegex(static_release.ReleaseError, "unmanifested or missing"):
+                static_release._manifest(package)
+
 
 if __name__ == "__main__":
     unittest.main()

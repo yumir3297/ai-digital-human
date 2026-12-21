@@ -16,6 +16,8 @@ test("licensed public staging is strict by default; internal mode retains legacy
   const fixtureRoot = await mkdtemp(resolve(tmpdir(), "guide-public-assets-"));
   try {
     await mkdir(resolve(fixtureRoot, "scripts"));
+    await mkdir(resolve(fixtureRoot, "node_modules/leaflet"), { recursive: true });
+    await copyFile(resolve(root, "node_modules/leaflet/LICENSE"), resolve(fixtureRoot, "node_modules/leaflet/LICENSE"));
     await copyFile(resolve(root, "scripts/prepare-public.mjs"), resolve(fixtureRoot, "scripts/prepare-public.mjs"));
     await symlink(resolve(root, "public"), resolve(fixtureRoot, "public"), "dir");
     const run = (target, mode = "licensed") => {
@@ -28,6 +30,7 @@ test("licensed public staging is strict by default; internal mode retains legacy
       assert.ok(!(await fileExists(resolve(touristStage, file))), `restricted tourist asset leaked: ${file}`);
     }
     for (const file of ["recorder-worklet.js", "favicon.svg", "licensed-landscape.svg", "offline/map/placeholder-scenic-map.svg"]) assert.ok(await fileExists(resolve(touristStage, file)), `missing safe asset ${file}`);
+    assert.ok(await fileExists(resolve(touristStage, "licenses/Leaflet-BSD-2-Clause.txt")));
     for (const file of ["motion-tester.html", "map-tester.html"]) assert.ok(!(await fileExists(resolve(touristStage, file))), `tester leaked: ${file}`);
     run("admin");
     const adminStage = resolve(fixtureRoot, ".public-admin");

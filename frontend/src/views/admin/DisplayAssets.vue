@@ -48,12 +48,12 @@
           <h3>游客端欢迎语</h3>
           <p>首页及导览入口页的欢迎文案，用于建立第一印象。</p>
         </div>
-        <el-button v-if="!welcomeTextEditing" size="small" @click="welcomeTextEditing = true">编辑</el-button>
+        <el-button v-if="!welcomeTextEditing && !licensedBuild" size="small" @click="welcomeTextEditing = true">编辑</el-button>
       </div>
       <div v-if="!welcomeTextEditing" class="welcome-display">
         <p>{{ welcomeTextValue || DEFAULT_WELCOME }}</p>
       </div>
-      <div v-else class="welcome-edit-area">
+      <div v-else-if="!licensedBuild" class="welcome-edit-area">
         <textarea v-model="welcomeTextValue" rows="3" placeholder="请输入游客端欢迎语" class="welcome-textarea"></textarea>
         <div class="welcome-edit-actions">
           <el-button size="small" type="primary" :loading="welcomeTextSaving" @click="handleSaveWelcomeText">保存</el-button>
@@ -68,56 +68,56 @@
           <h3>游客端品牌与主题</h3>
           <p>集中配置游客页品牌、数字人称呼、字体、强调色和风景照片的边缘渐隐效果。</p>
         </div>
-        <el-tag size="small" type="success" effect="plain">游客页即时生效</el-tag>
+        <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "只读：沿用已配置内容" : "游客页即时生效" }}</el-tag>
       </div>
-      <div class="card-body">
+      <div class="card-body" v-loading="!initialized">
         <div class="settings-grid">
-          <label class="settings-field"><span>品牌名称</span><el-input v-model="touristSettings.brand_name" maxlength="40" show-word-limit /></label>
-          <label class="settings-field"><span>首页导览文案</span><el-input v-model="touristSettings.landing_tagline" maxlength="80" /></label>
-          <label class="settings-field"><span>页脚说明（可留空）</span><el-input v-model="touristSettings.footer_text" maxlength="120" /></label>
-          <label class="settings-field"><span>数字人姓名（留空沿用形象配置）</span><el-input v-model="touristSettings.guide_name" maxlength="24" /></label>
-          <label class="settings-field"><span>数字人副标题</span><el-input v-model="touristSettings.guide_subtitle" maxlength="40" /></label>
+          <label class="settings-field"><span>品牌名称</span><el-input v-model="touristSettings.brand_name" maxlength="40" show-word-limit :disabled="licensedBuild" /></label>
+          <label class="settings-field"><span>首页导览文案</span><el-input v-model="touristSettings.landing_tagline" maxlength="80" :disabled="licensedBuild" /></label>
+          <label class="settings-field"><span>页脚说明（可留空）</span><el-input v-model="touristSettings.footer_text" maxlength="120" :disabled="licensedBuild" /></label>
+          <label class="settings-field"><span>数字人姓名（留空沿用形象配置）</span><el-input v-model="touristSettings.guide_name" maxlength="24" :disabled="licensedBuild" /></label>
+          <label class="settings-field"><span>数字人副标题</span><el-input v-model="touristSettings.guide_subtitle" maxlength="40" :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>游客端字体</span>
-            <el-select v-model="touristSettings.font_style">
+            <el-select v-model="touristSettings.font_style" :disabled="licensedBuild">
               <el-option label="文化衬线字体" value="serif" />
               <el-option label="清晰无衬线字体" value="system" />
             </el-select>
           </label>
-          <label class="settings-field settings-color"><span>主题强调色</span><input v-model="touristSettings.primary_color" type="color" /><code>{{ touristSettings.primary_color }}</code></label>
-          <label class="settings-field settings-color"><span>背景渐隐色</span><input v-model="touristSettings.background_tint" type="color" /><code>{{ touristSettings.background_tint }}</code></label>
-          <label class="settings-field settings-range"><span>两侧渐隐宽度 <b>{{ touristSettings.edge_fade_width }}%</b></span><el-slider v-model="touristSettings.edge_fade_width" :min="20" :max="48" /></label>
-          <label class="settings-field settings-range"><span>渐隐深度 <b>{{ Math.round(touristSettings.background_tint_opacity * 100) }}%</b></span><el-slider v-model="touristSettings.background_tint_opacity" :min="0" :max="0.92" :step="0.02" /></label>
-          <label class="settings-field settings-range"><span>边缘模糊 <b>{{ touristSettings.edge_blur }}px</b></span><el-slider v-model="touristSettings.edge_blur" :min="0" :max="36" /></label>
+          <label class="settings-field settings-color"><span>主题强调色</span><input v-model="touristSettings.primary_color" type="color" :disabled="licensedBuild" /><code>{{ touristSettings.primary_color }}</code></label>
+          <label class="settings-field settings-color"><span>背景渐隐色</span><input v-model="touristSettings.background_tint" type="color" :disabled="licensedBuild" /><code>{{ touristSettings.background_tint }}</code></label>
+          <label class="settings-field settings-range"><span>两侧渐隐宽度 <b>{{ touristSettings.edge_fade_width }}%</b></span><el-slider v-model="touristSettings.edge_fade_width" :min="20" :max="48" :disabled="licensedBuild" /></label>
+          <label class="settings-field settings-range"><span>渐隐深度 <b>{{ Math.round(touristSettings.background_tint_opacity * 100) }}%</b></span><el-slider v-model="touristSettings.background_tint_opacity" :min="0" :max="0.92" :step="0.02" :disabled="licensedBuild" /></label>
+          <label class="settings-field settings-range"><span>边缘模糊 <b>{{ touristSettings.edge_blur }}px</b></span><el-slider v-model="touristSettings.edge_blur" :min="0" :max="36" :disabled="licensedBuild" /></label>
         </div>
 
         <div class="module-settings">
-          <div class="module-settings-heading"><strong>游客端功能模块</strong><span>可改名称、启停和显示顺序</span></div>
+        <div class="module-settings-heading"><strong>游客端功能模块</strong><span>{{ licensedBuild ? "分发包只读展示现有配置" : "可改名称、启停和显示顺序" }}</span></div>
           <div v-for="(module, index) in touristSettings.modules" :key="module.id" class="module-setting-row">
-            <el-switch v-model="module.enabled" :aria-label="`启用${module.title}`" />
-            <el-input v-model="module.title" maxlength="24" :aria-label="`${module.title}显示名称`" />
-            <div class="module-order-actions">
+            <el-switch v-model="module.enabled" :disabled="licensedBuild" :aria-label="`启用${module.title}`" />
+            <el-input v-model="module.title" maxlength="24" :disabled="licensedBuild" :aria-label="`${module.title}显示名称`" />
+            <div class="module-order-actions" v-if="!licensedBuild">
               <el-button text :disabled="index === 0" aria-label="上移" @click="moveModule(index, -1)">↑</el-button>
               <el-button text :disabled="index === touristSettings.modules.length - 1" aria-label="下移" @click="moveModule(index, 1)">↓</el-button>
             </div>
           </div>
         </div>
         <div class="module-settings">
-          <div class="module-settings-heading"><strong>服务热线</strong><span>启用前请向景区核实号码；已保存的号码也需定期复核。启用后将显示在游客端。</span></div>
+        <div class="module-settings-heading"><strong>服务热线</strong><span>{{ licensedBuild ? "只读展示；号码及启用状态沿用服务端已保存配置" : "启用前请向景区核实号码；已保存的号码也需定期复核。启用后将显示在游客端。" }}</span></div>
           <div v-for="hotline in touristSettings.hotlines" :key="hotline.id" class="hotline-setting-row">
-            <el-switch v-model="hotline.enabled" :aria-label="`启用${hotline.label}`" />
-            <el-input v-model="hotline.label" maxlength="24" aria-label="服务名称" />
-            <el-input v-model="hotline.number" maxlength="32" aria-label="联系电话" />
+            <el-switch v-model="hotline.enabled" :disabled="licensedBuild" :aria-label="`启用${hotline.label}`" />
+            <el-input v-model="hotline.label" maxlength="24" :disabled="licensedBuild" aria-label="服务名称" />
+            <el-input v-model="hotline.number" maxlength="32" :disabled="licensedBuild" aria-label="联系电话" />
           </div>
         </div>
         <div class="module-settings">
-          <div class="module-settings-heading"><strong>常用提问</strong><span>最多 8 条，会显示在游客端导览区</span></div>
+        <div class="module-settings-heading"><strong>常用提问</strong><span>{{ licensedBuild ? "只读展示服务端已保存配置" : "最多 8 条，会显示在游客端导览区" }}</span></div>
           <div v-for="(question, index) in touristSettings.quick_questions" :key="index" class="quick-question-setting-row">
-            <el-input v-model="touristSettings.quick_questions[index]" maxlength="80" :aria-label="`常用提问 ${index + 1}`" />
-            <el-button text type="danger" aria-label="删除提问" @click="touristSettings.quick_questions.splice(index, 1)">删除</el-button>
+            <el-input v-model="touristSettings.quick_questions[index]" maxlength="80" :disabled="licensedBuild" :aria-label="`常用提问 ${index + 1}`" />
+            <el-button text type="danger" :disabled="licensedBuild" aria-label="删除提问" @click="touristSettings.quick_questions.splice(index, 1)">删除</el-button>
           </div>
-          <el-button v-if="touristSettings.quick_questions.length < 8" text type="primary" @click="touristSettings.quick_questions.push('')">添加常用提问</el-button>
+          <el-button v-if="touristSettings.quick_questions.length < 8" text type="primary" :disabled="licensedBuild" @click="touristSettings.quick_questions.push('')">添加常用提问</el-button>
         </div>
-        <div class="asset-actions settings-actions">
+        <div v-if="!licensedBuild" class="asset-actions settings-actions">
           <el-button type="primary" :loading="settingsSaving" @click="handleSaveTouristSettings">保存游客端设置</el-button>
           <el-button :disabled="settingsSaving" @click="resetTouristSettings">恢复默认并保存</el-button>
         </div>
@@ -275,6 +275,7 @@ const LANDING_STORAGE_KEY = "a5-landing-images-v1";
 const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 
 const initialized = ref(false);
+const settingsLoaded = ref(false);
 const pageLoading = ref(false);
 const lastUpdatedAt = ref("");
 const backgroundInputRef = ref(null);
@@ -442,6 +443,7 @@ async function loadDisplayAssetState() {
     quick_questions: [...(assets?.tourist_settings?.quick_questions || DEFAULT_TOURIST_SETTINGS.quick_questions)],
     hotlines: structuredClone(assets?.tourist_settings?.hotlines || DEFAULT_TOURIST_SETTINGS.hotlines),
   };
+  settingsLoaded.value = true;
 }
 
 function moveModule(index, direction) {
@@ -459,6 +461,7 @@ function resetTouristSettings() {
 }
 
 async function handleSaveTouristSettings() {
+  if (!settingsLoaded.value) { ElMessage.warning("尚未成功读取现有设置，不能保存"); return; }
   if (settingsSaving.value) return;
   settingsSaving.value = true;
   try {
@@ -473,19 +476,16 @@ async function handleSaveTouristSettings() {
 }
 
 async function loadPageData() {
-  if (licensedBuild) {
-    backgroundAsset.value = { asset_url: "", file_name: "", updated_at: "" };
-    loadLandingImages();
-    initialized.value = true;
-    return;
-  }
   pageLoading.value = true;
   try {
+    settingsLoaded.value = false;
     await loadDisplayAssetState();
-    loadLandingImages();
+    if (licensedBuild) backgroundAsset.value = { asset_url: "", file_name: "", updated_at: "" };
+    else loadLandingImages();
     initialized.value = true;
     lastUpdatedAt.value = formatNow();
   } catch (error) {
+    settingsLoaded.value = false;
     ElMessage.error(`配置读取失败：${error?.response?.data?.detail || error.message || "请检查后端服务"}`);
   } finally {
     pageLoading.value = false;

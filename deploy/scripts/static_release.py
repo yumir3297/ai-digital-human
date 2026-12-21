@@ -92,7 +92,7 @@ def _manifest(directory: Path) -> dict:
                 raise ReleaseError(f"unapproved showcase asset reference: {name}")
             if data["app"] == "tourist" and "autonavi.com/appmaptile" in content:
                 raise ReleaseError("unlicensed online map tile endpoint in tourist package")
-    actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file() and p.name != "release.json"}
+    actual = {p.relative_to(directory).as_posix() for p in directory.rglob("*") if p.is_file() and p.relative_to(directory).as_posix() != "release.json"}
     if actual != set(files):
         raise ReleaseError("release contains unmanifested or missing files")
     return data

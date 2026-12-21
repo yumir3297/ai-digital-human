@@ -189,8 +189,11 @@
           </div>
 
           <div class="workbench-actions">
-            <el-button type="primary" size="large" :loading="saving" @click="handleSave">保存数字人配置</el-button>
-            <el-button size="large" :disabled="saving" @click="handleReset">恢复默认</el-button>
+            <template v-if="!licensedBuild">
+              <el-button type="primary" size="large" :loading="saving" @click="handleSave">保存数字人配置</el-button>
+              <el-button size="large" :disabled="saving" @click="handleReset">恢复默认</el-button>
+            </template>
+            <span v-else class="voice-provider-note">分发版只展示内置 2D 形象；服务端角色与音色配置沿用现状，不支持在此编辑。</span>
           </div>
         </div>
       </div>
@@ -365,8 +368,6 @@ async function handleVoicePreview() {
 }
 
 async function loadAvatarConfigs() {
-  if (licensedBuild) { initialized.value = true; return; }
-  if (licensedBuild) { initialized.value = true; return; }
   const configs = await fetchAvatarConfigs();
   presetToConfigId.value = {};
   configs.forEach((cfg) => {

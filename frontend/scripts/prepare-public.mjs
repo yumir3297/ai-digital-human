@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,6 +19,9 @@ if (mode === "internal") {
     await cp(resolve(source, name), resolve(output, name), { recursive: true });
   }
 } else {
+  const leafletLicense = await readFile(resolve(root, "node_modules/leaflet/LICENSE"), "utf8");
+  await mkdir(resolve(output, "licenses"), { recursive: true });
+  await writeFile(resolve(output, "licenses/Leaflet-BSD-2-Clause.txt"), leafletLicense);
   await writeFile(resolve(output, "favicon.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#18352b"/><path d="M12 45 30 18l22 27z" fill="#dce7d7"/></svg>`);
   // Explicitly allowed, authored by this project: a simple local landscape.
   await writeFile(resolve(output, "licensed-landscape.svg"), `

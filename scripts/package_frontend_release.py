@@ -25,6 +25,8 @@ def validate_showcase_dist(app: str, dist: Path) -> None:
     if not manifest_path.is_file():
         raise ValueError("internal-mode build is not packageable")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if app == "tourist" and not (dist / "licenses/Leaflet-BSD-2-Clause.txt").is_file():
+        raise ValueError("tourist showcase must include the Leaflet BSD-2-Clause notice")
     for item in manifest.values():
         for key in ("file", "css", "assets"):
             values = item.get(key, []) if isinstance(item, dict) else []
@@ -98,6 +100,7 @@ def package(app: str, release_id: str, dist: Path, output: Path, source_sha: str
             "build_mode": "licensed-showcase",
             "showcase_verified": True,
             "build_tool": {"name": "Vite", "version": vite_version},
+            "third_party_notices": ([{"name": "Leaflet", "license": "BSD-2-Clause", "path": "licenses/Leaflet-BSD-2-Clause.txt"}] if app == "tourist" else []),
             "required_backend_capabilities": CAPABILITIES[app], "files": files,
         }
         (stage / "release.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
