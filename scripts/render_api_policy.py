@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from check_repo_map import collect_routes  # noqa: E402
+from _api_route_scan import collect_routes  # noqa: E402
 
 OUT = ROOT / "deploy" / "api-surface.json"
 
@@ -22,6 +22,8 @@ def policy_for(route: dict) -> tuple[str, list[str]]:
     handler = route["handler"]
     if file == "main.py":
         return "internal", ["gateway"]
+    if file == "evolution.py":
+        return "admin-token", ["admin"]
     if file == "auth.py":
         return "anonymous", ["admin"]
     if file == "admin.py" or file in {"guide_loop.py", "knowledge.py", "knowledge_imports.py", "knowledge_publications.py"}:

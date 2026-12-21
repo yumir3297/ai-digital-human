@@ -283,6 +283,86 @@
     },
     {
       "method": "GET",
+      "path": "/api/evolution/candidates",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/candidates/generate",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/candidates/{candidate_id}/evaluate",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/candidates/{candidate_id}/publish",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/candidates/{candidate_id}/review",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/index/rebuild",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/overview",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/releases",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/releases/{release_id}/rollback",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/samples",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/guide/bootstrap",
       "boundary": "anonymous",
       "sites": [
@@ -386,8 +466,48 @@
       ]
     },
     {
+      "method": "POST",
+      "path": "/api/knowledge-imports/documents/{document_version_id}/understand",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
       "method": "GET",
       "path": "/api/knowledge-imports/recent",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge-imports/revisions/{revision_id}/evidence-backfill",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge-imports/revisions/{revision_id}/subjects",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/knowledge-imports/understanding/{run_id}",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge-imports/understanding/{run_id}/create-drafts",
       "boundary": "admin-token",
       "sites": [
         "admin"
@@ -476,6 +596,14 @@
     {
       "method": "GET",
       "path": "/api/knowledge/{knowledge_id}/source",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/knowledge/{knowledge_id}/understanding-acceptance",
       "boundary": "admin-token",
       "sites": [
         "admin"
