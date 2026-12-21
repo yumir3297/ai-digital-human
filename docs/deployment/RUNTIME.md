@@ -20,7 +20,7 @@ CASS 情境导览通过 `CASS_ENABLED` 控制，运行模板默认关闭；开�
 ## 本机静态配置检查
 
 ```sh
-cp deploy/runtime.env.example deploy/runtime.env
+(umask 077; cp -n deploy/runtime.env.example deploy/runtime.env)
 # 编辑 deploy/runtime.env：填强随机管理员密码/token secret、数据库 URL 和供应商凭据。
 mkdir -p var/nginx/generated var/www/tourist var/www/admin var/lib/scenic-guide
 python scripts/render_api_policy.py --check
@@ -31,7 +31,9 @@ python scripts/render_api_policy.py --render-nginx var/nginx/generated \
 docker compose --env-file deploy/runtime.env -f deploy/compose.yaml config --quiet
 ```
 
-真实服务器要把 `APP_STATE_ROOT`、`TOURIST_WEB_ROOT`、`ADMIN_WEB_ROOT`、`NGINX_CONFIG_ROOT` 改成该机独立绝对路径；由部署账户创建并设置目录所有权。API 容器以 UID/GID `10001:10001` 访问 app state，静态发布账户需要写各站点 `releases/` 目录。不要把生产路径放到仓库 checkout 或临时目录。
+`deploy/runtime.env` 需要仅部署账号能读取，已有文件请核对权限。此文件已从 Git 和 Docker 构建上下文排除；交付包只包含 `deploy/runtime.env.example`。正式环境应由秘密管理服务保管运行值。
+
+真实服务器要把 `APP_STATE_ROOT`、`TOURIST_WEB_ROOT`、`ADMIN_WEB_ROOT`、`NGINX_CONFIG_ROOT` 改成该机独立绝对路径；由部署账户创建并设置目录所有权。API 容器以 UID/GID `10001:10001` 访问 app state，静态发布账户需要写各站点 `releases/` 目录。不要把生产状态路径放到仓库 checkout 或临时目录。
 
 PostgreSQL 可选 override：
 

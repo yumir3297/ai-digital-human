@@ -3,6 +3,7 @@
 .env.*
 **/.env
 **/.env.*
+deploy/runtime.env
 **/.venv
 **/venv
 **/node_modules

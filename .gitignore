@@ -21,6 +21,7 @@ frontend/.public-admin/
 # =====================
 .env
 *.env.local
+/deploy/runtime.env
 
 # =====================
 # 数据库
