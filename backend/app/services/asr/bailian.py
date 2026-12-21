@@ -55,11 +55,10 @@ class BailianASRService(BaseASRService):
                 task_payload = await self._poll_task(client, task_id)
                 text = await self._extract_text(client, task_payload)
         except Exception as exc:
-            logger.warning("Bailian ASR failed with %s.", type(exc).__name__)
+            logger.warning("Bailian ASR failed.")
             return self._unavailable(
                 self._safe_error_message(exc),
                 started_at=started_at,
-                error_type=type(exc).__name__,
             )
 
         return ASRResult(
@@ -125,8 +124,7 @@ class BailianASRService(BaseASRService):
             if status in {"SUCCEEDED", "SUCCESS"}:
                 return data
             if status in {"FAILED", "CANCELED", "CANCELLED"}:
-                message = self._dig(data, "output", "message") or data.get("message") or "Bailian ASR task failed."
-                raise RuntimeError(str(message))
+                raise RuntimeError("Bailian ASR task failed.")
             await asyncio.sleep(self.settings.asr_poll_interval_seconds)
 
     async def _extract_text(self, client: httpx.AsyncClient, task_payload: dict[str, Any]) -> str:
@@ -218,4 +216,4 @@ class BailianASRService(BaseASRService):
             return "百炼 ASR 请求超时。"
         if isinstance(exc, httpx.RequestError):
             return "百炼 ASR 网络请求失败。"
-        return str(exc)[:200] or "百炼 ASR 暂时不可用。"
+        return "百炼 ASR 暂时不可用。"

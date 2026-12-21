@@ -1,6 +1,10 @@
 import asyncio
 import base64
 
+import httpx
+import pytest
+
+import app.services.tts.bailian as bailian
 from app.services.tts.bailian import BailianTTSService
 
 
@@ -77,3 +81,56 @@ def test_bailian_uses_current_speech_synthesizer_endpoint() -> None:
     assert service.base_url.endswith("/services/audio/tts/SpeechSynthesizer")
     assert service.model == "cosyvoice-v3-flash"
     assert service.voice == "longwan_v3"
+
+
+@pytest.mark.parametrize("compatible", [False, True])
+@pytest.mark.parametrize("failure", ["json", "text", "exception", "download"])
+def test_bailian_tts_failures_do_not_log_upstream_details(monkeypatch, caplog, compatible, failure) -> None:
+    marker = "synthetic-secret-diagnostic"
+    original_client = httpx.AsyncClient
+
+    async def handler(request):
+        if failure == "exception":
+            raise RuntimeError(marker)
+        if failure == "download" and request.method == "POST":
+            return httpx.Response(200, json={"output": {"audio_url": f"https://audio.invalid/{marker}"}})
+        if failure == "download":
+            raise httpx.ConnectError(marker, request=request)
+        if failure == "json":
+            return httpx.Response(403, json={"code": marker, "message": marker, "request_id": marker})
+        return httpx.Response(502, text=marker)
+
+    monkeypatch.setattr(bailian.httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler)))
+    service = BailianTTSService(api_key="synthetic-key", base_url="https://tts.invalid", use_compatible_api=compatible)
+    result = asyncio.run(service.synthesize("synthetic text"))
+    if compatible and failure == "download":
+        assert result.provider == "bailian"
+    else:
+        assert result.provider == "bailian_unavailable"
+    assert marker not in caplog.text
+    assert all(record.exc_info is None for record in caplog.records)
+
+
+def test_bailian_tts_no_audio_does_not_log_upstream_fields(monkeypatch, caplog) -> None:
+    marker = "synthetic-secret-diagnostic"
+    original_client = httpx.AsyncClient
+
+    async def handler(request):
+        return httpx.Response(200, json={"code": marker, "message": marker, "request_id": marker})
+
+    monkeypatch.setattr(bailian.httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler)))
+    result = asyncio.run(BailianTTSService(api_key="synthetic-key", base_url="https://tts.invalid").synthesize("text"))
+    assert result.provider == "bailian_unavailable"
+    assert marker not in caplog.text
+
+
+@pytest.mark.parametrize("compatible", [False, True])
+def test_bailian_tts_propagates_cancellation(monkeypatch, compatible) -> None:
+    original_client = httpx.AsyncClient
+
+    async def handler(request):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(bailian.httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(BailianTTSService(api_key="synthetic-key", base_url="https://tts.invalid", use_compatible_api=compatible).synthesize("text"))

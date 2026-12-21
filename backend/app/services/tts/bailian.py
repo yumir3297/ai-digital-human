@@ -64,10 +64,7 @@ class BailianTTSService(BaseTTSService):
                 audio_data = base64.b64encode(response.content).decode("ascii")
                 duration_ms = self._estimate_duration(text)
                 logger.info(
-                    "Bailian TTS (compatible) success: model=%s voice=%s chars=%d",
-                    self.model,
-                    self.voice,
-                    len(text),
+                    "Bailian TTS (compatible) success."
                 )
                 return TTSAudio(
                     base64_audio=audio_data,
@@ -75,22 +72,9 @@ class BailianTTSService(BaseTTSService):
                     provider="bailian",
                 )
         except httpx.HTTPStatusError as exc:
-            error_code = ""
-            error_message = ""
-            request_id = ""
-            try:
-                err_body = exc.response.json()
-                error_code = err_body.get("code", "")
-                error_message = err_body.get("message", "")
-                request_id = err_body.get("request_id", "")
-            except ValueError:
-                error_message = exc.response.text[:200]
             logger.error(
-                "Bailian TTS (compatible) failed: status=%s code=%s message=%s request_id=%s",
+                "Bailian TTS (compatible) failed: status=%s",
                 exc.response.status_code,
-                error_code,
-                error_message,
-                request_id,
             )
             return TTSAudio(
                 base64_audio="",
@@ -98,7 +82,7 @@ class BailianTTSService(BaseTTSService):
                 provider="bailian_unavailable",
             )
         except Exception:
-            logger.exception("Bailian TTS (compatible) synthesis failed.")
+            logger.error("Bailian TTS (compatible) synthesis failed.")
             return TTSAudio(
                 base64_audio="",
                 duration_ms=0,
@@ -139,10 +123,7 @@ class BailianTTSService(BaseTTSService):
                 audio_data = await self._resolve_audio_data(result, client)
                 if not audio_data:
                     logger.warning(
-                        "Bailian TTS returned no audio: code=%s message=%s request_id=%s",
-                        result.get("code", ""),
-                        result.get("message", ""),
-                        result.get("request_id", ""),
+                        "Bailian TTS (native) returned no audio."
                     )
                     return TTSAudio(
                         base64_audio="",
@@ -158,22 +139,9 @@ class BailianTTSService(BaseTTSService):
                 )
 
         except httpx.HTTPStatusError as exc:
-            error_code = ""
-            error_message = ""
-            request_id = ""
-            try:
-                err_body = exc.response.json()
-                error_code = err_body.get("code", "")
-                error_message = err_body.get("message", "")
-                request_id = err_body.get("request_id", "")
-            except ValueError:
-                error_message = exc.response.text[:200]
             logger.error(
-                "Bailian TTS (native) failed: status=%s code=%s message=%s request_id=%s",
+                "Bailian TTS (native) failed: status=%s",
                 exc.response.status_code,
-                error_code,
-                error_message,
-                request_id,
             )
             return TTSAudio(
                 base64_audio="",
@@ -181,7 +149,7 @@ class BailianTTSService(BaseTTSService):
                 provider="bailian_unavailable",
             )
         except Exception:
-            logger.exception("Bailian TTS (native) synthesis failed.")
+            logger.error("Bailian TTS (native) synthesis failed.")
             return TTSAudio(
                 base64_audio="",
                 duration_ms=0,
