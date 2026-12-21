@@ -1,0 +1,19 @@
+Follow-up to changed-entry strict field comparison (51 completely equal, one API serialization duplicate).
+Exact-version Registry JSON dist and declaration fields:
+{
+  name: 'dompurify',
+  version: '3.5.2',
+  dependencies: { '@types/trusted-types': '^2.0.7' },
+  optionalDependencies: { '@types/trusted-types': '^2.0.7' },
+  tarball: 'https://registry.npmjs.org/dompurify/-/dompurify-3.5.2.tgz',
+  integrity: 'sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg=='
+}
+Official tarball SHA512, then tarball package.json fields:
+46fac9b82ebabeb8688fea97eca24233c6f8f37d566246afd0d6a4459867013dbcdc22016137e5f3bc0092a3baafd38f2890e868d70c7b13504480d6f786b33a  ./dompurify-3.5.2.tgz
+{
+  dependencies: undefined,
+  optionalDependencies: { '@types/trusted-types': '^2.0.7' }
+}
+Normalized check: optional edges take precedence; retained optional range and tarball SRI match lock:
+PASS
+normalized-check-exit=0

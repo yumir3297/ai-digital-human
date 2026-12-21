@@ -1,0 +1,53 @@
+Integration SHA: e7132837a53821d25db83e30e8c60df20986c440
+Private run: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-chroma-retry.Z2ZD1N
+f8a1b2c3d4e5
+============================= test session starts ==============================
+platform darwin -- Python 3.13.16, pytest-8.4.1, pluggy-1.7.0 -- /Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/bin/python
+rootdir: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-chroma-retry.Z2ZD1N/src/backend
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, asyncio-1.4.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 34 items
+
+app/tests/test_vector_recovery_postgres_chroma.py::test_fresh_chroma_directory_concurrent_initialization[0] PASSED [  2%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_fresh_chroma_directory_concurrent_initialization[1] PASSED [  5%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_fresh_chroma_directory_concurrent_initialization[2] PASSED [  8%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_fresh_chroma_directory_concurrent_initialization[3] PASSED [ 11%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_fresh_chroma_directory_concurrent_initialization[4] PASSED [ 14%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_killed_initializer_releases_directory_lock[before_client] PASSED [ 17%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_killed_initializer_releases_directory_lock[after_client] PASSED [ 20%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_kill_during_real_chroma_initialization_after_database_creation PASSED [ 23%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_invalid_intent_preserves_real_chroma_and_pending PASSED [ 26%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_recovery_commit_response_loss_and_competing_retries[sessions-False] PASSED [ 29%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_recovery_commit_response_loss_and_competing_retries[sessions-True] PASSED [ 32%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_recovery_commit_response_loss_and_competing_retries[processes-False] PASSED [ 35%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_recovery_commit_response_loss_and_competing_retries[processes-True] PASSED [ 38%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_partial_chroma_delete_failure_then_competing_retries PASSED [ 41%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_process_crash_and_concurrent_recovery_preserve_committed PASSED [ 44%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_real_chroma_recovery_uncertain_commit_response[False] PASSED [ 47%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_real_chroma_recovery_uncertain_commit_response[True] PASSED [ 50%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_cancelled_real_recovery_holds_cross_process_writer_lock PASSED [ 52%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_real_publication_killed_after_upsert_cross_process_recovery[after_upsert] PASSED [ 55%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_real_publication_killed_after_upsert_cross_process_recovery[after_commit] PASSED [ 58%]
+app/tests/test_vector_recovery_postgres_chroma.py::test_two_publication_processes_compete_for_same_revision PASSED [ 61%]
+app/tests/test_chroma_persistence_integration.py::test_real_chroma_replace_filter_and_reopen_in_new_process PASSED [ 64%]
+app/tests/test_chroma_persistence_integration.py::test_real_chroma_failed_replacement_preserves_active_index PASSED [ 67%]
+app/tests/test_vector_store_p0_regressions.py::test_rebuild_keeps_valid_pointer_to_collection_owned_by_another_index PASSED [ 70%]
+app/tests/test_vector_store_p0_regressions.py::test_standalone_activation_keeps_valid_pointer_to_unowned_collection PASSED [ 73%]
+app/tests/test_vector_store_p0_regressions.py::test_publish_rejects_non_integer_pending_generation_before_switch[True] PASSED [ 76%]
+app/tests/test_vector_store_p0_regressions.py::test_publish_rejects_non_integer_pending_generation_before_switch[1.0] PASSED [ 79%]
+app/tests/test_vector_store_p0_regressions.py::test_publish_rebuilds_manifest_from_validated_pending_arguments PASSED [ 82%]
+app/tests/test_vector_store_p0_regressions.py::test_missing_managed_collection_rejects_incremental_write_and_is_not_current PASSED [ 85%]
+app/tests/test_vector_store_p0_regressions.py::test_query_final_snapshot_is_protected_against_same_generation_switch PASSED [ 88%]
+app/tests/test_vector_store_p0_regressions.py::test_query_drops_results_when_same_generation_switch_happens_during_final_snapshot PASSED [ 91%]
+app/tests/test_vector_store_p0_regressions.py::test_deep_json_pointer_is_fail_closed_and_managed_rebuild_recovers PASSED [ 94%]
+app/tests/test_vector_store_p0_regressions.py::test_deep_json_pending_fails_closed_without_blocking_managed_recovery PASSED [ 97%]
+app/tests/test_vector_store_p0_regressions.py::test_discard_keeps_staging_when_pointer_disappears_after_switch PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../../../../../../../Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:51
+  /Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 34 passed, 1 warning in 17.50s ========================
+Exit: 0

@@ -1,0 +1,193 @@
+INFO:     Started server process [39433]
+INFO:     Waiting for application startup.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+ERROR [app.api.chat] CrossEncoder reranker is unavailable in the local D-drive cache; using explicit fallback.
+Traceback (most recent call last):
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-p4.zVnt8d/backend/app/services/rag/cross_encoder_reranker.py", line 37, in __init__
+    from sentence_transformers import CrossEncoder
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/sentence_transformers/__init__.py", line 10, in <module>
+    from sentence_transformers.backend import (
+    ...<3 lines>...
+    )
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/sentence_transformers/backend/__init__.py", line 3, in <module>
+    from .load import load_onnx_model, load_openvino_model
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/sentence_transformers/backend/load.py", line 7, in <module>
+    from transformers.configuration_utils import PretrainedConfig
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/transformers/__init__.py", line 29, in <module>
+    from . import dependency_versions_check
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/transformers/dependency_versions_check.py", line 56, in <module>
+    require_version_core(deps[pkg])
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/transformers/utils/versions.py", line 116, in require_version_core
+    return require_version(requirement, hint)
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/transformers/utils/versions.py", line 110, in require_version
+    _compare_versions(op, got_ver, want_ver, requirement, pkg, hint)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/deploy-uv.3L107z/venv/lib/python3.13/site-packages/transformers/utils/versions.py", line 43, in _compare_versions
+    raise ImportError(
+        f"{requirement} is required for a normal functioning of this module, but found {pkg}=={got_ver}.{hint}"
+    )
+ImportError: tokenizers>=0.23.1,<0.24.0 is required for a normal functioning of this module, but found tokenizers==1.0.0.
+Try: `pip install transformers -U` or `pip install -e '.[dev]'` if you're working with git main
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-p4.zVnt8d/backend/app/api/chat.py", line 104, in get_cached_reranker
+    primary: Reranker | None = CrossEncoderReranker(
+                               ~~~~~~~~~~~~~~~~~~~~^
+        model_name=model_name,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+        local_files_only=True,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-p4.zVnt8d/backend/app/services/rag/cross_encoder_reranker.py", line 39, in __init__
+    raise AppError(
+    ...<3 lines>...
+    ) from exc
+app.core.exceptions.AppError: sentence-transformers is not installed. Install it before enabling CrossEncoder reranking.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:52498 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52498 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52566 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52566 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52621 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52621 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52655 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52671 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52671 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52716 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52716 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52732 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52734 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52736 - "POST /api/knowledge/ HTTP/1.1" 201 Created
+INFO:     127.0.0.1:52741 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52743 - "GET /api/admin/analytics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52742 - "GET /api/admin/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52744 - "GET /api/insights/qa-trend HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52749 - "GET /api/admin/runtime-limits HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52750 - "GET /api/knowledge-imports/recent HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52751 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52752 - "POST /api/knowledge-publications/ HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:52753 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52755 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52757 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52761 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52763 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52766 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52768 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52777 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52778 - "GET /api/knowledge-publications/e3c6207b-bbf5-4383-9ec4-1fa27c108d36 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52780 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52783 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52781 - "GET /api/visitor-config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52785 - "GET /api/weather/current?lat=31.4285&lon=120.0998 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52782 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52784 - "GET /api/quick-select/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52786 - "GET /api/chat/welcome-audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52792 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52796 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52807 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52819 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52828 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52837 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52837 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:52844 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52859 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52861 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52863 - "POST /api/knowledge/ HTTP/1.1" 201 Created
+INFO:     127.0.0.1:52865 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52868 - "GET /api/admin/analytics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52867 - "GET /api/admin/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52869 - "GET /api/insights/qa-trend HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52873 - "GET /api/admin/runtime-limits HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52874 - "GET /api/knowledge-imports/recent HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52875 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52876 - "POST /api/knowledge-publications/ HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:52877 - "GET /api/knowledge-publications/ae525375-af96-4c68-b1b8-ddbd5fccb55e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52879 - "GET /api/knowledge-publications/ae525375-af96-4c68-b1b8-ddbd5fccb55e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52883 - "GET /api/knowledge-publications/ae525375-af96-4c68-b1b8-ddbd5fccb55e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52885 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52893 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52897 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52895 - "GET /api/visitor-config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52899 - "GET /api/weather/current?lat=31.4285&lon=120.0998 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52896 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52898 - "GET /api/quick-select/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52904 - "GET /api/itinerary/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52902 - "POST /api/recommend/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52903 - "GET /api/tour-sessions/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52906 - "GET /api/tour-sessions/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52908 - "GET /api/tour-sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52910 - "POST /api/tour-sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:52912 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52914 - "POST /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/upgrade-v2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52916 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52918 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/progress HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52920 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52922 - "POST /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/proposals HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:52925 - "GET /api/chat/welcome-audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52926 - "GET /api/knowledge-publications/ae525375-af96-4c68-b1b8-ddbd5fccb55e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52928 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52932 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/proposals/c4c53fc2-c8ac-4b4c-87c9-5e657cd51b50 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52934 - "POST /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/proposals/c4c53fc2-c8ac-4b4c-87c9-5e657cd51b50/apply HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52936 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/progress HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52938 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52940 - "GET /api/tour-sessions/d84d892b-f699-4e89-ab37-62e55b17cd5c/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52943 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:52943 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:53022 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53024 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53027 - "POST /api/knowledge/ HTTP/1.1" 201 Created
+INFO:     127.0.0.1:53029 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53031 - "GET /api/admin/analytics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53030 - "GET /api/admin/overview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53032 - "GET /api/insights/qa-trend HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53037 - "GET /api/admin/runtime-limits HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53038 - "GET /api/knowledge-imports/recent HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53039 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53041 - "POST /api/knowledge-publications/ HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:53042 - "GET /api/knowledge-publications/40019b50-8db4-40eb-aeff-33c75ed193ad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53044 - "GET /api/knowledge-publications/40019b50-8db4-40eb-aeff-33c75ed193ad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53046 - "GET /api/knowledge-publications/40019b50-8db4-40eb-aeff-33c75ed193ad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53048 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53054 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53060 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53062 - "GET /api/weather/current?lat=31.4285&lon=120.0998 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53058 - "GET /api/visitor-config HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53059 - "GET /api/guide/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53061 - "GET /api/quick-select/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53063 - "GET /api/knowledge-publications/40019b50-8db4-40eb-aeff-33c75ed193ad HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53065 - "GET /api/knowledge/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53066 - "GET /api/chat/welcome-audio HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53072 - "GET /api/itinerary/catalog HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53071 - "GET /api/tour-sessions/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53070 - "POST /api/recommend/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53074 - "GET /api/tour-sessions/bootstrap HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53076 - "GET /api/tour-sessions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53078 - "POST /api/tour-sessions HTTP/1.1" 201 Created
+INFO:     127.0.0.1:53080 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53082 - "POST /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/upgrade-v2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53084 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53086 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/progress HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53088 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53090 - "POST /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/proposals HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:53092 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/proposals/2f3e2600-9c4d-450f-9ee6-4c40e887cb2a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53100 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/proposals/2f3e2600-9c4d-450f-9ee6-4c40e887cb2a HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53102 - "POST /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/proposals/2f3e2600-9c4d-450f-9ee6-4c40e887cb2a/apply HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53104 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/progress HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53106 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53108 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/revisions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53110 - "GET /api/tour-sessions/1f7920db-948b-48ba-910c-b7c78ac3cc73/budget HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53126 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:53126 - "GET /v1/models HTTP/1.1" 404 Not Found
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [39433]

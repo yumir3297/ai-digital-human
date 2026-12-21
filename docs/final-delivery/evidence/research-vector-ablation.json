@@ -1,0 +1,481 @@
+{
+  "fixture_sha256": "1032d8fd71ef66bec2900384b1411f9574e48dafff2b940c4d82571a9034e1bf",
+  "model": "BAAI/bge-small-zh-v1.5",
+  "model_revision_provided": "7999e1d3359715c523056ef9478215996d62a620",
+  "model_revision_note": "Provided by operator; local files loaded without independent revision verification.",
+  "index_count": 6,
+  "rows": [
+    {
+      "id": "q1",
+      "query": "云湖几点开门",
+      "relevant": [
+        "a"
+      ],
+      "candidate_ids": [
+        "a",
+        "e",
+        "b",
+        "d",
+        "c",
+        "f"
+      ],
+      "candidate_vector_scores": [
+        0.653038,
+        0.598903,
+        0.597248,
+        0.544203,
+        0.517868,
+        0.439419
+      ],
+      "shared_embedding_and_chroma_ms": 193.487,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "a",
+            "e",
+            "b"
+          ],
+          "scores": [
+            0.653038,
+            0.598903,
+            0.597248
+          ],
+          "relevant_returned": [
+            "a"
+          ],
+          "irrelevant_returned": [
+            "e",
+            "b"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.004
+        },
+        "vector_bm25": {
+          "ids": [
+            "a",
+            "c",
+            "d"
+          ],
+          "scores": [
+            2.628542,
+            1.739934,
+            1.153646
+          ],
+          "relevant_returned": [
+            "a"
+          ],
+          "irrelevant_returned": [
+            "c",
+            "d"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.595
+        }
+      }
+    },
+    {
+      "id": "q2",
+      "query": "云湖怎么坐公交",
+      "relevant": [
+        "b"
+      ],
+      "candidate_ids": [
+        "b",
+        "e",
+        "d",
+        "a",
+        "f",
+        "c"
+      ],
+      "candidate_vector_scores": [
+        0.662753,
+        0.567628,
+        0.561596,
+        0.543939,
+        0.458974,
+        0.443073
+      ],
+      "shared_embedding_and_chroma_ms": 29.006,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "b",
+            "e",
+            "d"
+          ],
+          "scores": [
+            0.662753,
+            0.567628,
+            0.561596
+          ],
+          "relevant_returned": [
+            "b"
+          ],
+          "irrelevant_returned": [
+            "e",
+            "d"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.003
+        },
+        "vector_bm25": {
+          "ids": [
+            "b",
+            "d",
+            "a"
+          ],
+          "scores": [
+            6.756446,
+            0.933364,
+            0.888608
+          ],
+          "relevant_returned": [
+            "b"
+          ],
+          "irrelevant_returned": [
+            "d",
+            "a"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.194
+        }
+      }
+    },
+    {
+      "id": "q3",
+      "query": "月山几点停止入园",
+      "relevant": [
+        "c"
+      ],
+      "candidate_ids": [
+        "c",
+        "a",
+        "f",
+        "e",
+        "b",
+        "d"
+      ],
+      "candidate_vector_scores": [
+        0.715631,
+        0.590483,
+        0.576428,
+        0.483453,
+        0.477481,
+        0.445361
+      ],
+      "shared_embedding_and_chroma_ms": 110.891,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "c",
+            "a",
+            "f"
+          ],
+          "scores": [
+            0.715631,
+            0.590483,
+            0.576428
+          ],
+          "relevant_returned": [
+            "c"
+          ],
+          "irrelevant_returned": [
+            "a",
+            "f"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.003
+        },
+        "vector_bm25": {
+          "ids": [
+            "c",
+            "a",
+            "f"
+          ],
+          "scores": [
+            7.013709,
+            4.547471,
+            3.334612
+          ],
+          "relevant_returned": [
+            "c"
+          ],
+          "irrelevant_returned": [
+            "a",
+            "f"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.192
+        }
+      }
+    },
+    {
+      "id": "q4",
+      "query": "云湖儿童票多少钱",
+      "relevant": [
+        "d"
+      ],
+      "candidate_ids": [
+        "d",
+        "a",
+        "b",
+        "e",
+        "c",
+        "f"
+      ],
+      "candidate_vector_scores": [
+        0.724908,
+        0.535422,
+        0.529426,
+        0.526237,
+        0.447247,
+        0.422026
+      ],
+      "shared_embedding_and_chroma_ms": 8.174,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "d",
+            "a",
+            "b"
+          ],
+          "scores": [
+            0.724908,
+            0.535422,
+            0.529426
+          ],
+          "relevant_returned": [
+            "d"
+          ],
+          "irrelevant_returned": [
+            "a",
+            "b"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.002
+        },
+        "vector_bm25": {
+          "ids": [
+            "d",
+            "a",
+            "b"
+          ],
+          "scores": [
+            8.55189,
+            0.888608,
+            0.888608
+          ],
+          "relevant_returned": [
+            "d"
+          ],
+          "irrelevant_returned": [
+            "a",
+            "b"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.167
+        }
+      }
+    },
+    {
+      "id": "q5",
+      "query": "从东门走到观景台要多久",
+      "relevant": [
+        "e"
+      ],
+      "candidate_ids": [
+        "e",
+        "b",
+        "a",
+        "c",
+        "d",
+        "f"
+      ],
+      "candidate_vector_scores": [
+        0.657463,
+        0.554912,
+        0.487717,
+        0.473661,
+        0.458077,
+        0.441445
+      ],
+      "shared_embedding_and_chroma_ms": 281.531,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "e",
+            "b",
+            "a"
+          ],
+          "scores": [
+            0.657463,
+            0.554912,
+            0.487717
+          ],
+          "relevant_returned": [
+            "e"
+          ],
+          "irrelevant_returned": [
+            "b",
+            "a"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.003
+        },
+        "vector_bm25": {
+          "ids": [
+            "e",
+            "b",
+            "f"
+          ],
+          "scores": [
+            7.997663,
+            3.652361,
+            0.327623
+          ],
+          "relevant_returned": [
+            "e"
+          ],
+          "irrelevant_returned": [
+            "b",
+            "f"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.232
+        }
+      }
+    },
+    {
+      "id": "q6",
+      "query": "月山怎么上山",
+      "relevant": [
+        "f"
+      ],
+      "candidate_ids": [
+        "f",
+        "c",
+        "a",
+        "e",
+        "b",
+        "d"
+      ],
+      "candidate_vector_scores": [
+        0.576559,
+        0.557136,
+        0.445997,
+        0.443826,
+        0.436341,
+        0.426319
+      ],
+      "shared_embedding_and_chroma_ms": 7.353,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "f",
+            "c",
+            "a"
+          ],
+          "scores": [
+            0.576559,
+            0.557136,
+            0.445997
+          ],
+          "relevant_returned": [
+            "f"
+          ],
+          "irrelevant_returned": [
+            "c",
+            "a"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.002
+        },
+        "vector_bm25": {
+          "ids": [
+            "f",
+            "c",
+            "a"
+          ],
+          "scores": [
+            3.901861,
+            3.858984,
+            0.570667
+          ],
+          "relevant_returned": [
+            "f"
+          ],
+          "irrelevant_returned": [
+            "c",
+            "a"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.175
+        }
+      }
+    },
+    {
+      "id": "q7",
+      "query": "云湖今天下雨吗",
+      "relevant": [],
+      "candidate_ids": [
+        "a",
+        "b",
+        "e",
+        "d",
+        "c",
+        "f"
+      ],
+      "candidate_vector_scores": [
+        0.541599,
+        0.5119,
+        0.497672,
+        0.475574,
+        0.436919,
+        0.412082
+      ],
+      "shared_embedding_and_chroma_ms": 7.704,
+      "arms": {
+        "vector_stable": {
+          "ids": [
+            "a",
+            "b",
+            "e"
+          ],
+          "scores": [
+            0.541599,
+            0.5119,
+            0.497672
+          ],
+          "relevant_returned": [],
+          "irrelevant_returned": [
+            "a",
+            "b",
+            "e"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.002
+        },
+        "vector_bm25": {
+          "ids": [
+            "a",
+            "c",
+            "d"
+          ],
+          "scores": [
+            2.029941,
+            1.141333,
+            0.933364
+          ],
+          "relevant_returned": [],
+          "irrelevant_returned": [
+            "a",
+            "c",
+            "d"
+          ],
+          "missing_relevant": [],
+          "rerank_ms": 0.172
+        }
+      }
+    }
+  ]
+}

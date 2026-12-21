@@ -1,0 +1,8 @@
+# Q3 环境准备（非集成 SHA 全量）
+
+- 工作树仍为 392c853；未重新运行完整套件。macOS arm64、Python 3.13；第二套现有 venv 为 `/Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv`，叠加 `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/q2-overlay-v2`，未安装到复用 venv。
+- 未在 Q2 私有临时目录及用户缓存搜索范围内找到 Chroma 1.5.9 私有安装；从 PyPI 安装。第一次网络 IncompleteRead；重试成功但发现生成的约束文件为空，该 overlay 已弃用。修正约束含 extras 后 pip 拒绝；去掉 extras 的 constraints-v3 成功。细节见 `quality-q3-install*.log`。明确禁止使用旧的 `q2-overlay`。
+- 基础 venv 和叠加 overlay 分别 `python -m pip check` 均显示 No broken requirements found；完整叠加版本在 `quality-q3-freeze.txt`：numpy 2.5.4、rank-bm25 0.2.2、chromadb 1.5.9、pydantic 2.11.7、pydantic-settings 2.10.1、httpx 0.28.1、uvicorn 0.35.0、websockets 16.0。freeze 是版本快照，不含制品哈希，也依赖现有 venv 未改变，**不是可独立重建的哈希锁或不可变环境**；正式跑前应重检版本和依赖，若要严格可重建需 wheelhouse 与哈希锁。
+- 隔离快检：`python -m pytest app/tests/test_asr_local_sensevoice.py app/tests/test_bm25_reranker.py app/tests/test_itinerary_worker_flow.py app/tests/test_knowledge_imports.py app/tests/test_chroma_persistence_integration.py -q -rs -p no:cacheprovider`；30 passed、1 skipped（SenseVoice 本地模型缺失）、1 warning，exit 0，日志 `quality-q3-targeted.log`。真实本地 Chroma 测试 2 项使用 pytest tmp_path，不共享索引。
+- 测试进程使用 `env -i`，私有 HOME/TMPDIR、`PYTHONPATH=q2-overlay-v2`、HF 离线、关闭匿名 telemetry、默认 DATABASE_URL 指向私有 SQLite；`sandbox-exec` 拒绝网络出站，仅允许 localhost。执行器不提供真实凭据和 PG 测试 URL。独立行程 worker 用测试自建 `tmp_path/flow.sqlite`、本机合成 provider，子进程显式重置 PYTHONPATH 为 backend 根目录，因而该子进程不继承 overlay；本次通过不证明子进程使用叠加依赖。
+- 对知识发布相关测试做静态抽查：`test_knowledge_publication.py` 使用 tmp_path SQLite、替身向量和嵌入，API 测试覆盖 session；PostgreSQL 测试依赖显式 `GUIDE_TEST_POSTGRES_URL`。这不是对整个测试集的逐项副作用证明；未来运行继续保持外网沙箱、明确的私有 DB/索引环境并检查子进程环境。不能仅凭 `pip check` 证明完整功能或放行。

@@ -1,0 +1,69 @@
+PUBLISH PASS {"entry":2,"revision":"e163fc46-ca14-40dc-8fac-04ccdd88c829","job":"ae525375-af96-4c68-b1b8-ddbd5fccb55e","state":"succeeded"}
+PROPOSAL QUEUED {"id":"c4c53fc2-c8ac-4b4c-87c9-5e657cd51b50","session_id":"d84d892b-f699-4e89-ab37-62e55b17cd5c","base_version":2,"progress_version":0,"draft_digest":"b3cffdc0beac2cf516aa32ba8449a196697b24d421b3695501c9b53aac04c897","catalog_digest":"2653e2383839ac3893e8548036b4da0de6613fe2a9e02e3f7bcf363bbaa19303","status":"executing","request_text":"演示：行程增加十分钟休息","base_snapshot":{"constraints":{"available_minutes":null,"companions":[],"excluded_spots":[],"interests":[],"required_spots":[],"rest_every_minutes":null,"unresolved_excluded_names":[],"unresolved_required_names":[],"walking_preference":null},"legs":[],"schema_version":2,"source":"manual","source_references":[],"stops":[]},"execution_job_id":"25d92c54-5200-4007-ba7e-a1edf5186049","operations":[],"candidate":{"schema_version":2,"constraints":{"companions":[],"available_minutes":null,"interests":[],"required_spots":[],"excluded_spots":[],"unresolved_required_names":[],"unresolved_excluded_names":[],"walking_preference":null,"rest_every_minutes":null},"stops":[],"legs":[],"source":"manual","source_references":[]},"diff":[],"diff_verifiable":true,"validation":{"conflicts":[],"status":"executing"},"clarification":null,"expires_at":"2026-12-21T18:26:02.648822+00:00","applied_revision_id":null,"execution_status":"queued"}
+2026-12-22 01:56:03,170 INFO httpx HTTP Request: POST http://127.0.0.1:18765/v1/chat/completions "HTTP/1.0 200 OK"
+WORKER EXIT 0
+APPLY {"id":"d84d892b-f699-4e89-ab37-62e55b17cd5c","site_id":"default","title":"我的游览","status":"draft","version":3,"deleted_at":null,"deleted_until":null,"created_at":"2026-12-21T17:56:02.505414+00:00","updated_at":"2026-12-21T17:56:04.096947+00:00","revision_id":"6d8fa75d-27a6-4146-985a-c93f8b7b34bc","snapshot":{"constraints":{"available_minutes":null,"companions":[],"excluded_spots":[],"interests":[],"required_spots":[],"rest_every_minutes":null,"unresolved_excluded_names":[],"unresolved_required_names":[],"walking_preference":null},"legs":[],"schema_version":2,"source":"manual","source_references":[],"stops":[{"created_by":"demo_synthetic","duration_basis":"estimate","duration_minutes":10,"evidence":[{"evidence_type":"estimate","label":"本地模拟建议的停留时长，需游客确认","reference_id":null}],"kind":"rest","legacy_content_version":null,"legacy_spot_id":null,"locked_fields":[],"name":"演示休息","source_entry_id":null,"source_revision_id":null,"spot_code":null,"stop_id":"f55f3507-d692-5b5e-80ee-f091a82373bc"}]}}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: '智能路线' })
+    - locator resolved to <button class="" type="button" data-v-9bceab79="" aria-expanded="false" id="tool-trigger-route" aria-controls="guide-tools">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    4 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events
+    - retrying click action
+      - waiting 500ms
+    - waiting for element to be visible, enabled and stable
+
+    at /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-p4.zVnt8d/frontend/p4.mjs:22:415 {
+  log: [
+    "  - waiting for getByRole('button', { name: '智能路线' })",
+    '    - locator resolved to <button class="" type="button" data-v-9bceab79="" aria-expanded="false" id="tool-trigger-route" aria-controls="guide-tools">…</button>',
+    '  - attempting click action',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events',
+    '    - retrying click action',
+    '    - waiting 20ms',
+    '    2 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 100ms',
+    '    4 × waiting for element to be visible, enabled and stable',
+    '      - element is visible, enabled and stable',
+    '      - scrolling into view if needed',
+    '      - done scrolling',
+    '      - <dialog open="" data-v-9bceab79="" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title">…</dialog> intercepts pointer events',
+    '    - retrying click action',
+    '      - waiting 500ms',
+    '    - waiting for element to be visible, enabled and stable'
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v26.7.0

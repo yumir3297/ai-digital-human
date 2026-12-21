@@ -1,0 +1,72 @@
+Integration SHA: e7132837a53821d25db83e30e8c60df20986c440
+Private run: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-pg-retry.kH6EL8
+f8a1b2c3d4e5
+============================= test session starts ==============================
+platform darwin -- Python 3.13.16, pytest-8.4.1, pluggy-1.7.0 -- /Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/bin/python
+rootdir: /private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/integration-pg-retry.kH6EL8/src/backend
+plugins: anyio-4.16.0, huggingface_hub-2.8.0, asyncio-1.4.1
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 53 items
+
+app/tests/test_catalog_postgres_lock_experiment.py::test_postgres_state_lock_orders_real_withdraw PASSED [  1%]
+app/tests/test_publication_api_postgres.py::test_postgres_publication_waits_for_real_proposal_confirmation PASSED [  3%]
+app/tests/test_publication_api_postgres.py::test_postgres_publication_first_rejects_old_proposal PASSED [  5%]
+app/tests/test_publication_api_postgres.py::test_postgres_inflight_publication_fences_old_proposal PASSED [  7%]
+app/tests/test_itinerary_cancel_postgres.py::test_postgres_cancelled_confirmation_releases_lock PASSED [  9%]
+app/tests/test_understanding_import_postgres.py::test_preview_detects_committed_evidence_change_in_new_transaction[READ COMMITTED] PASSED [ 11%]
+app/tests/test_understanding_import_postgres.py::test_preview_detects_committed_evidence_change_in_new_transaction[REPEATABLE READ] PASSED [ 13%]
+app/tests/test_understanding_import_postgres.py::test_stale_import_failure_waits_for_reclaim_and_cannot_overwrite PASSED [ 15%]
+app/tests/test_understanding_import_postgres.py::test_concurrent_backfills_create_one_evidence_link PASSED [ 16%]
+app/tests/test_understanding_import_postgres.py::test_backfill_rejects_conflict_created_during_parse PASSED [ 18%]
+app/tests/test_understanding_import_postgres.py::test_conflict_insert_waits_until_backfill_commits PASSED [ 20%]
+app/tests/test_understanding_import_postgres.py::test_backfill_audit_failure_rolls_back_postgres_transaction PASSED [ 22%]
+app/tests/test_understanding_import_postgres.py::test_backfill_rejects_provenance_change_during_parse PASSED [ 24%]
+app/tests/test_understanding_import_postgres.py::test_manual_acceptance_idempotency_and_concurrency PASSED [ 26%]
+app/tests/test_understanding_import_postgres.py::test_manual_acceptance_retry_after_commit_response_lost PASSED [ 28%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_fences_changes_to_existing_revisions[insert_evidence] PASSED [ 30%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_fences_changes_to_existing_revisions[change_source] PASSED [ 32%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_fences_changes_to_existing_revisions[move_revision] PASSED [ 33%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_fences_changes_to_existing_revisions[move_into] PASSED [ 35%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_serializes_concurrent_workspace_save PASSED [ 37%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_serializes_with_backfill[acceptance] PASSED [ 39%]
+app/tests/test_understanding_import_postgres.py::test_acceptance_serializes_with_backfill[backfill] PASSED [ 41%]
+app/tests/test_understanding_import_postgres.py::test_reimport_and_acceptance_serialize[acceptance] PASSED [ 43%]
+app/tests/test_understanding_import_postgres.py::test_reimport_and_acceptance_serialize[import] PASSED [ 45%]
+app/tests/test_understanding_import_postgres.py::test_opposite_section_order_concurrent_reimports PASSED [ 47%]
+app/tests/test_understanding_import_postgres.py::test_publication_and_reimport_serialize[import] PASSED [ 49%]
+app/tests/test_understanding_import_postgres.py::test_publication_and_reimport_serialize[publication] PASSED [ 50%]
+app/tests/test_understanding_import_postgres.py::test_multi_entry_publication_and_reverse_order_reimport[import] PASSED [ 52%]
+app/tests/test_understanding_import_postgres.py::test_multi_entry_publication_and_reverse_order_reimport[publication] PASSED [ 54%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[unchanged] PASSED [ 56%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[evidence] PASSED [ 58%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[withdraw] PASSED [ 60%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[during_snapshot] PASSED [ 62%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[add_evidence] PASSED [ 64%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[delete_subject_link] PASSED [ 66%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[replace_subject_link] PASSED [ 67%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[replace_same_subject_link] PASSED [ 69%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[evidence_aba] PASSED [ 71%]
+app/tests/test_understanding_import_postgres.py::test_related_lookup_rechecks_committed_changes_before_return[withdraw_after_second_snapshot] PASSED [ 73%]
+app/tests/test_publication_postgres_lock.py::test_postgres_withdraw_waits_for_knowledge_state_lock PASSED [ 75%]
+app/tests/test_publication_postgres_lock.py::test_postgres_concurrent_duplicate_codes_publish_only_one PASSED [ 77%]
+app/tests/test_publication_postgres_lock.py::test_postgres_publication_waits_for_state_lock PASSED [ 79%]
+app/tests/test_tool_execution_postgres.py::test_two_worker_processes_do_not_claim_the_same_job[before-external] PASSED [ 81%]
+app/tests/test_tool_execution_postgres.py::test_two_worker_processes_do_not_claim_the_same_job[external-unknown] PASSED [ 83%]
+app/tests/test_tool_execution_postgres.py::test_postgres_job_foreign_keys_claim_and_fencing PASSED [ 84%]
+app/tests/test_recovery_pagination_postgres.py::test_recovery_pagination_normalizes_bounds_on_postgres[0] PASSED [ 86%]
+app/tests/test_recovery_pagination_postgres.py::test_recovery_pagination_normalizes_bounds_on_postgres[101] PASSED [ 88%]
+app/tests/test_recovery_pagination_postgres.py::test_insert_commits_while_recovery_scan_is_in_progress PASSED [ 90%]
+app/tests/test_recovery_pagination_postgres.py::test_recovery_scan_wraps_to_concurrently_inserted_lower_id PASSED [ 92%]
+app/tests/test_itinerary_catalog_postgres.py::test_postgres_api_rejects_catalog_withdrawn_after_initial_check PASSED [ 94%]
+app/tests/test_itinerary_catalog_postgres.py::test_postgres_api_confirmation_locks_catalog_until_commit PASSED [ 96%]
+app/tests/test_itinerary_catalog_postgres.py::test_postgres_concurrent_identical_proposal_apply_replays_once PASSED [ 98%]
+app/tests/test_itinerary_catalog_postgres.py::test_postgres_api_lock_timeout_retries_same_key PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../../../../../../../../Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:51
+  /Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/lib/python3.13/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 53 passed, 1 warning in 8.36s =========================
+Exit: 0

@@ -1,0 +1,40 @@
+
+> a5-scenic-guide-frontend@0.1.0 test:offline-e2e
+> node tests/e2e/offline.e2e.mjs
+
+[PERF] 预缓存 10 项：原始 69.6 KB，gzip 传输约 24.4 KB，buildId=54c80f69efff
+PASS  OFF-01 首次在线访问主站后完成离线包准备
+PASS  PERF-01 预缓存体积远低于 1MB 上限
+PASS  OFF-02/03 断网后新标签页直接导航 /offline.html 仍可用
+PASS  SAFE-02 断网打开地图，可缩放且无在线瓦片请求
+PASS  SAFE-08 打开地图时游戏自动暂停，关闭后手动继续
+PASS  SAFE-01/06 求助面板可见、号码可复制且未核验时不出现拨号按钮
+PASS  GAME-01 断网下点击画面开始并计分
+PASS  OFF-07 离线时 /health 不会读到 Service Worker 伪造的缓存
+PASS  OFF-05 删除关键缓存后不崩溃并明确提示未就绪
+PASS  NET-05/06 连续两次探针成功后出现返回提示，跑酷不被中断也不自动跳转
+PASS  GAME-06 点击返回只跳转一次且落在白名单路径
+PASS  OFF-04 从未在线准备时断网打开不会显示伪造的可用页面
+PASS  NET-02/03 主站持续不可达 15s 后出现进入离线伴游横幅，不自动跳转
+PASS  NET-09 主站可达但业务接口失败时不冒充设备离线
+PASS  UI-01 竖屏、横屏和桌面均将应急入口与跳跃区分开
+PASS  REG-01 主站页面在离线组件接入后仍可渲染游客界面
+
+===== E2E SUMMARY =====
+PASS    573ms  OFF-01 首次在线访问主站后完成离线包准备
+PASS      0ms  PERF-01 预缓存体积远低于 1MB 上限
+PASS   1138ms  OFF-02/03 断网后新标签页直接导航 /offline.html 仍可用
+PASS   1200ms  SAFE-02 断网打开地图，可缩放且无在线瓦片请求
+PASS   1448ms  SAFE-08 打开地图时游戏自动暂停，关闭后手动继续
+PASS    567ms  SAFE-01/06 求助面板可见、号码可复制且未核验时不出现拨号按钮
+PASS   1816ms  GAME-01 断网下点击画面开始并计分
+PASS      2ms  OFF-07 离线时 /health 不会读到 Service Worker 伪造的缓存
+PASS    544ms  OFF-05 删除关键缓存后不崩溃并明确提示未就绪
+PASS   9881ms  NET-05/06 连续两次探针成功后出现返回提示，跑酷不被中断也不自动跳转
+PASS    124ms  GAME-06 点击返回只跳转一次且落在白名单路径
+PASS   8699ms  OFF-04 从未在线准备时断网打开不会显示伪造的可用页面
+PASS  25521ms  NET-02/03 主站持续不可达 15s 后出现进入离线伴游横幅，不自动跳转
+PASS   6495ms  NET-09 主站可达但业务接口失败时不冒充设备离线
+PASS    714ms  UI-01 竖屏、横屏和桌面均将应急入口与跳跃区分开
+PASS     61ms  REG-01 主站页面在离线组件接入后仍可渲染游客界面
+16/16 PASS

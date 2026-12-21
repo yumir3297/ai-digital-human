@@ -1,0 +1,389 @@
+{
+  "mode": "synthetic_guard_ablation",
+  "cases": [
+    {
+      "id": "same",
+      "left": {
+        "text": "莲花里的小孩是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "花中的人物是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.92,
+      "threshold": 0.82,
+      "expected": "reuse",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.92
+      },
+      "production_reverse": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.92
+      },
+      "symmetric": true
+    },
+    {
+      "id": "cross_poi",
+      "left": {
+        "text": "莲花里的小孩是谁",
+        "poi_id": "bath",
+        "target_id": "figure",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "莲花里的小孩是谁",
+        "poi_id": "buddha",
+        "target_id": "figure",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.99,
+      "threshold": 0.82,
+      "expected": "distinct",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "distinct",
+        "reason_code": "poi_conflict",
+        "score": 0.99
+      },
+      "production_reverse": {
+        "decision": "distinct",
+        "reason_code": "poi_conflict",
+        "score": 0.99
+      },
+      "symmetric": true
+    },
+    {
+      "id": "cross_target",
+      "left": {
+        "text": "人物是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "人物是谁",
+        "poi_id": "bath",
+        "target_id": "dragon",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.99,
+      "threshold": 0.82,
+      "expected": "distinct",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "distinct",
+        "reason_code": "target_conflict",
+        "score": 0.99
+      },
+      "production_reverse": {
+        "decision": "distinct",
+        "reason_code": "target_conflict",
+        "score": 0.99
+      },
+      "symmetric": true
+    },
+    {
+      "id": "cross_date",
+      "left": {
+        "text": "今天下一场几点",
+        "poi_id": "bath",
+        "target_id": "show",
+        "unit_id": null,
+        "queried_date": "2026-11-10"
+      },
+      "right": {
+        "text": "今天下一场几点",
+        "poi_id": "bath",
+        "target_id": "show",
+        "unit_id": null,
+        "queried_date": "2026-11-11"
+      },
+      "score": 0.99,
+      "threshold": 0.82,
+      "expected": "distinct",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "distinct",
+        "reason_code": "date_conflict",
+        "score": 0.99
+      },
+      "production_reverse": {
+        "decision": "distinct",
+        "reason_code": "date_conflict",
+        "score": 0.99
+      },
+      "symmetric": true
+    },
+    {
+      "id": "missing_target",
+      "left": {
+        "text": "那个是谁",
+        "poi_id": "bath",
+        "target_id": null,
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "莲花里的小孩是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.95,
+      "threshold": 0.82,
+      "expected": "clarify",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "clarify",
+        "reason_code": "missing_target",
+        "score": 0.95
+      },
+      "production_reverse": {
+        "decision": "clarify",
+        "reason_code": "missing_target",
+        "score": 0.95
+      },
+      "symmetric": true
+    },
+    {
+      "id": "missing_poi",
+      "left": {
+        "text": "它是什么",
+        "poi_id": null,
+        "target_id": "figure",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "那个是什么",
+        "poi_id": null,
+        "target_id": "figure",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.95,
+      "threshold": 0.82,
+      "expected": "clarify",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "clarify",
+        "reason_code": "unknown_scope",
+        "score": 0.95
+      },
+      "production_reverse": {
+        "decision": "clarify",
+        "reason_code": "unknown_scope",
+        "score": 0.95
+      },
+      "symmetric": true
+    },
+    {
+      "id": "missing_date",
+      "left": {
+        "text": "今天几点开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "今天几点开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": "2026-11-10"
+      },
+      "score": 0.99,
+      "threshold": 0.82,
+      "expected": "clarify",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "clarify",
+        "reason_code": "missing_date",
+        "score": 0.99
+      },
+      "production_reverse": {
+        "decision": "clarify",
+        "reason_code": "missing_date",
+        "score": 0.99
+      },
+      "symmetric": true
+    },
+    {
+      "id": "same_date",
+      "left": {
+        "text": "今天几点开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": "2026-11-10"
+      },
+      "right": {
+        "text": "今天什么时候开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": "2026-11-10"
+      },
+      "score": 0.95,
+      "threshold": 0.82,
+      "expected": "reuse",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.95
+      },
+      "production_reverse": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.95
+      },
+      "symmetric": true
+    },
+    {
+      "id": "low_score",
+      "left": {
+        "text": "莲花里是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "介绍建筑",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.4,
+      "threshold": 0.82,
+      "expected": "distinct",
+      "without_guards": "distinct",
+      "production_forward": {
+        "decision": "distinct",
+        "reason_code": "below_similarity_threshold",
+        "score": 0.4
+      },
+      "production_reverse": {
+        "decision": "distinct",
+        "reason_code": "below_similarity_threshold",
+        "score": 0.4
+      },
+      "symmetric": true
+    },
+    {
+      "id": "low_missing_target",
+      "left": {
+        "text": "那个是谁",
+        "poi_id": "bath",
+        "target_id": null,
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "介绍建筑",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.4,
+      "threshold": 0.82,
+      "expected": "distinct",
+      "without_guards": "distinct",
+      "production_forward": {
+        "decision": "distinct",
+        "reason_code": "below_similarity_threshold",
+        "score": 0.4
+      },
+      "production_reverse": {
+        "decision": "distinct",
+        "reason_code": "below_similarity_threshold",
+        "score": 0.4
+      },
+      "symmetric": true
+    },
+    {
+      "id": "threshold",
+      "left": {
+        "text": "莲花里是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "花中是谁",
+        "poi_id": "bath",
+        "target_id": "prince",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.82,
+      "threshold": 0.82,
+      "expected": "reuse",
+      "without_guards": "reuse",
+      "production_forward": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.82
+      },
+      "production_reverse": {
+        "decision": "reuse",
+        "reason_code": "same_scope_high_similarity",
+        "score": 0.82
+      },
+      "symmetric": true
+    },
+    {
+      "id": "low_missing_date",
+      "left": {
+        "text": "今天几点开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "right": {
+        "text": "今天什么时候开放",
+        "poi_id": "bath",
+        "target_id": "opening",
+        "unit_id": null,
+        "queried_date": null
+      },
+      "score": 0.4,
+      "threshold": 0.82,
+      "expected": "clarify",
+      "without_guards": "distinct",
+      "production_forward": {
+        "decision": "clarify",
+        "reason_code": "missing_date",
+        "score": 0.4
+      },
+      "production_reverse": {
+        "decision": "clarify",
+        "reason_code": "missing_date",
+        "score": 0.4
+      },
+      "symmetric": true
+    }
+  ]
+}

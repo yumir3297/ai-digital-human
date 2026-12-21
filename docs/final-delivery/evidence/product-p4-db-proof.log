@@ -1,0 +1,14 @@
+                  id                  |  status   | fence | base_revision |         completed_at          |  outcome  |  external_state
+--------------------------------------+-----------+-------+---------------+-------------------------------+-----------+-------------------
+ 0c9afa29-da1f-42d2-ae61-fe28b7ead5c6 | succeeded |     2 |             2 | 2026-12-22 01:56:54.656527+08 | succeeded | confirmed_success
+(1 row)
+
+      event_type       |    payload_json
+-----------------------+--------------------
+ queued                | {}
+ running               | {}
+ step_started          | {"step_key":"run"}
+ external_call_started | {"step_key":"run"}
+ step_succeeded        | {"step_key":"run"}
+ succeeded             | {}
+(6 rows)

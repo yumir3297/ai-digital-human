@@ -1,0 +1,32 @@
+# Q2 自动化质量基线（392c853）
+
+独立 detached worktree，macOS arm64；Python 3.13、pytest 8.4.1（首个 venv）、Node 24.11.0。清空环境、私有 HOME/TMPDIR、临时 SQLite、禁外网（重跑允许 localhost）；无真实凭据、已有数据库或索引，无依赖安装。没有进行浏览器、部署或真实 provider 验收。复用的两个 Python venv 和前端 node_modules 依赖不同于全新安装，结果不能证明完整依赖部署。
+
+## 结果
+
+- 前端 `npm test`：310 collected，310 passed，0 failed，0 skipped，exit 0。首次全禁网络 309 passed / 1 failed：`offline-build.test.mjs:45` 连接 localhost 被 sandbox 拒绝 EPERM；仅允许 localhost 重跑通过。日志 `evidence/quality-frontend{,-localhost}.log`。
+- 后端首次全量：1364 个测试结果（1359 passed / 5 failed），另 64 个 skip 报告项，exit 1。4 个失败是复用 venv 缺 `docx`/`openpyxl`；`test_itinerary_worker_flow.py` 的独立 worker 调用本机合成服务被全禁网络影响，状态 `waiting_user` 而非 `ready`。日志 `evidence/quality-backend.log`。
+- 后端第二次全量：1367 个测试结果（1364 passed / 3 failed），另 61 个 skip 报告项，47 warnings，exit 1。换用包含 DOCX/XLSX 的另一个 venv、放行 localhost 和 Node 后，上述五项均通过；新的三个失败为此 venv 缺 numpy（SenseVoice 测试错误信息）和 rank_bm25（两项 BM25 测试）。日志 `evidence/quality-backend-localhost.log`。
+- 使用第一个包含 numpy/rank_bm25 的 venv 对上述三个失败及独立 worker 流程切片复验：11 passed、1 skipped（本地 SenseVoice 模型缺失），exit 0；日志 `evidence/quality-backend-targeted.log`。因此没有一次单一环境下的后端全量通过记录，不可把两次通过数相加或声称全量通过。
+
+pytest 的 skip 摘要包含模块级跳过，不等同全部为收集到的测试用例；完整明细见日志。未提供一次性 PostgreSQL，相关并发、迁移和 W02 专项跳过；真实 Chroma 依赖及本地 SenseVoice 模型缺失，FFmpeg 因 PATH 未包含系统可选路径而跳过。SQLite 迁移、GuideLoop/GuideMatch/RAG、知识导入及权限拒绝等现有测试包含在全量中，但不代表真实服务、真实模型、PostgreSQL 并发或所有安全边界已验证。无新增测试；未观察到需要新增测试的已确认产品回归。
+
+## 命令与环境
+
+所有命令在隔离 worktree 对应 `backend/` 或 `frontend/` 下执行，日志由 `2>&1 | tee` 保存并使用 `set -o pipefail`。基本环境：`env -i PATH=/Users/yumir/dev/node/bin:/usr/bin:/bin:/usr/sbin:/sbin HOME=$PRIVATE/q2-home TMPDIR=$PRIVATE/q2-home PYTHONDONTWRITEBYTECODE=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 DATABASE_URL=sqlite+aiosqlite:///$PRIVATE/q2-home/test-default.db`，其中 `$PRIVATE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode`。后端首轮 PATH 未含 Node，首轮两套测试使用 `(version 1)(allow default)(deny network-outbound)`；重跑使用 `(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))`。
+
+- 首轮后端：`sandbox-exec -p "$PROFILE" /Users/yumir/RuanJianBei/backend/.venv/bin/python -m pytest app/tests -q -rs -p no:cacheprovider`
+- 第二轮后端：`sandbox-exec -p "$PROFILE" /Users/yumir/.codex/worktrees/competition-final-integration/RuanJianBei/backend/.venv/bin/python -m pytest app/tests -q -rs -p no:cacheprovider`
+- 定向：同首轮 Python 和重跑配置，`-m pytest app/tests/test_asr_local_sensevoice.py app/tests/test_bm25_reranker.py app/tests/test_itinerary_worker_flow.py -q -rs -p no:cacheprovider`。
+- 前端：`sandbox-exec -p "$PROFILE" npm test`。
+
+后端与前端首次全量并行运行，第二轮后端与前端重跑亦有时间重叠。没有修改产品代码、推送或安装依赖。
+
+## 集成快照 `e713283` 的全量回归
+
+在同一提交的两个干净归档上单独执行。未复用任何运行库、索引、`dist` 或 `node_modules`；HOME 及数据目录均为私有临时目录，沙箱仅允许本机回环网络。
+
+- 后端：已验证的 `q2-overlay-v2` 与只读解释器，私有 SQLite 和本地真实 Chroma。`python -m pytest app/tests -q -rs -p no:cacheprovider` 退出 0，**1383 passed，71 skipped，47 warnings**。跳过项包括 PostgreSQL 专项、W02 专项和缺失本地 SenseVoice。此前两次失败的全量结果已单独保留。[日志](evidence/quality-integration-e713283.log)
+- 前端：同提交在独立目录使用 V5 缓存副本执行 `npm ci --offline --no-audit --no-fund --strict-peer-deps`、`npm test`、`npm run build`，均退出 0，**310 passed，0 failed，0 skipped**，游客和管理端双站构建成功，均有大 chunk 提示。此提交未合入展示素材限制，产物用于本机验证。[日志](evidence/quality-frontend-integration-e713283.log)
+
+上述是同一集成快照的测试结果。合入后续功能时应在最终冻结 SHA 上再跑上述命令和真实双站流程。
