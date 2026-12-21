@@ -377,7 +377,12 @@ def _ready_response(monkeypatch, settings: Settings):
     import main
     from httpx import ASGITransport, AsyncClient
 
+    from app.services.qa import runtime
+
     monkeypatch.setattr(main, "get_settings", lambda: settings)
+    # These cases exercise provider configuration with healthy unrelated dependencies.
+    monkeypatch.setattr(runtime, "faq_reload_failed", lambda: False)
+    monkeypatch.setattr(runtime, "faq_semantic_index_failed", lambda: False)
 
     class Session:
         async def __aenter__(self):
