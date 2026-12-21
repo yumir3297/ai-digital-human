@@ -4,26 +4,36 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 
 function validateVisitorSSE(body) {
+  let terminalCount = 0;
   let terminal = null;
+  let ended = false;
   const blocks = body.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n\n');
   if (blocks.at(-1) === '') blocks.pop();
-  else blocks.pop(); // SSE dispatches only blank-line-terminated frames.
+  else if (blocks.pop().trim()) throw new Error('visitor SSE ends with an unterminated frame');
   for (const block of blocks) {
     if (!block) continue;
     let event = 'message';
     const data = [];
     for (const line of block.split('\n')) {
+      if (line.startsWith(':')) continue;
       if (line.startsWith('event:')) event = line.slice(6).trim();
       if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
     }
     if (!data.length) continue;
+    if (ended) throw new Error('visitor SSE contains a business event after done');
     if (event === 'error') throw new Error('visitor SSE contains error event');
     let payload;
     try { payload = JSON.parse(data.join('\n')); }
     catch { throw new Error(`visitor SSE has invalid JSON in ${event} event`); }
-    if (event === 'done') terminal = payload;
+    if (event === 'done') {
+      terminalCount += 1;
+      if (terminalCount > 1) throw new Error('visitor SSE contains duplicate done events');
+      if (payload?.completion !== 'complete') throw new Error('visitor SSE done completion is not complete');
+      terminal = payload;
+      ended = true;
+    }
   }
-  if (!terminal) throw new Error('visitor SSE has no complete done event');
+  if (terminalCount !== 1 || !terminal) throw new Error('visitor SSE must contain exactly one complete done event');
   return terminal;
 }
 
@@ -68,7 +78,7 @@ try {
   assert.deepEqual(await readFile(await download.path()), await readFile(process.env.DEMO_SCAN_PATH));
   const chat = await page.request.post('http://127.0.0.1:8000/api/chat/stream', { data: { query: '合成景点资料是什么？', session_id: 'synthetic-ocr-check', text_only: true } });
   assert.ok(chat.ok());
-  assert.match(chat.headers()['content-type'] || '', /^text\/event-stream\b/i, 'visitor response must be SSE');
+  assert.equal((chat.headers()['content-type'] || '').split(';', 1)[0].trim().toLowerCase(), 'text/event-stream', 'visitor response must be SSE');
   const stream = await chat.text();
   const terminal = validateVisitorSSE(stream);
   assert.equal(terminal.completion, 'complete', 'visitor SSE must complete normally');
