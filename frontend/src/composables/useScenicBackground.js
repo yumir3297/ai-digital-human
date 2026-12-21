@@ -2,7 +2,9 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { resolveDisplayAssetUrl } from "../api/display.js";
 import { createBackgroundAssetLoader } from "../utils/backgroundAssetLoader.js";
 
-const DEFAULT_BG_CSS = 'url("/assets/bg-scenic.png")';
+const DEFAULT_BG_CSS = import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal"
+  ? 'url("/assets/bg-scenic.png")'
+  : 'url("/licensed-landscape.svg")';
 const DEFAULT_WELCOME = "你好，我是你的数字人导游。可以向我了解景点、游览路线和景区服务。";
 const DEFAULT_TOURIST_SETTINGS = {
   brand_name: "数字人导览",

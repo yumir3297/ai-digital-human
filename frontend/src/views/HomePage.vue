@@ -6,17 +6,8 @@
     <div class="avatar-layer" aria-hidden="true">
       <div class="avatar-aura"></div>
       <div class="avatar-frame">
-        <ThreeAvatar
-          v-if="!avatarError"
-          :preset="activePreset"
-          :emotion="greetEmotion"
-          :is-speaking="false"
-          :action="welcomeAction"
-          :action-key="welcomeActionKey"
-          :camera-offset-y="0.45"
-          @error="avatarError = true"
-          @loaded="handleAvatarLoaded"
-        />
+        <AvatarDisplay v-if="licensedBuild" state="happy" />
+        <ThreeAvatar v-else-if="!avatarError" :preset="activePreset" :emotion="greetEmotion" :is-speaking="false" :action="welcomeAction" :action-key="welcomeActionKey" :camera-offset-y="0.45" @error="avatarError = true" @loaded="handleAvatarLoaded" />
         <div v-else class="avatar-fallback" aria-label="数字人导游形象">
           <svg viewBox="0 0 280 400" class="avatar-svg">
             <defs>
@@ -64,11 +55,13 @@
 import { ref, computed, onBeforeUnmount, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import ThreeAvatar from "../components/ThreeAvatar.vue";
+import AvatarDisplay from "../components/AvatarDisplay.vue";
 import { useScenicBackground } from "../composables/useScenicBackground";
 import { fetchAvatarConfig } from "../api/admin";
 import { normalizeAvatarPresetFromModelPath, DEFAULT_AVATAR_PRESET } from "../utils/avatarConfig";
 
 const router = useRouter();
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 const avatarError = ref(false);
 const { scenicBgUrl, welcomeText, touristSettings, refresh } = useScenicBackground();
 

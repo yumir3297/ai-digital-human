@@ -66,6 +66,7 @@ import { useRouter } from "vue-router";
 import { useScenicBackground } from "../composables/useScenicBackground";
 
 const LANDING_STORAGE_KEY = "a5-landing-images-v1";
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 
 const router = useRouter();
 const { touristSettings } = useScenicBackground();
@@ -73,10 +74,11 @@ const landingTagline = computed(() => touristSettings.value.landing_tagline);
 const footerText = computed(() => touristSettings.value.footer_text);
 
 const defaultSlides = [
-  { id: "scene", src: "/assets/bg-scenic.png", label: "景区导览" },
+  { id: "scene", src: import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal" ? "/assets/bg-scenic.png" : "/licensed-landscape.svg", label: "景区导览" },
 ];
 
 function loadLandingImages() {
+  if (licensedBuild) return null;
   try {
     const raw = localStorage.getItem(LANDING_STORAGE_KEY);
     if (!raw) return null;

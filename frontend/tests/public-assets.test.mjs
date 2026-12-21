@@ -12,30 +12,33 @@ async function fileExists(path) {
   try { await access(path); return true; } catch { return false; }
 }
 
-test("public asset staging excludes tester pages and adds the worklet only for tourists", async () => {
+test("licensed public staging is strict by default; internal mode retains legacy assets", async () => {
   const fixtureRoot = await mkdtemp(resolve(tmpdir(), "guide-public-assets-"));
   try {
     await mkdir(resolve(fixtureRoot, "scripts"));
     await copyFile(resolve(root, "scripts/prepare-public.mjs"), resolve(fixtureRoot, "scripts/prepare-public.mjs"));
     await symlink(resolve(root, "public"), resolve(fixtureRoot, "public"), "dir");
-    const run = (target) => {
-      const result = spawnSync(process.execPath, ["scripts/prepare-public.mjs", target], { cwd: fixtureRoot, encoding: "utf8" });
+    const run = (target, mode = "licensed") => {
+      const result = spawnSync(process.execPath, ["scripts/prepare-public.mjs", target], { cwd: fixtureRoot, encoding: "utf8", env: { ...process.env, PUBLIC_BUILD_MODE: mode } });
       assert.equal(result.status, 0, result.stderr || result.stdout);
     };
     run("tourist");
     const touristStage = resolve(fixtureRoot, ".public-tourist");
-    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png", "assets/slides/灵山大佛.png", "recorder-worklet.js", "favicon.svg"]) {
-      assert.ok(await fileExists(resolve(touristStage, file)), `missing tourist asset ${file}`);
+    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png", "assets/slides/灵山大佛.png"]) {
+      assert.ok(!(await fileExists(resolve(touristStage, file))), `restricted tourist asset leaked: ${file}`);
     }
+    for (const file of ["recorder-worklet.js", "favicon.svg", "licensed-landscape.svg", "offline/map/placeholder-scenic-map.svg"]) assert.ok(await fileExists(resolve(touristStage, file)), `missing safe asset ${file}`);
     for (const file of ["motion-tester.html", "map-tester.html"]) assert.ok(!(await fileExists(resolve(touristStage, file))), `tester leaked: ${file}`);
     run("admin");
     const adminStage = resolve(fixtureRoot, ".public-admin");
-    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png", "favicon.svg"]) {
-      assert.ok(await fileExists(resolve(adminStage, file)), `missing admin asset ${file}`);
+    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png"]) {
+      assert.ok(!(await fileExists(resolve(adminStage, file))), `restricted admin asset leaked: ${file}`);
     }
     for (const file of ["motion-tester.html", "map-tester.html", "recorder-worklet.js"]) {
       assert.ok(!(await fileExists(resolve(adminStage, file))), `admin leaked ${file}`);
     }
+    run("tourist", "internal");
+    assert.ok(await fileExists(resolve(fixtureRoot, ".public-tourist/models/hanfu.vrm")));
   } finally {
     await rm(fixtureRoot, { recursive: true, force: true });
   }

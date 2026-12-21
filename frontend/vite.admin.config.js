@@ -9,5 +9,5 @@ export default defineConfig(({ command }) => {
   config.publicDir = command === "serve"
     ? `${frontendRoot}/public`
     : `${frontendRoot}/.public-admin`;
-  return { ...config, plugins: [vue()] };
+  return { ...config, define: { "import.meta.env.VITE_PUBLIC_BUILD_MODE": JSON.stringify(process.env.PUBLIC_BUILD_MODE || "licensed") }, plugins: [vue()] };
 });

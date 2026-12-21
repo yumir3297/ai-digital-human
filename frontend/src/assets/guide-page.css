@@ -1,7 +1,7 @@
 /* The guide name uses the provided serif face; system serifs stay as fallback. */
 @font-face {
   font-family: "Guide Name Serif";
-  src: url("./fonts/guide-name-serif.ttf") format("truetype");
+  src: local("Noto Serif CJK SC");
   font-style: normal;
   font-weight: 600;
   font-display: swap;
@@ -1103,7 +1103,7 @@
   --guide-panel: #edf1ecf5;
   color-scheme: light;
   background-color: #c1c9bf;
-  background-image: url("./courtyard/garden-wide.webp");
+  background-image: url("/licensed-landscape.svg");
   background-size: cover;
   background-position: center;
 }
@@ -1222,7 +1222,7 @@
 
 @media (orientation: portrait) {
   .tourist-page.courtyard-stage {
-    background-image: url("./courtyard/garden-portrait.webp");
+    background-image: url("/licensed-landscape.svg");
   }
 }
 

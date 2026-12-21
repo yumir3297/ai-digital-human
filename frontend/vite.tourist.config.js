@@ -22,7 +22,7 @@ export default defineConfig(({ command }) => {
   config.server.proxy["/health"] = { target: "http://127.0.0.1:8000", changeOrigin: false };
   return {
     ...config,
-    define: { __APP_VERSION__: JSON.stringify(version) },
+    define: { __APP_VERSION__: JSON.stringify(version), "import.meta.env.VITE_PUBLIC_BUILD_MODE": JSON.stringify(process.env.PUBLIC_BUILD_MODE || "licensed") },
     plugins: [vue(), offlineServiceWorkerPlugin({
       templatePath: `${frontendRoot}/src/offline/service-worker.js`,
       publicDir: `${frontendRoot}/.public-tourist`,

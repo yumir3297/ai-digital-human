@@ -24,7 +24,7 @@
   --el-color-primary-dark-2: #1b2e25;
 
   /* 景区背景图，后续替换视觉时只改这里 */
-  --lingshan-scenic-bg: url("/assets/bg-scenic.png");
+  --lingshan-scenic-bg: url("/licensed-landscape.svg");
 
   /* 兼容现有后台页面使用的通用变量 */
   --brand: var(--lingshan-primary);

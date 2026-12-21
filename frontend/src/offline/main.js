@@ -244,6 +244,10 @@ function showMapEmpty(detail) {
 }
 
 function applyMapMeta(meta) {
+  if (import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal") {
+    showMapEmpty("此竞赛分发版本未包含经核验的景区实景地图，请以现场指示牌与工作人员指引为准。");
+    return;
+  }
   const status = meta && ["verified", "unverified", "missing"].includes(meta.status) ? meta.status : "missing";
   dom.mapWarning.hidden = false;
   dom.mapWarning.textContent = MAP_WARNING_TEXT[status] || MAP_WARNING_TEXT.missing;

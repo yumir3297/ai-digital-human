@@ -1,7 +1,7 @@
 <template>
   <Teleport to="#guide-header-actions">
     <div class="garden-control">
-      <audio ref="audioRef" loop preload="none" class="garden-audio" @error="handleAudioError"></audio>
+      <audio v-if="ambienceSource" ref="audioRef" loop preload="none" class="garden-audio" @error="handleAudioError"></audio>
       <button
         type="button"
         class="garden-toggle"
@@ -34,7 +34,9 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
-const ambienceSource = new URL("../../assets/courtyard/garden-ambience.mp3", import.meta.url).href;
+const ambienceSource = import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal"
+  ? new URL(["..", "..", "assets", "courtyard", "garden-ambience.mp3"].join("/"), import.meta.url).href
+  : "";
 
 const props = defineProps({
   blocked: { type: Boolean, default: false },

@@ -1,6 +1,6 @@
 <template>
   <section class="tourist-page" :class="{ 'has-scenic-background': hasScenicBackground, 'courtyard-stage': useCourtyardStage }" :style="touristPageStyle">
-    <div v-if="!useCourtyardStage && (!visitorConfig.loading.value || forceLegacyStage)" class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: scenicBgUrl }"></div></div>
+    <div v-if="!useCourtyardStage && (!visitorConfig.loading.value || forceLegacyStage)" class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: licensedBuild ? 'url(/licensed-landscape.svg)' : scenicBgUrl }"></div></div>
     <header class="guide-header">
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
       <div class="header-actions" id="guide-header-actions">
@@ -23,15 +23,15 @@
         <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, weatherLoading, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
       <section class="guide-scene" aria-label="数字人导游">
-        <GardenAtmosphere v-if="useCourtyardStage" :blocked="guideSafety.hold || inputBusy || voiceCaptureStarting || audioPlayer.isPlaying.value" />
+        <GardenAtmosphere v-if="useCourtyardStage && !licensedBuild" :blocked="guideSafety.hold || inputBusy || voiceCaptureStarting || audioPlayer.isPlaying.value" />
         <div class="scene-heading">
           <h1>{{ avatarDisplayName }}</h1>
           <span>{{ avatarDisplaySubtitle }}</span>
           <div class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
         </div>
         <div class="avatar-stage">
-          <ThreeAvatar v-if="!avatarError" :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :cancel-key="avatar.roundId.value" :deterministic="avatar.isDeterministic.value" :courtyard="useCourtyardStage" @action-start="avatar.handleActionLifecycle('start', $event)" @action-end="avatar.handleActionLifecycle('end', $event)" @action-error="avatar.handleActionLifecycle('error', $event)" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
-          <AvatarDisplay v-else :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
+          <AvatarDisplay v-if="licensedBuild || avatarError" :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
+          <ThreeAvatar v-else :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :cancel-key="avatar.roundId.value" :deterministic="avatar.isDeterministic.value" :courtyard="useCourtyardStage" @action-start="avatar.handleActionLifecycle('start', $event)" @action-end="avatar.handleActionLifecycle('end', $event)" @action-error="avatar.handleActionLifecycle('error', $event)" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
           <div v-if="activeSubtitle" class="avatar-subtitle" aria-hidden="true">
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
           </div>
@@ -319,6 +319,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import ThreeAvatar from "../../components/ThreeAvatar.vue";
 import AvatarDisplay from "../../components/AvatarDisplay.vue";
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 import GuideIcon from "../../components/GuideIcon.vue";
 import OfflineEntryPrompt from "../../components/OfflineEntryPrompt.vue";
 import GuideContextStatus from "../../components/guide/GuideContextStatus.vue";
@@ -1685,7 +1686,7 @@ const { scenicBgUrl, hasScenicBackground, welcomeText, touristSettings } = useSc
   display: visitorConfig.display,
   refresh: visitorConfig.refresh,
 });
-const useCourtyardStage = computed(() => !visitorConfig.loading.value
+const useCourtyardStage = computed(() => !licensedBuild && !visitorConfig.loading.value
   && !visitorConfig.display.value?.tourist_background?.asset_url
   && !forceLegacyStage.value
   && !courtyardStageFailed.value);

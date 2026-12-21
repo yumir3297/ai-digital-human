@@ -138,7 +138,7 @@
 
         <div class="asset-preview" @click="openBackgroundPicker">
           <img
-            v-if="backgroundPreviewUrl"
+            v-if="backgroundPreviewUrl && !licensedBuild"
             :src="backgroundPreviewUrl"
             alt="游客端背景预览"
           />
@@ -214,7 +214,7 @@
           @change="handleLandingFileSelect"
         />
 
-        <div v-if="landingImages.length" class="landing-gallery">
+        <div v-if="landingImages.length && !licensedBuild" class="landing-gallery">
           <div
             v-for="(img, idx) in landingImages"
             :key="img.id"
@@ -271,6 +271,7 @@ import {
 import { resolveDisplayAssetUrl as resolveAssetUrl } from "../../api/display";
 
 const LANDING_STORAGE_KEY = "a5-landing-images-v1";
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 
 const initialized = ref(false);
 const pageLoading = ref(false);
@@ -317,7 +318,7 @@ const settingsSaving = ref(false);
 const landingImages = ref([]);
 
 const backgroundPreviewUrl = computed(() =>
-  selectedBackgroundPreviewUrl.value || resolveAssetUrl(backgroundAsset.value.asset_url),
+  licensedBuild ? "" : selectedBackgroundPreviewUrl.value || resolveAssetUrl(backgroundAsset.value.asset_url),
 );
 
 function formatNow() {
@@ -354,6 +355,7 @@ function handleBackgroundFileChange(event) {
 }
 
 function loadLandingImages() {
+  if (licensedBuild) { landingImages.value = []; return; }
   try { const raw = localStorage.getItem(LANDING_STORAGE_KEY); if (raw) landingImages.value = JSON.parse(raw); }
   catch { landingImages.value = []; }
 }
@@ -427,7 +429,7 @@ function handleClearLanding() {
 async function loadDisplayAssetState() {
   const assets = await fetchDisplayAssets();
   backgroundAsset.value = {
-    asset_url: assets?.tourist_background?.asset_url || "",
+    asset_url: licensedBuild ? "" : assets?.tourist_background?.asset_url || "",
     file_name: assets?.tourist_background?.file_name || "",
     updated_at: assets?.tourist_background?.updated_at || "",
   };

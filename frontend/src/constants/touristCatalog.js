@@ -1,7 +1,7 @@
 // Existing scenic, route, and question content shared by the in-page guide tools.
 
 export const scenicSpots = [
-  { name: "灵山大佛", emoji: "🗿", desc: "88米高青铜释迦牟尼佛像，灵山景区标志", zone: "qianshan", type: "foxiang", image: "/assets/slides/灵山大佛.png" },
+  { name: "灵山大佛", emoji: "🗿", desc: "88米高青铜释迦牟尼佛像，灵山景区标志", zone: "qianshan", type: "foxiang", image: import.meta.env.VITE_PUBLIC_BUILD_MODE === "internal" ? "/assets/slides/灵山大佛.png" : "" },
   { name: "九龙灌浴", emoji: "🐉", desc: "大型动态音乐群雕，再现佛祖诞生盛景", zone: "qianshan", type: "foxiang", image: "/assets/slides/九龙灌浴.png" },
   { name: "降魔浮雕", emoji: "🪨", desc: "青铜浮雕艺术长墙，讲述佛陀修行故事", zone: "qianshan", type: "wenhua", image: "/assets/slides/降魔浮雕.png" },
   { name: "阿育王柱", emoji: "🪷", desc: "古印度风格石柱，铭刻阿育王经文", zone: "qianshan", type: "wenhua", image: "/assets/slides/阿育王柱_1.png" },

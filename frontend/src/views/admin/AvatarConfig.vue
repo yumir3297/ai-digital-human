@@ -105,7 +105,8 @@
                 <div v-if="previewError" class="preview-error-overlay">
                   <span>模型加载失败</span>
                 </div>
-                <ThreeAvatar
+                <AvatarDisplay v-if="licensedBuild" state="idle" />
+                <ThreeAvatar v-else
                   v-if="!previewError"
                   :preset="selectedPreset"
                   :emotion="previewEmotion"
@@ -202,6 +203,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ElMessage } from "element-plus";
 
 import ThreeAvatar from "../../components/ThreeAvatar.vue";
+import AvatarDisplay from "../../components/AvatarDisplay.vue";
+const licensedBuild = import.meta.env.VITE_PUBLIC_BUILD_MODE !== "internal";
 import {
   fetchAvatarConfigs,
   previewAvatarVoice,
@@ -360,6 +363,7 @@ async function handleVoicePreview() {
 }
 
 async function loadAvatarConfigs() {
+  if (licensedBuild) return;
   const configs = await fetchAvatarConfigs();
   presetToConfigId.value = {};
   configs.forEach((cfg) => {
