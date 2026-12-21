@@ -190,7 +190,7 @@ async def build_pipeline(
         reranker=Reranker(),
     )
 
-    embedder: SentenceTransformerEmbedder | None = None
+    embedder: BaseEmbedder | None = None
     try:
         embedder = await asyncio.to_thread(
             get_cached_embedder,
