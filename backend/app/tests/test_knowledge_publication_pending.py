@@ -224,7 +224,10 @@ def test_only_rag_pending_is_deferred_other_errors_stay_failed(tmp_path):
                 assert failed.state == "failed"
                 assert failed.lease_owner is None
                 assert failed.lease_until is None
-                assert error.args[0] in (failed.error or "")
+                if isinstance(error, AppError):
+                    assert error.message in (failed.error or "")
+                else:
+                    assert failed.error == "Publication failed due to an internal error."
                 item = (await session.execute(
                     select(PublicationItem).where(PublicationItem.job_id == job_id)
                 )).scalar_one()
@@ -1722,7 +1725,7 @@ def test_business_failure_then_cancel_during_compensation_is_not_swallowed(tmp_p
                 async with async_sessionmaker(engine, expire_on_commit=False)() as check:
                     persisted = await check.get(PublicationJob, job_id)
                     assert persisted.state == "failed"
-                    assert "business write failure" in (persisted.error or "")
+                    assert persisted.error == "Publication failed due to an internal error."
             finally:
                 store.delete_release.set()
                 if not task.done():
@@ -1894,7 +1897,7 @@ def test_cancel_during_failure_finalization_waits_for_failed_state_then_propagat
                 async with async_sessionmaker(engine, expire_on_commit=False)() as check:
                     persisted = await check.get(PublicationJob, job_id)
                     assert persisted.state == "failed"
-                    assert "preparation failed" in (persisted.error or "")
+                    assert persisted.error == "Publication failed due to an internal error."
             finally:
                 finalize_release.set()
                 if not task.done():

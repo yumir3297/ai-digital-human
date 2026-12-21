@@ -394,9 +394,9 @@ class KnowledgePublicationService:
         else:
             await self._mark_failed(job_id, owner, error)
             logger.error(
-                "Knowledge publication %s failed during preparation or commit",
+                "Knowledge publication %s failed during preparation or commit exception_type=%s",
                 job_id,
-                exc_info=(type(error), error, error.__traceback__),
+                type(error).__name__,
             )
 
     async def run_publication(self, job_id: str) -> bool:
@@ -805,7 +805,7 @@ class KnowledgePublicationService:
         return job, list(result.all())
 
     async def _mark_failed(self, job_id: str, owner: str, error: Exception) -> None:
-        message = str(error)[:4000]
+        message = error.message[:4000] if isinstance(error, AppError) else "Publication failed due to an internal error."
         db_now = _database_now_expression(self.session)
         failed = await self.session.execute(
             update(PublicationJob)
@@ -852,7 +852,7 @@ class KnowledgePublicationService:
                 state="queued",
                 lease_owner=None,
                 lease_until=retry_at,
-                error=str(error)[:4000],
+                error=error.message[:4000],
             )
             .execution_options(synchronize_session=False)
         )
