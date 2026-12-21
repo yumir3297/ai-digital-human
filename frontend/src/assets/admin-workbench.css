@@ -97,6 +97,7 @@
 .admin-layout .assets-hero :is(h2, p) { color: var(--admin-ink); }
 .admin-layout .knowledge-layout > .stat-grid,
 .admin-layout .avatar-admin-layout > .stat-grid { display: none; }
+.admin-layout .avatar-admin-layout > .stat-grid.licensed-summary { display: grid; }
 .admin-layout .knowledge-hero .hero-pills { display: none; }
 .admin-layout .knowledge-main { grid-template-columns: minmax(0, 1fr); }
 .admin-layout .knowledge-table-card { padding: 18px; }

@@ -3,7 +3,7 @@
     <header class="panel-card avatar-hero">
       <div>
         <h2>数字人配置</h2>
-        <p>统一维护游客端导览形象与语音表现，让数字人页面既能讲得清楚，也能展示得更有景区气质。</p>
+        <p>{{ licensedBuild ? "只读查看服务端角色和音色；分发版使用独立的原创二维替身。" : "统一维护游客端导览形象与语音表现，让数字人页面既能讲得清楚，也能展示得更有景区气质。" }}</p>
       </div>
       <div class="hero-actions">
         <span v-if="lastUpdatedAt" class="hero-updated">更新于 {{ lastUpdatedAt }}</span>
@@ -11,7 +11,7 @@
       </div>
     </header>
 
-    <div class="stat-grid" v-loading="pageLoading && !initialized">
+    <div :class="['stat-grid', { 'licensed-summary': licensedBuild }]" v-loading="pageLoading && !initialized">
       <article
         v-for="card in summaryCards"
         :key="card.key"
@@ -29,7 +29,7 @@
       <div class="section-heading">
         <div>
           <h3>数字人工作台</h3>
-          <p>调整游客端当前使用的形象、语音音色和演示状态，保存后可直接应用到导览页。</p>
+          <p>{{ licensedBuild ? "下方展示原创二维替身，与服务端已保存角色不是同一形象；游客端称呼可沿用已配置名称。" : "调整游客端当前使用的形象、语音音色和演示状态，保存后可直接应用到导览页。" }}</p>
         </div>
       </div>
 
@@ -65,7 +65,7 @@
           <div class="sub-block">
             <div class="block-head">
               <strong>语音音色</strong>
-              <small>保存后应用到游客端回答语音</small>
+              <small>{{ licensedBuild ? "服务端已保存音色见上方摘要" : "保存后应用到游客端回答语音" }}</small>
             </div>
 
             <el-form label-width="84px" class="voice-form">
@@ -255,6 +255,7 @@ function loadLocalPrefs() {
 
 const localPrefs = loadLocalPrefs();
 const initialized = ref(false);
+const hasActiveConfig = ref(false);
 const pageLoading = ref(false);
 const saving = ref(false);
 const lastUpdatedAt = ref("");
@@ -294,18 +295,18 @@ const summaryCards = computed(() => [
   {
     key: "avatar",
     kicker: "",
-    value: currentAvatarLabel.value,
-    label: "当前数字人形象",
-    note: "决定游客端的第一人物印象与讲解气质。",
+    value: licensedBuild && !hasActiveConfig.value ? "未读取到启用角色" : currentAvatarLabel.value,
+    label: licensedBuild ? "服务端已保存角色" : "当前数字人形象",
+    note: licensedBuild ? "分发版不展示该角色模型，使用原创二维替身。" : "决定游客端的第一人物印象与讲解气质。",
     accent: "#0f766e",
     soft: "#dcf7f1",
   },
   {
     key: "voice",
     kicker: "",
-    value: voiceLabel.value,
-    label: "当前语音音色",
-    note: "会直接影响游客端回答播放时的服务感。",
+    value: licensedBuild && !hasActiveConfig.value ? "未读取到启用音色" : voiceLabel.value,
+    label: licensedBuild ? "服务端已保存音色" : "当前语音音色",
+    note: licensedBuild ? "游客对话沿用现有服务配置。" : "会直接影响游客端回答播放时的服务感。",
     accent: "#b8894f",
     soft: "#f8ecd8",
   },
@@ -369,6 +370,7 @@ async function handleVoicePreview() {
 
 async function loadAvatarConfigs() {
   const configs = await fetchAvatarConfigs();
+  hasActiveConfig.value = configs.some((cfg) => cfg.is_active);
   presetToConfigId.value = {};
   configs.forEach((cfg) => {
     const preset = normalizeAvatarPresetFromModelPath(cfg.model_path);

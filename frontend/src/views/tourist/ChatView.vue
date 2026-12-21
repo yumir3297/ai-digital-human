@@ -30,7 +30,7 @@
           <div v-if="!licensedBuild" class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
         </div>
         <div class="avatar-stage">
-          <AvatarDisplay v-if="licensedBuild || avatarError" :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
+          <AvatarDisplay v-if="licensedBuild || avatarError" :name="avatarDisplayName" :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
           <ThreeAvatar v-else :preset="avatarConfig.modelKey" :emotion="avatar.currentEmotion.value" :is-speaking="digitalHumanSpeaking" :speech-progress="speechProgress" :speech-elapsed-ms="speechElapsedMs" :speech-duration-ms="speechDurationMs" :speech-sync-active="digitalHumanSpeechSync" :viseme-timeline="visemeTimeline" :avatar-state="digitalHumanAvatarState" :action="avatar.currentAction.value" :action-key="avatar.actionKey.value" :cancel-key="avatar.roundId.value" :deterministic="avatar.isDeterministic.value" :courtyard="useCourtyardStage" @action-start="avatar.handleActionLifecycle('start', $event)" @action-end="avatar.handleActionLifecycle('end', $event)" @action-error="avatar.handleActionLifecycle('error', $event)" @loaded="handleAvatarLoaded" @error="handleAvatarLoadError" @courtyard-error="handleCourtyardError" />
           <div v-if="activeSubtitle" class="avatar-subtitle" aria-hidden="true">
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
@@ -482,8 +482,8 @@ const AVATAR_MODEL_MAP = {
   modern: { name: "景行", subtitle: "景行 · 智能导览导游" },
 };
 
-const avatarDisplayName = computed(() => touristSettings.value.guide_name || AVATAR_MODEL_MAP[avatarConfig.value.modelKey]?.name || "小灵");
-const avatarDisplaySubtitle = computed(() => touristSettings.value.guide_subtitle || AVATAR_MODEL_MAP[avatarConfig.value.modelKey]?.subtitle || "数字人导游");
+const avatarDisplayName = computed(() => touristSettings.value.guide_name || (licensedBuild ? "小灵" : AVATAR_MODEL_MAP[avatarConfig.value.modelKey]?.name) || "小灵");
+const avatarDisplaySubtitle = computed(() => touristSettings.value.guide_subtitle || (licensedBuild ? "数字人导游" : AVATAR_MODEL_MAP[avatarConfig.value.modelKey]?.subtitle) || "数字人导游");
 
 const query = ref("");
 const pendingIntentQuery = ref("");

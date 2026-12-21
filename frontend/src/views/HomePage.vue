@@ -76,7 +76,7 @@ const AVATAR_MODEL_MAP = {
   hanfu: "清岚",
   modern: "景行",
 };
-const avatarName = computed(() => AVATAR_MODEL_MAP[activePreset.value] || "清岚");
+const avatarName = computed(() => licensedBuild ? "小灵" : AVATAR_MODEL_MAP[activePreset.value] || "清岚");
 
 async function loadAvatarPreset() {
   try {

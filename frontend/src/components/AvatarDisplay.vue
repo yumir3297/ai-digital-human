@@ -1,5 +1,5 @@
 <template>
-  <div :class="['avatar-display', `state-${state}`]" aria-label="原创二维数字人导游小灵">
+  <div :class="['avatar-display', `state-${state}`]" role="img" :aria-label="`原创二维数字人导游${name}`">
     <div class="avatar-ring">
       <svg class="avatar-face" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-label="二维说话状态口型节奏为 CSS 模拟，不是语音口型同步">
         <circle class="avatar-head" cx="50" cy="48" r="34" />
@@ -24,6 +24,7 @@
 
 <script setup>
 defineProps({
+  name: { type: String, default: "小灵" },
   state: {
     type: String,
     default: "idle",

@@ -2,8 +2,8 @@
   <section class="display-assets-layout">
     <header class="assets-hero">
       <div>
-        <h2>页面资源替换</h2>
-        <p>统一管理游客端视觉资源，支持风景背景与轮播配图的上传替换。</p>
+        <h2>{{ licensedBuild ? "页面与素材" : "页面资源替换" }}</h2>
+        <p>{{ licensedBuild ? "只读查看游客端已保存设置；分发版使用内置原创背景。" : "统一管理游客端视觉资源，支持风景背景与轮播配图的上传替换。" }}</p>
       </div>
       <div class="hero-actions">
         <span v-if="lastUpdatedAt" class="hero-updated">更新于 {{ lastUpdatedAt }}</span>
@@ -66,7 +66,7 @@
       <div class="section-heading">
         <div>
           <h3>游客端品牌与主题</h3>
-          <p>集中配置游客页品牌、数字人称呼、字体、强调色和风景照片的边缘渐隐效果。</p>
+          <p>{{ licensedBuild ? "查看游客页品牌、数字人称呼、字体及主题设置。" : "集中配置游客页品牌、数字人称呼、字体、强调色和风景照片的边缘渐隐效果。" }}</p>
         </div>
         <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "只读：沿用已配置内容" : "游客页即时生效" }}</el-tag>
       </div>
@@ -75,7 +75,7 @@
           <label class="settings-field"><span>品牌名称</span><el-input v-model="touristSettings.brand_name" maxlength="40" show-word-limit :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>首页导览文案</span><el-input v-model="touristSettings.landing_tagline" maxlength="80" :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>页脚说明（可留空）</span><el-input v-model="touristSettings.footer_text" maxlength="120" :disabled="licensedBuild" /></label>
-          <label class="settings-field"><span>数字人姓名（留空沿用形象配置）</span><el-input v-model="touristSettings.guide_name" maxlength="24" :disabled="licensedBuild" /></label>
+          <label class="settings-field"><span>{{ licensedBuild ? "数字人姓名（留空使用小灵）" : "数字人姓名（留空沿用形象配置）" }}</span><el-input v-model="touristSettings.guide_name" maxlength="24" :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>数字人副标题</span><el-input v-model="touristSettings.guide_subtitle" maxlength="40" :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>游客端字体</span>
             <el-select v-model="touristSettings.font_style" :disabled="licensedBuild">
