@@ -1,9 +1,13 @@
 # 参赛交付台账
 
-## 基线与协作约定
+## 当前候选
+
+本地 `release/competition-rc` 的运行源码为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。[本轮验收与制品](rc-acceptance.md)、[创新证据](rc-research-evidence.md)、[架构及分支取舍](rc-architecture.md)、[任务台账](rc-task-ledger.md)和[签字范围](rc-freeze-gates.md)以此版本为准。
+
+## 历史集成基线与协作约定
 
 - 正式集成分支：`integration/competition-final-delivery`，独立工作区 `RuanJianBei-final-delivery`。
-- 当前本机验收的产品源码：`b6f6f8718fce72ad9f339a2762cf85d229aa1555`。[同 SHA 验收和放行条件](release-acceptance.md)汇总双站制品、浏览器、数据库和实际模型证据；尚未冻结或批准外发。
+- 历史集成验收使用 `b6f6f8718fce72ad9f339a2762cf85d229aa1555`。[该次验收和放行条件](release-acceptance.md)保留双站制品、浏览器、数据库和实际模型证据。
 - 起始版本：`392c853`（2026-12-20），包含远端主分支 `c9af839` 和 `3126cfc` 的统一导览改进。`505e15c` 是另一条知识工作台分支，存在功能重叠和独有变更；以实际差异决定是否移植。
 - 远端分支头已用 `git ls-remote --heads origin` 比对。原工作区、历史研究分支和已有工作树继续保留。正式推送与打标签待验收及授权。
 - 总控、架构及独立审查使用 GPT-6.2 Sol。目录中没有 GPT-6.2 Terra，推进组使用 GPT-6.1 Terra；编码优先使用已查实可调用的 Luna 或 OpenCode Go 模型。

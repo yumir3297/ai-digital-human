@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 295" role="img" aria-labelledby="title desc">
+  <title id="title">检索服务层：21 道可回答的合成问题</title>
+  <desc id="desc">生产默认和全语料 BM25 的召回均为 1.000，MRR 均为 0.913；候选窗 5 分别为 1.000 和 0.921；主体组合策略均为 0.524。</desc>
+  <rect width="860" height="295" fill="#f8fafc" rx="10"/>
+  <g font-family="system-ui, sans-serif" fill="#172c43" font-size="14">
+    <text x="26" y="31" font-weight="700" font-size="18">四组检索对照 · 可回答题（n=21）</text>
+    <rect x="534" y="17" width="16" height="12" fill="#176b76"/><text x="557" y="28">R@5</text>
+    <rect x="641" y="17" width="16" height="12" fill="#a74a29"/><text x="664" y="28">MRR@5</text>
+    <path d="M260 49V243 M380 49V243 M500 49V243 M620 49V243 M740 49V243" stroke="#d4dce4"/>
+    <text x="252" y="265">0</text><text x="366" y="265">0.25</text><text x="490" y="265">0.5</text>
+    <text x="606" y="265">0.75</text><text x="735" y="265">1</text>
+    <text x="26" y="81">生产默认（候选窗 20）</text>
+    <text x="26" y="128">全语料 BM25</text>
+    <text x="26" y="175">仅缩候选窗为 5</text>
+    <text x="26" y="222">主体组合策略</text>
+    <g fill="#176b76">
+      <rect x="260" y="60" width="480" height="12"/><rect x="260" y="107" width="480" height="12"/>
+      <rect x="260" y="154" width="480" height="12"/><rect x="260" y="201" width="251.4" height="12"/>
+    </g>
+    <g fill="#a74a29">
+      <rect x="260" y="78" width="438.1" height="12"/><rect x="260" y="125" width="438.1" height="12"/>
+      <rect x="260" y="172" width="441.9" height="12"/><rect x="260" y="219" width="251.4" height="12"/>
+    </g>
+    <text x="749" y="71">1.000</text><text x="706" y="89">0.913</text>
+    <text x="749" y="118">1.000</text><text x="706" y="136">0.913</text>
+    <text x="749" y="165">1.000</text><text x="710" y="183">0.921</text>
+    <text x="520" y="212">0.524</text><text x="520" y="230">0.524</text>
+    <text x="26" y="282" font-size="12">27 道合成题中的 21 道可回答题；无答案题另计。实测源码 db06e2b。</text>
+  </g>
+</svg>

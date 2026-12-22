@@ -47,7 +47,7 @@ docker compose --env-file deploy/runtime.env \
 单独检查候选镜像时，可从仓库根目录用提交归档构建：
 
 ```sh
-SOURCE_SHA="$(git rev-parse HEAD)"
+: "${SOURCE_SHA:?Set the full, accepted runtime source SHA}"
 git archive "$SOURCE_SHA" .dockerignore deploy/backend.Dockerfile backend data/processed \
   | docker build --build-arg SOURCE_SHA="$SOURCE_SHA" \
     -f deploy/backend.Dockerfile -t scenic-guide-backend:candidate -
@@ -57,7 +57,7 @@ git archive "$SOURCE_SHA" .dockerignore deploy/backend.Dockerfile backend data/p
 
 部署前须确认镜像平台和最终 digest；`requirements.txt` 含 Torch CPU index 且部分传递依赖没有版本/hash，当前 Dockerfile 不使用 `--require-hashes`。目标机确认后生成完整平台锁，验证安装清单后再替换候选安装层。
 
-后端部署候选清单由 `scripts/package_backend_release.py` 写入新文件；先在已锁定的源码提交上构建镜像，再从 Docker 读取不可变 image ID，并从同一源码核实 Alembic schema head。构建必须把相同 SHA 作为 `SOURCE_SHA` build arg 写入 OCI `org.opencontainers.image.revision` 标签；Compose 通过 `deploy/runtime.env` 要求显式设置它。能力列表逐项对应接口契约，游客当前要求包括 `visitor-config-v1`、`chat-sse-v1`、`tourist-feedback-v1`、`guide-context-v1`，不可从健康状态推断。`deploy-backend.sh` 使用 Docker Compose v2 `config --format json` 从命名的 `api` service 读取镜像，不能依赖 `config --images` 输出顺序；停机前再次比对真实构建 image ID 和标签 SHA，并在迁移后比对实时 schema head和接口响应；完成后原子提升 current 元数据。
+后端部署候选清单由 `scripts/package_backend_release.py` 写入新文件；传入 `--source-sha "$SOURCE_SHA"`（与 `deploy/runtime.env` 中同一个完整 SHA，提交归档没有 `.git`）、Docker 读取的 `--image-id` 以及同一源码核实的 `--schema-head`。构建会把此 SHA 写入 OCI `org.opencontainers.image.revision` 标签。能力列表逐项对应接口契约，游客当前要求包括 `visitor-config-v1`、`chat-sse-v1`、`tourist-feedback-v1`、`guide-context-v1`，不可从健康状态推断。`deploy-backend.sh` 使用 Docker Compose v2 `config --format json` 从命名的 `api` service 读取镜像，不能依赖 `config --images` 输出顺序；停机前再次比对真实构建 image ID 和标签 SHA，并在迁移后比对实时 schema head 和接口响应；完成后原子提升 current 元数据。
 
 ## 一次性数据库动作
 
@@ -70,15 +70,16 @@ docker compose --env-file deploy/runtime.env -f deploy/compose.yaml run --rm ini
 
 Compose 文件不会代替维护窗口、旧进程排空、数据库备份或恢复验证。`migrate` 与 `initialize` 都使用同一候选 API 镜像和环境；重复初始化只补缺失基础数据，不覆盖运营行。
 
-备份操作须使用受限的备份目录和 `umask 077`。在隔离恢复演练中，用 `restore-state.sh --archive "$STATE_ARCHIVE" --target "$NEW_RESTORE_STAGE"` 验证并展开备份，其中目标是尚不存在的 `restore-*` 目录。脚本只恢复到暂存目录；其 `database.snapshot` 需要单独还原到空白的隔离 PostgreSQL 数据库并核对 schema 与业务样本。执行前应明确核对主机、目标库和路径，并验证文件卷与数据库来自同一停写窗口。[本机演练记录](../final-delivery/deployment-audit.md#备份与恢复的本机演练)未覆盖正式 Compose 或生产数据。
+备份操作须使用受限的备份目录和 `umask 077`。在隔离恢复演练中，用 `restore-state.sh --archive "$STATE_ARCHIVE" --target "$NEW_RESTORE_STAGE"` 验证并展开备份，其中目标是尚不存在的 `restore-*` 目录。脚本只恢复到暂存目录；其 `database.snapshot` 需要单独还原到空白的隔离 PostgreSQL 数据库并核对 schema 与业务样本。执行前应明确核对主机、目标库和路径，并验证文件卷与数据库来自同一停写窗口。[本机演练](../final-delivery/rc-acceptance.md#同一源码的实测结果)未覆盖正式 Compose 或生产数据。
 
 启动前需在仓库根目录执行两个独立构建。在干净的源码提交上分别打包；清单记录源码 SHA、锁定的 Vite 版本、后端能力需求和全部静态文件 SHA256。
 
 ```sh
+: "${SOURCE_SHA:?Set the full, accepted runtime source SHA}"
 npm --prefix frontend run build:tourist
 npm --prefix frontend run build:admin
-python scripts/package_frontend_release.py --app tourist --release-id tourist-20261108a --dist frontend/dist/tourist --output var/releases/tourist/tourist-20261108a
-python scripts/package_frontend_release.py --app admin --release-id admin-20261108a --dist frontend/dist/admin --output var/releases/admin/admin-20261108a
+python scripts/package_frontend_release.py --app tourist --source-sha "$SOURCE_SHA" --release-id tourist-20261108a --dist frontend/dist/tourist --output var/releases/tourist/tourist-20261108a
+python scripts/package_frontend_release.py --app admin --source-sha "$SOURCE_SHA" --release-id admin-20261108a --dist frontend/dist/admin --output var/releases/admin/admin-20261108a
 deploy/scripts/publish-static.sh --app tourist --web-root "$TOURIST_WEB_ROOT" --backend-release var/backend-release.json --release-dir var/releases/tourist/tourist-20261108a --lock-file "$DEPLOY_LOCK_FILE"
 deploy/scripts/publish-static.sh --app admin --web-root "$ADMIN_WEB_ROOT" --backend-release var/backend-release.json --release-dir var/releases/admin/admin-20261108a --lock-file "$DEPLOY_LOCK_FILE"
 ```
