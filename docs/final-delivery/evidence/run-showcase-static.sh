@@ -38,8 +38,8 @@ package() {
     done
 }
 
-run_offline "$python" -m unittest scripts/test_static_release_contract.py -v > "$work/contracts.log" 2>&1
 (cd frontend; run_offline npm ci --cache "$work/npm-cache" --offline --no-audit --no-fund --strict-peer-deps) > "$work/install.log" 2>&1
+run_offline "$python" -m unittest scripts/test_static_release_contract.py -v > "$work/contracts.log" 2>&1 || { tail -45 "$work/contracts.log" >&2; exit 1; }
 PUBLIC_BUILD_MODE= build default
 package default
 cp -R frontend/dist "$work/dist-default"

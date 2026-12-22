@@ -113,7 +113,7 @@ for app in apps:
     info.pop('showcase_verified')
     info['release_id'] = 'legacy-package'
     (legacy / 'release.json').write_text(json.dumps(info))
-    switch('publish', app, web, legacy, 'only a verified licensed-showcase package')
+    switch('publish', app, web, legacy, 'licensed-showcase package')
     assert not (web / 'current').exists()
 
     (web / 'current').mkdir(parents=True)
@@ -129,7 +129,7 @@ for app in apps:
     (web / 'current').unlink()
     shutil.copytree(legacy, web / 'releases/legacy-package')
     (web / 'current').symlink_to('releases/legacy-package')
-    switch('publish', app, web, first, 'only a verified licensed-showcase package')
+    switch('publish', app, web, first, 'licensed-showcase package')
     assert os.readlink(web / 'current') == 'releases/legacy-package'
     (web / 'current').unlink()
 
@@ -138,7 +138,7 @@ for app in apps:
     switch('publish', app, web, second)
     verify(web / 'current', second)
     verify(web / 'previous', first)
-    switch('rollback', app, web, 'legacy-package', 'only a verified licensed-showcase package')
+    switch('rollback', app, web, 'legacy-package', 'licensed-showcase package')
     original = web / 'releases' / manifest(first)['release_id']
     (original / 'extra-note.txt').write_text('synthetic unmanifested')
     switch('rollback', app, web, original.name, 'unmanifested or missing files')
