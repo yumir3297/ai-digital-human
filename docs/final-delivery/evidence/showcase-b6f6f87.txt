@@ -1,0 +1,8 @@
+Source: b6f6f8718fce72ad9f339a2762cf85d229aa1555
+Private evidence: $PRIVATE_TEMP_ROOT/integration-static.8iuXNj; runner summaries i4-final-independent.O15n1g/logs/static.lFYjzY and verify.dDCD7f
+17 Python contracts passed. Offline npm install and default, explicit licensed and internal builds passed for both apps; internal packages rejected with exit 2.
+Default and explicitly licensed packs (excluding root release.json): tourist 39 files, 13 runtime dependencies, 17 notice records and 19 notice files; admin 68 files, 27 runtime dependencies, 29 notice records and 36 notice-directory files. Checked 18 and 34 audited upstream material digests respectively, plus embedded asset bytes, copyright lines, lock paths and installed aliases. DOMPurify remains pending.
+New private publish and rollback passed on both sites. Real historical ad30852 current links were separately upgraded; both sites could roll back to historical and new releases with HTTP readback. No source maps, source map references or observed machine-local paths in the audited packs.
+Malformed or incomplete inventories, tampered notices, missing evidence, overlapping destinations and explicit external operations rejected with exit 2. Failed publish/rollback attempts left links and release directories unchanged. Repeated packaging left input file content, mode and mtime unchanged.
+Chrome old worker 54c80f69efff served the old cache while 98447dff44bc was waiting. Closing the old client allowed activation; only the new cache remained and offline reload returned schematic map metadata with tiles: [].
+Independent candidate and integrated static checks exited 0. Scope: trusted private releases; this evidence grants no public distribution permission.

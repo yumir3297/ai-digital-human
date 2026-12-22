@@ -1,0 +1,10 @@
+Source: b6f6f8718fce72ad9f339a2762cf85d229aa1555
+Private evidence: $PRIVATE_TEMP_ROOT/i7-bge.mxK1x1; combined i4-final-independent.O15n1g/logs/bge.lFFIsP
+BAAI/bge-small-zh-v1.5@7999e1d3359715c523056ef9478215996d62a620; weights SHA-256: 354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026
+Fresh PostgreSQL: Alembic f8a1b2c3d4e5, default v1 {} unlinked, no history, no knowledge; managed generation 1/0.
+Actual initial rules: top_k=5, candidate_k=20, chunk_profile=current, no aliases/rewrites.
+Draft hidden; first publication used repository fallback at 1/0 and returned a601f15a-e596-449d-89a4-98b7bf01f282.
+Rebuild 1/1: retrieval and direct Chroma both returned ke_1_a601f15a-e596-449d-89a4-98b7bf01f282_001 in scenic_knowledge_chunks_stage_a83442932211189b.
+Draft edit kept that revision visible. Incremental publication returned only ke_1_a9fe525c-3d4e-416d-9111-277dea713798_001 to retrieval; both records remained in raw Chroma.
+Withdrawal hid both revisions from retrieval. Empty rebuild switched collection to scenic_knowledge_chunks_stage_30ab516529029685, with no raw records and empty_collection fallback.
+PostgreSQL stopped; exit 0. No CrossEncoder or ranking claim.

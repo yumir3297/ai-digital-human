@@ -50,3 +50,7 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 [证据摘要](evidence/product-gateway-worker-4a12b83.txt)，退出 0。百炼日志及展示界面修复合入后，两个实际站点在新 PostgreSQL 库上用同一合成夹具复跑。DOCX 的编辑、来源保留、游客引用，OCR 的识别、提示、原件和草稿隔离，以及独立行程 worker 的 version 3 保存/读回均通过；两段浏览器运行均无外站请求被拦截，临时库已停止。独立验收用相同 SHA 分别运行原脚本和私有补测，均退出 0；同时验证编辑前后草稿、按标题和关键句的 OCR 草稿来源隔离、游客原件地址 404、管理无令牌 401。其证据索引是 `$PRIVATE_TEMP_ROOT/p4-4a12b83-independent.Xtcm23/acceptance.txt`。游客引用核对使用实际 SSE 终态来源，未检查渐进到达时序或界面引用气泡。
 
 同一 SHA 加上 `P4_PACKAGED_STATIC=1` 再次退出 0。核对 NGINX 两个根均指向发布后的 `current`；浏览器 DOCX、OCR、独立行程 worker 和 version 3 读回通过。日志：`$PRIVATE_TEMP_ROOT/product-gateway-worker.OS2CPyZb/logs/`。
+
+### `b6f6f87` 同 SHA 已发布制品回归
+
+[证据摘要](evidence/product-gateway-worker-b6f6f87.txt)，退出 0。使用 `P4_PACKAGED_STATIC=1`，真实 NGINX 从两站发布后的 `current` 读取文件。DOCX 在管理 UI 上传、编辑及发布，游客目录和 SSE 终态引用同一 revision；两次草稿隔离通过。扫描 PDF 实际 OCR，校验正文关键句、校对提示、原件字节及游客 404、匿名管理 401。独立 worker 使用回环固定规则服务，完成合成行程，游客确认并读回 version 3。两轮浏览器拦截外站请求均为 0，临时 PostgreSQL 已停止。游客问答走仓库回退；未测 SSE 渐进时序、引用气泡或真实供应商。

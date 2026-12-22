@@ -87,3 +87,10 @@
 - `c7fb9fb`（未合入）独立归档：离线安装后 Python 12 项契约通过，三种构建、双站静态切换和旧 SW 通过；默认及显式展示包分别有游客 39、管理 68 个文件（不计根清单）。实际运行时锁路径、版本、安装别名与审计一致；游客可核对 18 项、管理 34 项上游材料哈希，另核对内嵌 SVG/PNG/GIF 和版权行。两站从实际旧 `current` 升级，两次发布、回滚旧版、回滚新版，HTTP 读回与清单一致。重复打包保持 `dist` 的哈希、模式与 mtime；相交、姐妹站点和符号链接输出拒绝且不改产物；外发打包及带外发标记的发布/回滚均拒绝。DOMPurify MPL 原文有一处尾随空格，必须保留原始字节。独立目录 `$PRIVATE_TEMP_ROOT/integration-static.jqYKyP/`。
 - **`c7fb9fb` 的新增阻断**：只删已列材料文件会被拒绝；同时删通知记录、文件及其 `files` 哈希后，游客和管理私有发布均退出 0 并建立 `current`。独立把两站实际构建的模块清单置为 `chunks: []` 后，仍产生 21、33 个文件的私有包，通知记录均为零（`missing-inventory-probe.log`）。须区分受信私有范围内的历史格式与新版，按固定锁和实际双站材料验收新版完整性。静态复跑入口已调整为先离线安装再执行依赖 npm 材料的 Python 契约；首次未安装运行的 5 个报错没有计为通过。
 - `d17c9c2` 独立复验通过普通缺项拒绝（单条或全部通知、被删 chunk、空清单、缺依赖），两站实际材料、历史 `current` 升级/回滚、路径隔离、外发拒绝和旧 SW 均通过。但移除新版 `evidence`、`production_dependencies`、`provenance` 和 `license_review_pending` 四个字段及其通知材料后，仍能走历史兼容分支；实测两站退出 0，即使包保留 `purpose: private` 和 `.vite/module-inventory.json`。未合入。证据 `$PRIVATE_TEMP_ROOT/integration-static.oE5NyY/format-discriminator-probe.log`，同目录有完整复跑日志。
+- 最终 `4f40323` 通过独立验收，整体合入 `b6f6f87`；上述未通过的中间提交没有单独进入集成。双站实际旧包均可升可退；新版删掉四个证据字段后仍按新版拒绝，畸形 JSON 按预期退出 2，无 tracebacks 或切换。相交和外发均拒绝，测试隔离且正常 `dist` 内容、模式与 mtime 不变；通知原文、锁路径、安装别名、嵌入媒体和旧 SW 均通过。证据 `$PRIVATE_TEMP_ROOT/integration-static.wnW5AT/`。旧格式仅供可信私有切换，新版要求相同锁及通知映射；无外发放行。
+
+### `b6f6f87` 集成复跑
+
+[证据摘要](evidence/showcase-b6f6f87.txt)，退出 0。用集成源码再次离线构建三种模式，并复验实际材料、两站历史 `current` 升级及回滚、缺项与外发拒绝、构建目录只读和真实 Chrome 旧 SW。游客/管理包分别保留 13/27 个运行时依赖，17/29 条通知记录；实际通知目录有 19/36 个文件，另分别与 18/34 项上游材料哈希比对。随后在[真实双站 NGINX](product-gateway-worker-acceptance.md#b6f6f87-同-sha-已发布制品回归)实际使用的 `current` 目录上再次核对独立上游材料。DOMPurify 许可路径仍待确定。
+
+仓库内的静态复跑入口用上文命令，将版本参数替换为 `b6f6f87`。同一验收机可用 `CHECK_FORMAT_DISCRIMINATOR=1 sh "$PRIVATE_TEMP_ROOT/i4-final-independent.O15n1g/run-candidate-checks.sh" b6f6f87` 加跑独立上游比对、真实历史 `current` 和输入输出隔离。该包材料探针依赖同一私有临时根内的 `i4-upstream.rXOmRU` 原始审计和历史制品，版本库只留证据摘要。

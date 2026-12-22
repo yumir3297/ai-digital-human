@@ -46,3 +46,7 @@ sh docs/final-delivery/evidence/run-managed-index-bge-smoke.sh \
 ### `4a12b83` 迁移与索引同 SHA 复跑
 
 [运行摘要](evidence/managed-index-bge-4a12b83.txt)，退出 0。使用同一固定模型、新库和新索引目录，默认规则、七阶段检索状态及实际 Chroma 命中记录通过；数据库已停止。
+
+### `b6f6f87` 迁移与索引同 SHA 复跑
+
+[运行摘要](evidence/managed-index-bge-b6f6f87.txt)，退出 0。双站通知合入后，用同一固定模型、新 PostgreSQL 和 Chroma 全量复跑。确认新库默认规则、发布前和首次发布回退、重建后应用检索和直接 Chroma 命中相同 chunk、增量只引用新版本、撤回隐藏和空索引回退。数据库已停止。
