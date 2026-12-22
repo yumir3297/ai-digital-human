@@ -1,0 +1,8 @@
+Source: 4a12b83aab2c5a9ac8b5b1ca6ca1ce158dc33f0a
+Private evidence: $PRIVATE_TEMP_ROOT/integration-static.9mkYjr; repository runner independently repeated in integration-static.GQZej4
+Three Python contracts passed. Offline npm install and default, explicit licensed and internal builds passed for both apps.
+Tourist licensed files=20; only SW/precache timestamp differs between default and explicit. Admin files=32; no hash differences.
+Internal files=106 tourist / 115 admin; four models each, packaging rejected for both (exit 2, no package).
+Two private publishes and one rollback per app: hashes, file set and previous link checked. Modified, missing and extra files, including nested release.json, rejected. Old non-showcase package and legacy current rejected without mutation.
+Chrome old worker 54c80f69efff remained in control and returned unverified map while new worker 98447dff44bc waited. After old client closes, only the new cache remains and an offline reload shows schematic map metadata tiles: [].
+Static and browser SW commands exited 0. No release permission or complete notices.

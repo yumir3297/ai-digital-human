@@ -3,7 +3,7 @@
 set -euo pipefail
 # Discard credentials, proxy settings and unrelated project variables.
 if [ "${P4_CLEAN_ENV:-}" != 1 ]; then
-  exec env -i P4_CLEAN_ENV=1 LC_ALL=C PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" SHA="${SHA:-}" PY="${PY:-}" PYDEPS="${PYDEPS:-}" NGINX="${NGINX:-}" MIME_TYPES="${MIME_TYPES:-}" CHROME="${CHROME:-}" NPM_CACHE="${NPM_CACHE:-}" /bin/bash "$0" "$@"
+  exec env -i P4_CLEAN_ENV=1 LC_ALL=C PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" SHA="${SHA:-}" PY="${PY:-}" PYDEPS="${PYDEPS:-}" NGINX="${NGINX:-}" MIME_TYPES="${MIME_TYPES:-}" CHROME="${CHROME:-}" NPM_CACHE="${NPM_CACHE:-}" DEMO_DOCX_PATH="${DEMO_DOCX_PATH:-}" DEMO_SCAN_PATH="${DEMO_SCAN_PATH:-}" KNOWLEDGE_OCR_EXECUTABLE="${KNOWLEDGE_OCR_EXECUTABLE:-}" /bin/bash "$0" "$@"
 fi
 : "${SHA:?Set SHA to a frozen commit}" "${PY:?Set PY to Python with project dependencies}" "${NGINX:?Set NGINX to a local nginx executable}" "${CHROME:?Set CHROME to Chrome executable}" "${NPM_CACHE:?Set NPM_CACHE to an offline npm cache}" "${MIME_TYPES:?Set MIME_TYPES to nginx mime.types}"
 ROOT=$(git rev-parse --show-toplevel); SHA=$(git rev-parse --verify "$SHA^{commit}"); EVIDENCE=$(cd "$(dirname "$0")" && pwd)
@@ -14,8 +14,20 @@ ditto "$NPM_CACHE" "$D/npm-cache"
 SB=(/usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))')
 PATH="/opt/homebrew/bin:/usr/bin:/bin:$PATH"; export PATH
 export HOME="$D/home" PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="${PYDEPS:-}" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 ANONYMIZED_TELEMETRY=false
+export TMPDIR="$D/home"
 export DATABASE_URL="postgresql+asyncpg://$(whoami)@127.0.0.1:15464/p4" APP_ENV=development ENABLE_SAMPLE_DATA=false EMBEDDING_MODEL_NAME=simple-dev-embedder
-export LLM_PROVIDER=demo_synthetic LLM_BASE_URL=http://127.0.0.1:18765/v1 LLM_API_KEY=synthetic LLM_MODEL=synthetic VISION_PROVIDER=stub ASR_PROVIDER=stub TTS_PROVIDER=stub ADMIN_PASSWORD=synthetic ADMIN_TOKEN_SECRET=synthetic-local-test-secret CASS_ENABLED=true DEMO_SYNTHETIC_CONFIRM=1
+export LLM_PROVIDER=stub VISION_PROVIDER=stub ASR_PROVIDER=stub TTS_PROVIDER=stub ADMIN_PASSWORD=synthetic ADMIN_TOKEN_SECRET=synthetic-local-test-secret CASS_ENABLED=true DEMO_SYNTHETIC_CONFIRM=1
+if [ -n "${DEMO_DOCX_PATH:-}${DEMO_SCAN_PATH:-}${KNOWLEDGE_OCR_EXECUTABLE:-}" ]; then
+  : "${DEMO_DOCX_PATH:?Set an absolute path to the synthetic DOCX}" "${DEMO_SCAN_PATH:?Set an absolute path to the synthetic scan}" "${KNOWLEDGE_OCR_EXECUTABLE:?Set an absolute path to the local OCR executable}"
+  for path in "$DEMO_DOCX_PATH" "$DEMO_SCAN_PATH" "$KNOWLEDGE_OCR_EXECUTABLE"; do
+    case "$path" in /*) ;; *) echo "An absolute fixture or executable path is required" >&2; exit 1 ;; esac
+    test -f "$path"
+  done
+  test -x "$KNOWLEDGE_OCR_EXECUTABLE"
+  export KNOWLEDGE_OCR_ENABLED=true KNOWLEDGE_OCR_ENGINE=tesseract KNOWLEDGE_OCR_LANGUAGE=chi_sim LC_ALL=en_US.UTF-8
+  shasum -a 256 "$DEMO_DOCX_PATH" "$DEMO_SCAN_PATH" >"$D/logs/import-fixtures.log"
+fi
+export LLM_BASE_URL=http://127.0.0.1:18765/v1 LLM_API_KEY=synthetic LLM_MODEL=synthetic
 export MIME_TYPES
 export ADMIN_URL=http://admin.localhost:18144 TOURIST_URL=http://guide.localhost:15144 PYTHON="$PY" BACKEND="$D/backend" CHROME
 api= provider= nginx_started= pg_started=
@@ -48,7 +60,11 @@ initdb -D "$D/pg" --no-locale --encoding=UTF8 --auth=trust >"$D/logs/initdb.log"
 env -u NGINX "$NGINX" -p "$D/nginx/" -c nginx.conf -t >"$D/logs/nginx-test.log" 2>&1; env -u NGINX "${SB[@]}" "$NGINX" -p "$D/nginx/" -c nginx.conf -g "daemon off;" >"$D/logs/nginx-stdout.log" 2>&1 & nginx_started=$!
 for n in $(seq 1 60); do if curl -fsS --noproxy '*' http://127.0.0.1:18044/health >"$D/logs/health.json"; then break; fi; sleep 1; done
 curl -fsS --noproxy '*' http://127.0.0.1:18044/health >/dev/null
-(cd "$D/frontend"; "${SB[@]}" node p4.mjs) >"$D/logs/browser.log" 2>&1
+if [ -n "${DEMO_DOCX_PATH:-}" ]; then
+  cp "$EVIDENCE/product-gateway-import.mjs" "$D/frontend/product-gateway-import.mjs"
+  (cd "$D/frontend"; "${SB[@]}" node product-gateway-import.mjs) >"$D/logs/import-browser.log" 2>&1
+fi
+(cd "$D/frontend"; LLM_PROVIDER=demo_synthetic "${SB[@]}" node p4.mjs) >"$D/logs/browser.log" 2>&1
 psql -h 127.0.0.1 -p 15464 -d p4 -c "select id,status,fence,base_revision from tool_jobs; select job_id,outcome,external_state from tool_attempts; select job_id,seq,event_type from tool_events order by job_id,seq;" >"$D/logs/db-proof.log"
 psql -h 127.0.0.1 -p 15464 -d p4 -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF (SELECT count(*) FROM tool_jobs j JOIN tool_attempts a ON a.job_id=j.id WHERE j.status='succeeded' AND j.base_revision=2 AND a.outcome='succeeded' AND a.external_state='confirmed_success') <> 1 THEN RAISE EXCEPTION 'worker result missing'; END IF; END \$\$;" >>"$D/logs/db-proof.log"
 echo 'GATEWAY WORKER PASS'

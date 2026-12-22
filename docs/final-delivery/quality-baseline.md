@@ -55,5 +55,7 @@ pytest 的 skip 摘要包含模块级跳过，不等同全部为收集到的测�
 | --- | --- | --- | --- |
 | [`b5451ad`](evidence/quality-b5451ad.txt)，合入导入隐私 | 1458 通过、71 跳过、47 warnings | 310 通过 | 双站构建、DOCX/OCR 流式断言及网关清单通过；PostgreSQL 53、Chroma 34 通过。 |
 | [`6f62409`](evidence/quality-6f62409.txt)，再合入展示和演化预览 | 1466 通过、71 跳过、47 warnings | 312 通过 | 同项通过；另有同 SHA 的[网关浏览器](product-gateway-worker-acceptance.md#6f62409-同-sha-回归)、[静态切换](showcase-review.md#6f62409-集成复跑)和[实际索引](knowledge-index-review.md#6f62409-迁移与索引同-sha-复跑)。 |
+| [`f30bb66`](evidence/quality-f30bb66.txt)，再合入发布和流式错误修复 | 1472 通过、71 跳过、49 warnings | 312 通过 | 双站构建、DOCX/OCR 流式断言和网关清单通过；PostgreSQL 53、Chroma 34 通过；[实际 BGE 同 SHA 复跑](knowledge-index-review.md#f30bb66-迁移与索引同-sha-复跑)。 |
+| [`4a12b83`](evidence/quality-4a12b83.txt)，再合入百炼日志和展示界面修复 | 1499 通过、71 跳过、49 warnings | 315 通过 | 双站构建、DOCX/OCR 流式断言和网关清单通过；PostgreSQL 53、Chroma 34 通过。 |
 
-使用同一复跑入口，分别替换 SHA。两轮均退出 0，各临时数据库均已停止。全量的跳过项不以通过计；不同快照的计数不相加。
+使用同一复跑入口，分别替换 SHA。各轮均退出 0，临时数据库均已停止。全量的跳过项不以通过计；不同快照的计数不相加。

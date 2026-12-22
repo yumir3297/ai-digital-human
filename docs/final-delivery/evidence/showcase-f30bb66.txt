@@ -1,0 +1,8 @@
+Source: f30bb664c8e92e33a9c7106ee34be81ff7a4743c
+Private run: $PRIVATE_TEMP_ROOT/integration-static.kWikZc
+Static contracts: 3 passed. Default, explicit licensed and internal modes: both apps built, exit 0.
+Tourist: 20 licensed files; default/explicit hash changes limited to generated SW timestamp and precache timestamp. Admin: 32 licensed files, default/explicit identical.
+Internal dist: 106 tourist / 115 admin files, 4 models each. Packaging rejected for both (exit 2, no package).
+Each app: publish x2 and rollback succeeded; full manifest/tree hashes match, previous link preserved, altered/missing files and unmanifested assets/release.json rejected. Old non-showcase current and old standalone directories were rejected without moving contents.
+Chrome SW: old 54c80f69efff remains in control and returns unverified metadata while 98447dff44bc waits; both caches coexist. Closing old client activates new cache; offline reload shows the schematic-only map and tiles: [].
+Static contracts, release checks and separate browser SW run all exit 0. Private-only; notice coverage and artwork ownership not cleared.

@@ -29,6 +29,8 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 
 退出 0 且输出 `GATEWAY WORKER PASS` 才算脚本通过；`PRIVATE_EVIDENCE` 给出各阶段日志。脚本清空继承环境，自动停止其进程和一次性数据库；目录和合成数据保留供检查，需操作者之后在确认路径后清理。运行会加载快照内历史前端素材，只限私有本机，不对外分发。未进行完整视觉检查、真人桌面交互、移动真机、目标 TLS、权限边界全覆盖、真实 AI、真实定位或地图测试。未改业务代码、未提交推送。
 
+要一并运行浏览器导入，给同一命令传 `DEMO_DOCX_PATH`、`DEMO_SCAN_PATH` 和 `KNOWLEDGE_OCR_EXECUTABLE` 三个绝对路径。DOCX 命名为 `synthetic.docx`：以 Heading 1 写「合成导入景点」，正文写合成描述，表格含同行「示例字段」「演示内容」。扫描 PDF 须为纯图像，使用清晰中文印刷体写「蓝石园开放时间为上午八点」并可另加标题。OCR 执行器指向本机 `ocrmypdf`，预装 Tesseract 的 `chi_sim`。脚本打印夹具哈希；浏览器记录 `DOCX PASS`、`OCR PASS`，另核对引用 revision、下载字节和草稿隔离。只使用合成文件。游客问答用 stub；独立行程 worker 单独启用回环固定规则服务。
+
 ### `0006b87` 同 SHA 回归
 
 该快照也完成了[全量回归](quality-baseline.md#0006b87-干净归档回归)和[实际 BGE 生命周期](knowledge-index-review.md#集成快照-0006b87-复跑)。使用同一入口从干净归档构建，在真实 NGINX 1.28.3 和 PostgreSQL 17.11 下复跑：管理端实际点击发布，job 成功且游客读到同一 revision；行程先排队，独立 worker 处理，再经游客确认保存 version 3，读回同一 revision。浏览器无外站请求被拦截。[本次浏览器、数据库和停止摘要](evidence/product-gateway-worker-0006b87.txt)。一轮在缓存准备阶段遇主机休眠而超时，日志未生成；延长外层超时并以 `caffeinate -disu` 启动后通过。仍为本机合成数据验收。
@@ -36,3 +38,11 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 ### `6f62409` 同 SHA 回归
 
 合入展示和演化预览后，从干净归档用同一入口复跑。双站构建、NGINX 配置检查、管理行发布、同 revision 游客可见、独立行程 worker 和 version 3 的确认保存/读回均通过；浏览器无外站请求被拦截。启动期间三次 API 健康探测尚未连上，之后健康检查和两条流程均通过。临时 PostgreSQL 已停止。[浏览器和数据库摘要](evidence/product-gateway-worker-6f62409.txt)。
+
+### `f30bb66` 同 SHA 回归：浏览器上传到游客引用
+
+[证据摘要](evidence/product-gateway-worker-f30bb66.txt)，退出 0。通过真实双站 NGINX、PostgreSQL 和 API 中的知识 worker，管理员在浏览器上传 DOCX、改分类和编号并实际点击发布；编辑前后的草稿修订均不进入游客流。发布后游客目录、页面选项和 SSE 证据命中同一 published revision（仓库回退路径）。同轮上传图像 PDF，实际 `ocrmypdf` + Tesseract 识别，核对正文关键句、`ocr_mixed`、界面校对提示、原件下载字节一致和草稿隔离。标题和另一个句子有错字，不能推广为准确率结论。早期一轮分类定位器被占位层拦截；下一轮原先要求标题逐字正确导致断言失败，记录实际识别错例，改为验证正文关键句。行程排队、独立 worker、确认保存/读回 version 3 同轮通过，临时数据库已停止。
+
+### `4a12b83` 同 SHA 回归
+
+[证据摘要](evidence/product-gateway-worker-4a12b83.txt)，退出 0。百炼日志及展示界面修复合入后，两个实际站点在新 PostgreSQL 库上用同一合成夹具复跑。DOCX 的编辑、来源保留、游客引用，OCR 的识别、提示、原件和草稿隔离，以及独立行程 worker 的 version 3 保存/读回均通过；两段浏览器运行均无外站请求被拦截，临时库已停止。独立验收用相同 SHA 分别运行原脚本和私有补测，均退出 0；同时验证编辑前后草稿、按标题和关键句的 OCR 草稿来源隔离、游客原件地址 404、管理无令牌 401。其证据索引是 `$PRIVATE_TEMP_ROOT/p4-4a12b83-independent.Xtcm23/acceptance.txt`。游客引用核对使用实际 SSE 终态来源，未检查渐进到达时序或界面引用气泡。

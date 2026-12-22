@@ -1,0 +1,16 @@
+Source: 4a12b83aab2c5a9ac8b5b1ca6ca1ce158dc33f0a
+Full private logs: $PRIVATE_TEMP_ROOT/integration-regression.fTK9SX
+Runner: run-integration-regression.sh, offline npm cache and q2-overlay-v2, with caffeinate -disu
+
+backend: 1499 passed, 71 skipped, 49 warnings in 67.20s; exit 0
+frontend-install: exit 0
+frontend-test: 315 passed, 0 failed, 0 skipped; exit 0
+frontend-sse and gateway-policy: exit 0
+frontend-build: tourist 1.53s, admin 5.43s; exit 0 (large chunk warning)
+postgres-init: exit 0
+guide_test_acceptance-migrate / schema: f8a1b2c3d4e5; both exit 0
+postgres-tests: 53 passed, 1 warning in 6.93s; exit 0
+guide_test_chroma-migrate / schema: f8a1b2c3d4e5; both exit 0
+chroma-tests: 34 passed, 1 warning in 19.16s; exit 0
+PostgreSQL: database system is shut down
+Run exit: 0

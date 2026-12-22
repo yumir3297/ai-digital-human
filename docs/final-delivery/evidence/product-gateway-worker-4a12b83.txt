@@ -1,0 +1,10 @@
+Source: 4a12b83aab2c5a9ac8b5b1ca6ca1ce158dc33f0a
+Private evidence: $PRIVATE_TEMP_ROOT/product-gateway-worker.xmCq1g7J/logs
+Same fixture hashes and loopback setup as product-gateway-worker-f30bb66.txt.
+DOCX PASS: source version 20e1de56-a747-4702-96fe-c89802428494; browser publication c93ebea1-8590-422c-8981-ef35311f1a87; tourist catalog and SSE cite cc8eb415-ef1c-4615-81d7-49e538b0efcd, after prior and edited drafts were both hidden.
+OCR PASS: source version 7deee06c-e1a2-4c0a-9760-0d9b46aa55de, draft 0bbe716d-330e-48aa-8dc4-3bba1e09571e, published=null, downloaded bytes match; body key sentence, ocr_mixed and visitor draft isolation checked.
+WORKER EXIT 0: job 38323b8b-0a7b-4274-b440-3c1e31e93b36, base revision 2, succeeded / confirmed_success. Confirmed version 3 and fetched same revision 9a89fdf7-f6d4-4057-abd4-502bbd2dee5d; fixed-rule synthetic itinerary stop visible.
+Both browser runs: NETWORK_BLOCKED_COUNT 0. NGINX configuration check passed; startup health retry succeeded.
+GATEWAY WORKER PASS; stopped PostgreSQL; exit 0.
+Independent unchanged and supplemental runs: p4-4a12b83-independent.Xtcm23/acceptance.txt, both exit 0. Supplemental check confirms before/after DOCX drafts absent by entry/title/revision, OCR hidden by title and key sentence, known original URL returns 404 for tourist and 401 for anonymous admin.
+Repository harness with the supplemental assertions: product-gateway-worker.7bLfBe7f/logs, exit 0.

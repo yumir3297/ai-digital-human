@@ -1,0 +1,14 @@
+Source: f30bb664c8e92e33a9c7106ee34be81ff7a4743c
+Private run: $PRIVATE_TEMP_ROOT/i7-bge.SKeeQ7
+BGE weights SHA-256: 354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026
+Initial migrated snapshot: alembic=f8a1b2c3d4e5; policy=default|1|{}|unlinked; history=0|0|0|0; knowledge_state=1|1|1|current; managed_generation=1|1|0; knowledge_entries=0; knowledge_revisions=0
+Actual chat policy: top_k=5, candidate_k=20, chunk_profile=current, no linked candidate, no aliases or rewrites
+Draft hidden: 1/0; repository; no cited revision or active collection
+First publication: 1/0; repository; revision f104262d-b241-44a2-af56-7aadbf598f60, no vector chunk
+Managed rebuild: 1/1; current; Chroma and retrieval both returned ke_1_f104262d-b241-44a2-af56-7aadbf598f60_001, in active scenic_knowledge_chunks_stage_f249dcc7e6212cbf
+Unpublished update: previous revision and vector remained visible
+Incremental publication: 1/1; same active collection; retrieval returned only ke_1_97929244-53e7-4c9a-9a95-f8b67d6345a8_001; raw Chroma contained both records
+Withdrawal: no cited documents, fallback:no_published_vectors; raw old records remained physically present
+Empty rebuild: 1/1; new active collection, no raw records, fallback:empty_collection
+CrossEncoder intentionally not available; actual local embedding and persisted Chroma were exercised, not ranking quality
+PostgreSQL stopped; exit 0

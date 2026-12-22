@@ -38,3 +38,11 @@ sh docs/final-delivery/evidence/run-managed-index-bge-smoke.sh \
 ### `6f62409` 迁移与索引同 SHA 复跑
 
 [运行摘要](evidence/managed-index-bge-6f62409.txt)，退出 0。迁移后以只读 SQL 核对唯一中性策略种子、样本/候选/评测/release 均为零、知识条目及修订均为空；`KnowledgeState` 为 `epoch=1`、演化代际 `1`、`current` profile，受管索引为 `1/0`。实际聊天工厂确认默认规则及 `1/1` 知识快照，然后以实际 BGE/Chroma 重跑全部七阶段，核对命中的 `chunk_id` 和 `revision_id`、active collection、撤回与空索引状态。使用新库和新索引目录，数据库已停止。复跑命令同上，替换第一个参数；这是冻结前的合成数据验收。
+
+### `f30bb66` 迁移与索引同 SHA 复跑
+
+[运行摘要](evidence/managed-index-bge-f30bb66.txt)，退出 0。发布和流式错误修复合入后，在新 PostgreSQL 和 Chroma 目录复跑，仍得到默认中性规则、首次发布 `1/0` 回退、重建 `1/1` 向量命中；增量发布只返回新 revision，撤回后旧 Chroma 记录虽仍物理存在，实际召回不返回。空库重建换了 active collection 且无原始记录。数据库已停止；CrossEncoder 未启用，本轮不验证重排质量。
+
+### `4a12b83` 迁移与索引同 SHA 复跑
+
+[运行摘要](evidence/managed-index-bge-4a12b83.txt)，退出 0。使用同一固定模型、新库和新索引目录，默认规则、七阶段检索状态及实际 Chroma 命中记录通过；数据库已停止。

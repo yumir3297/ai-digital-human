@@ -63,3 +63,22 @@
 ## `6f62409` 集成复跑
 
 [静态切换与 SW 摘要](evidence/showcase-6f62409.txt)。干净归档用同一离线锁构建默认、`PUBLIC_BUILD_MODE=licensed` 和 `PUBLIC_BUILD_MODE=internal` 双站，三轮分别完成。首次私有执行使用了错误的环境变量名，实际仍是默认构建，检查退出 1；修正变量、启用新目录复跑后确认 internal 双站均拒绝打包。默认/显式展示包使用真实集成 SHA，游客 20 个文件、管理 32 个文件（不含根清单）；两站各两次发布和一次回滚、哈希/文件集核对及三条发布脚本契约均通过，两站均拒绝发布或回滚未列的 `assets/release.json`。真实 Chrome 中，旧客户端关闭前仍读旧缓存；关闭后新 SW 清理旧代，断网可打开无瓦片的示意地图。这里的包只用于本机验收，第三方通知全量和素材外发授权仍未完成。
+
+## 展示名称与只读文案返修
+
+`35ab4fc` 在 `ad30852` 的独立干净归档中叠加验收，8 个变更文件一致，定向 8 项和真实 Chrome 159 通过；已合入 `4a12b83`。游客从正常入口加载内置 2D 小灵，服务端「清岚」不再误作本地人物名，自定义导游名同步到可见标题及图片可访问名称。管理桌面首屏可同时看到已保存的服务端角色、音色与两处本地小灵预览。两页各三次读取，验证 503 保留、后续空配置状态、无保存/重置/上传按钮，除合成登录外零写入。未加载旧模型或自定义背景。合成浏览器验证仍有一个既有视觉问题：「页面与素材」深色标题对比度偏低。私有日志：`$PRIVATE_TEMP_ROOT/i4-35ab4fc-independent.HwL4MZ/acceptance.txt`。
+
+[同 SHA `f30bb66`](evidence/showcase-f30bb66.txt) 和 [同 SHA `4a12b83`](evidence/showcase-4a12b83.txt) 均完成三种构建模式、两站两发一退、文件哈希和旧 SW 的实际运行。新增复跑入口在仓库根目录执行：
+
+```sh
+/usr/bin/caffeinate -disu sh docs/final-delivery/evidence/run-showcase-static.sh \
+  "$FROZEN_SHA" "$TEST_PYTHON" "$OFFLINE_NPM_CACHE" "$PRIVATE_TEMP_ROOT"
+```
+
+参数是可访问的绝对路径，本机 Chrome 应在 `/Applications/Google Chrome.app`。脚本只做私有归档、离线构建和回环浏览器验证，退出 0 才计通过。
+
+## 第三方材料进展与独立阻断
+
+- 上游审计对 `6f62409` 及展示文案候选分别重建，两个构建的 `assets/` 与各自原制品逐字节一致。实际渲染的安装包游客 **13**（原包缺材料 **12**）、管理 **27**（缺 **27**）；另有 Vite/Vue 插件/CommonJS 构建注入及 DOMPurify 内嵌的 Babel helpers，不计入这两个数字。证据索引和逐包、内嵌资产哈希在 `$PRIVATE_TEMP_ROOT/i4-upstream.rXOmRU/`。
+- 确认 Element Plus 2.11.1 安装工件省略根许可，已定位锁定版本上游 MIT 原文；其 CSS 的 Check SVG 匹配已锁定图标包，棋盘格 PNG 匹配 Element Plus 与更早 ElemeFE 源，应保留适用的版权材料。DOMPurify 3.5.2 是 `MPL-2.0 OR Apache-2.0`，已确认压缩前版权行 `© Cure53 and other contributors` 对应原文且未发现独立 NOTICE；仍待选定许可及履行义务，Babel helpers 的 MIT 材料单独计。ECharts 核对根 LICENSE、NOTICE 与 `licenses/LICENSE-d3`；tslib 核对 LICENSE 与 CopyrightNotice；zrender 根许可与源码各有版权行；`@popperjs/core` 安装别名实际为 `@sxzz/popperjs-es@2.11.8`。
+- `d1a5735 → d838297` 独立审查证实：后者正常双站构建无源码地图、独立包目录下重复打包不改 dist，两站各两发一退且通知实物哈希一致，两站外发打包均拒绝。但是候选不能升级已有的旧格式游客 `current`，发布用途仅由包自报，归因会带机器路径且忽略嵌套锁定位；测试会重写普通构建目录，输出放到输入下也可能留下副作用。证据 `$PRIVATE_TEMP_ROOT/i4-d838-independent.ZW6wtp/`。`d828c1b` 实施方补了明确禁用 external 的入口，兼容性和随包材料仍需同组返修及独立复验。三笔均未合入，原本机发布/回滚流程照常可用。
