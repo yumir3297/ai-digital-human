@@ -99,7 +99,7 @@ def test_decision_rejects_stale_published_catalog_selection(monkeypatch):
 
 def test_critical_weather_alert_preempts_narration(monkeypatch):
     async def weather(**kwargs):
-        return {"source": "和风天气 QWeather", "fetched_at": datetime.now(timezone.utc).isoformat(), "weather": None, "alert": {"items": [{
+        return {"source": "和风天气 QWeather", "fetched_at": datetime.now(timezone.utc).isoformat(), "status": "available", "weather": None, "alert": {"items": [{
             "id": "wx-1", "severity": "Severe", "effectiveTime": "2020-01-01T00:00:00Z",
             "expireTime": "2030-01-01T00:00:00Z", "headline": "大风预警",
         }]}}
@@ -110,6 +110,11 @@ def test_critical_weather_alert_preempts_narration(monkeypatch):
     ))
     assert result["decision"]["action"] == "none"
     assert result["safety_events"][0]["event_id"] == "qweather:wx-1"
+    assert result["data_mode"] == "live"
+    assert result["evidence_status"]["weather"] == "unknown"
+    ref, = result["evidence_refs"]
+    assert ref["type"] == "weather_alert"
+    assert "fetched_at" in ref and "observed_at" not in ref
 
 
 def test_enabling_demo_does_not_hide_live_weather_warning(monkeypatch):

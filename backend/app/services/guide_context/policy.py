@@ -143,10 +143,15 @@ def make_decision(payload: dict[str, Any], weather: dict[str, Any] | None, now: 
         weather and fetched_at and weather.get("status") == "available"
         and (weather_observed_at is not None or verified_alerts)
     )
-    if weather_current and fetched_at is not None:
+    if weather_observed_at is not None:
         evidence_refs.append({
             "type": "weather_snapshot", "source": WEATHER_SOURCE,
-            "observed_at": (weather_observed_at or fetched_at).isoformat(),
+            "observed_at": weather_observed_at.isoformat(),
+        })
+    if verified_alerts and fetched_at is not None:
+        evidence_refs.append({
+            "type": "weather_alert", "source": WEATHER_SOURCE,
+            "fetched_at": fetched_at.isoformat(),
         })
     decision_rule_ids = [rule_ids[reason_code]]
     if weather_adaptation:
@@ -157,7 +162,7 @@ def make_decision(payload: dict[str, Any], weather: dict[str, Any] | None, now: 
     elif safety_events:
         suggestions.append({"suggestion_id": "follow_official_guidance", "action": "follow_site_staff", "requires_confirmation": False})
     expires_at = now + timedelta(minutes=5)
-    if weather_current and fetched_at is not None:
+    if (weather_current or verified_alerts) and fetched_at is not None:
         expires_at = min(expires_at, fetched_at + timedelta(seconds=WEATHER_EVIDENCE_MAX_AGE_SECONDS))
     if weather_observed_at is not None:
         expires_at = min(expires_at, weather_observed_at + timedelta(seconds=WEATHER_EVIDENCE_MAX_AGE_SECONDS))

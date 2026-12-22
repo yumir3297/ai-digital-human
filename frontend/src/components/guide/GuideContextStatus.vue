@@ -41,7 +41,13 @@
       <button v-if="itinerarySuggestionRequest" type="button" class="cass-generate" :disabled="busy || tour?.proposalLoading || safety?.hold" @click="requestProposal">生成路线调整提案</button>
       <p v-if="itinerarySuggestionRequest" class="cass-state">提案只供审核；应用前会展示路线差异并再次核对行程版本。</p>
       <p v-if="result?.evidence_status" class="cass-evidence">数据性质：{{ dataModeText }}；天气：{{ result.evidence_status.weather }}；预警：{{ result.evidence_status.alerts }}；位置：{{ result.evidence_status.location }}</p>
-      <ul v-if="result?.evidence_refs?.length" class="cass-evidence-list" aria-label="决策依据"><li v-for="evidence in result.evidence_refs" :key="`${evidence.type}-${evidence.source}`">{{ evidence.source }}<template v-if="evidence.observed_at"> · {{ evidence.observed_at }}</template></li></ul>
+      <ul v-if="result?.evidence_refs?.length" class="cass-evidence-list" aria-label="决策依据">
+        <li v-for="evidence in result.evidence_refs" :key="`${evidence.type}-${evidence.source}`">
+          {{ evidence.source }}
+          <template v-if="evidence.observed_at"> · {{ evidence.observed_at }}</template>
+          <template v-else-if="evidence.type === 'weather_alert' && evidence.fetched_at"> · 预警查询于 {{ evidence.fetched_at }}</template>
+        </li>
+      </ul>
       <p v-if="result?.rule_ids?.length" class="cass-evidence">规则：{{ result.rule_ids.join('、') }} · 建议有效至 {{ result.expires_at }}</p>
       <GuideSafetyNotice v-if="state.activeSafetyEvent" :event="state.activeSafetyEvent" @clear="clearSafety" @dismiss="clearSafety" />
       <button type="button" class="sos-link" @click="showSos = !showSos">本地求助入口</button>

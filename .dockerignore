@@ -3,6 +3,7 @@
 .env.*
 **/.env
 **/.env.*
+**/*.env.local
 deploy/runtime.env
 **/.venv
 **/venv
