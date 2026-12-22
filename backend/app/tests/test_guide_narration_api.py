@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -7,6 +8,7 @@ from app.api import guide as guide_api
 from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
 from app.services.qa.stream_events import StreamEvent
+from app.services.tts.bailian import BailianTTSService
 from app.services.tts.base import TTSAudio
 from app.services.provider_budget import ProviderBudget, get_active_provider_budget
 
@@ -133,6 +135,30 @@ def test_narration_returns_text_and_audio(monkeypatch) -> None:
     assert body["available"] is True
     assert body["cached"] is False
     assert body["sources"] == [{"title": "展牌", "snippet": "官方资料", "source": "sign.jpg"}]
+
+
+def test_narration_signals_fallback_for_bailian_success_without_audio(monkeypatch) -> None:
+    original_client = httpx.AsyncClient
+
+    async def handler(_request):
+        return httpx.Response(200, json={"message": "synthetic upstream diagnostic"})
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler)))
+    pipeline = _FakePipeline()
+    pipeline.tts_service = BailianTTSService(
+        api_key="synthetic-key", base_url="https://tts.invalid", use_compatible_api=True,
+    )
+    client = _build_client(monkeypatch, pipeline=pipeline)
+    response = client.post("/api/guide/narration", json={"attraction": "灵山大佛"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["available"] is True
+    assert "88米" in body["text"]
+    assert body["base64_audio"] == ""
+    assert body["duration_ms"] == 0
+    assert body["provider"] == "bailian_unavailable"
+    assert body["reason"] == "tts_unavailable"
 
 
 def test_narration_forwards_stable_subject_and_audience(monkeypatch) -> None:

@@ -95,6 +95,24 @@ class GuideContextPolicyTest(unittest.TestCase):
         self.assertEqual(result["data_mode"], "partial")
         self.assertEqual(result["evidence_refs"], [])
 
+    def test_observation_requires_a_trusted_source_fresh_fetch_and_available_status(self):
+        now = datetime(2026, 11, 7, 2, tzinfo=timezone.utc)
+        weather = {
+            "source": "和风天气 QWeather", "fetched_at": now.isoformat(), "status": "available",
+            "weather": {"iconCode": "305", "obsTime": now.isoformat()},
+        }
+        for changes in (
+            {"source": "其他来源"},
+            {"fetched_at": "2026-11-07T01:44:00Z"},
+            {"status": "unavailable"},
+        ):
+            with self.subTest(changes=changes):
+                result = make_decision({}, {**weather, **changes}, now)
+                self.assertEqual(result["data_mode"], "partial")
+                self.assertEqual(result["evidence_status"]["weather"], "unknown")
+                self.assertEqual(result["evidence_refs"], [])
+                self.assertIsNone(result["weather_adaptation"])
+
     def test_decision_expiry_never_outlives_weather_evidence(self):
         now = datetime(2026, 11, 7, 2, tzinfo=timezone.utc)
         weather = {"source": "和风天气 QWeather", "fetched_at": "2026-11-07T01:49:00Z", "status": "available", "weather": {"description": "晴", "obsTime": "2026-11-07T01:49:00Z"}}

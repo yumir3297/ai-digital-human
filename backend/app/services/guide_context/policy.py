@@ -6,6 +6,7 @@ from typing import Any
 
 SAFETY_PRIORITY = {"sos": 100, "verified_critical_warning": 80, "verified_zone_warning": 70}
 WEATHER_EVIDENCE_MAX_AGE_SECONDS = 15 * 60
+WEATHER_SOURCE = "和风天气 QWeather"
 
 
 def _time(value: Any) -> datetime | None:
@@ -18,12 +19,29 @@ def _time(value: Any) -> datetime | None:
         return None
 
 
+def _fresh_time(value: Any, now: datetime) -> datetime | None:
+    timestamp = _time(value)
+    if timestamp is None or not 0 <= (now - timestamp).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS:
+        return None
+    return timestamp
+
+
+def _verified_fetch_time(weather: dict[str, Any] | None, now: datetime) -> datetime | None:
+    if not weather or weather.get("source") != WEATHER_SOURCE:
+        return None
+    return _fresh_time(weather.get("fetched_at"), now)
+
+
+def _verified_observation_time(weather: dict[str, Any] | None, now: datetime) -> datetime | None:
+    if not weather or weather.get("status") != "available" or _verified_fetch_time(weather, now) is None:
+        return None
+    current = weather.get("weather")
+    return _fresh_time(current.get("obsTime"), now) if isinstance(current, dict) else None
+
+
 def active_verified_alerts(weather: dict[str, Any] | None, now: datetime) -> list[dict[str, Any]]:
     """Only accept source-backed alerts with an explicit, current validity window."""
-    if not weather or weather.get("source") != "和风天气 QWeather":
-        return []
-    fetched_at = _time(weather.get("fetched_at"))
-    if fetched_at is None or not (0 <= (now - fetched_at).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS):
+    if not weather or _verified_fetch_time(weather, now) is None:
         return []
     alert = weather.get("alert") or {}
     active = []
@@ -61,7 +79,7 @@ def evaluate_safety(weather: dict[str, Any] | None, now: datetime) -> list[dict[
                 "event_id": f"qweather:{item.get('id')}",
                 "type": "verified_critical_warning",
                 "priority": SAFETY_PRIORITY["verified_critical_warning"],
-                "source": "和风天气 QWeather",
+                "source": WEATHER_SOURCE,
                 "headline": str(item.get("headline") or item.get("eventType") or "气象预警"),
                 "instruction": str(item.get("instruction") or "请留意景区现场公告，并按工作人员指引行动。"),
                 "expires_at": item.get("expireTime"),
@@ -71,17 +89,10 @@ def evaluate_safety(weather: dict[str, Any] | None, now: datetime) -> list[dict[
 
 def adapt_narration_to_weather(weather: dict[str, Any] | None, now: datetime) -> dict[str, Any] | None:
     """Return a non-safety narration hint only for fresh, source-backed precipitation."""
-    if not weather or weather.get("source") != "和风天气 QWeather" or weather.get("status") != "available":
+    observed_at = _verified_observation_time(weather, now)
+    if not weather or observed_at is None:
         return None
-    fetched_at = _time(weather.get("fetched_at"))
-    if fetched_at is None or not (0 <= (now - fetched_at).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS):
-        return None
-    current = weather.get("weather")
-    if not isinstance(current, dict):
-        return None
-    observed_at = _time(current.get("obsTime"))
-    if observed_at is None or not (0 <= (now - observed_at).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS):
-        return None
+    current = weather["weather"]
     try:
         icon_code = int(current.get("iconCode"))
     except (TypeError, ValueError):
@@ -125,22 +136,17 @@ def make_decision(payload: dict[str, Any], weather: dict[str, Any] | None, now: 
         "safety_priority": "SAFETY_ALERT_PRIORITY",
     }
     evidence_refs = []
-    fetched_at = _time(weather.get("fetched_at")) if weather else None
-    weather_observed_at = _time((weather.get("weather") or {}).get("obsTime")) if weather else None
-    weather_observation_current = bool(
-        weather_observed_at is not None
-        and 0 <= (now - weather_observed_at).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS
-    )
+    fetched_at = _verified_fetch_time(weather, now)
+    weather_observed_at = _verified_observation_time(weather, now)
+    verified_alerts = active_verified_alerts(weather, now)
     weather_current = bool(
-        weather and weather.get("source") and fetched_at
-        and 0 <= (now - fetched_at).total_seconds() <= WEATHER_EVIDENCE_MAX_AGE_SECONDS
-        and weather.get("status") == "available"
-        and (weather_observation_current or active_verified_alerts(weather, now))
+        weather and fetched_at and weather.get("status") == "available"
+        and (weather_observed_at is not None or verified_alerts)
     )
-    if weather_current:
+    if weather_current and fetched_at is not None:
         evidence_refs.append({
-            "type": "weather_snapshot", "source": weather["source"],
-            "observed_at": (weather_observed_at.isoformat() if weather_observation_current else weather.get("fetched_at")),
+            "type": "weather_snapshot", "source": WEATHER_SOURCE,
+            "observed_at": (weather_observed_at or fetched_at).isoformat(),
         })
     decision_rule_ids = [rule_ids[reason_code]]
     if weather_adaptation:
@@ -153,9 +159,9 @@ def make_decision(payload: dict[str, Any], weather: dict[str, Any] | None, now: 
     expires_at = now + timedelta(minutes=5)
     if weather_current and fetched_at is not None:
         expires_at = min(expires_at, fetched_at + timedelta(seconds=WEATHER_EVIDENCE_MAX_AGE_SECONDS))
-    if weather_current and weather_observation_current and weather_observed_at is not None:
+    if weather_observed_at is not None:
         expires_at = min(expires_at, weather_observed_at + timedelta(seconds=WEATHER_EVIDENCE_MAX_AGE_SECONDS))
-    for item in active_verified_alerts(weather, now):
+    for item in verified_alerts:
         alert_expires = _time(item.get("expireTime"))
         if alert_expires is not None:
             expires_at = min(expires_at, alert_expires)
@@ -173,8 +179,8 @@ def make_decision(payload: dict[str, Any], weather: dict[str, Any] | None, now: 
         "data_mode": "demo" if demo else ("live" if weather_current else "partial"),
         "safety_events": safety_events,
         "evidence_status": {
-            "weather": "available" if weather_observation_current else "unknown",
-            "alerts": "verified" if active_verified_alerts(weather, now) else "none_verified",
+            "weather": "available" if weather_observed_at is not None else "unknown",
+            "alerts": "verified" if verified_alerts else "none_verified",
             "location": "demo_only" if demo else "client_hint_unverified",
         },
     }

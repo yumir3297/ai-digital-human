@@ -8,6 +8,7 @@ from app.core.logging import configure_logging, private_provider_http_logs
 from app.services.asr.bailian import BailianASRService
 from app.services.tts.bailian import BailianTTSService
 from app.tests.test_asr_bailian import asr_settings
+from app.tests.test_tts_bailian import MP3_AUDIO
 import app.services.tts.bailian as tts_module
 
 
@@ -51,7 +52,7 @@ def test_tts_http_client_logs_are_private(monkeypatch, caplog, mode):
         if mode.startswith("native_download") and request.method == "POST":
             return response(200, json={"output": {"audio_url": f"https://media.invalid/{MARKER}?token={MARKER}"}})
         if mode.startswith("native_download"):
-            return response(503 if mode.endswith("failure") else 200, content=b"audio")
+            return response(503 if mode.endswith("failure") else 200, content=MP3_AUDIO)
         return response(403, json={"message": MARKER})
 
     monkeypatch.setattr(tts_module.httpx, "AsyncClient", lambda **kwargs: original(transport=httpx.MockTransport(handler)))

@@ -44,15 +44,16 @@ docker compose --env-file deploy/runtime.env \
   -f deploy/compose.yaml -f deploy/compose.postgres.yaml config --quiet
 ```
 
-候选镜像构建上下文是仓库根目录：
+候选镜像以提交归档作为构建上下文。从仓库根目录执行：
 
 ```sh
 SOURCE_SHA="$(git rev-parse HEAD)"
-docker build --build-arg SOURCE_SHA="$SOURCE_SHA" \
-  -f deploy/backend.Dockerfile -t scenic-guide-backend:candidate .
+git archive "$SOURCE_SHA" .dockerignore deploy/backend.Dockerfile backend data/processed \
+  | docker build --build-arg SOURCE_SHA="$SOURCE_SHA" \
+    -f deploy/backend.Dockerfile -t scenic-guide-backend:candidate -
 ```
 
-只有工作树干净时才用该提交 SHA 打包候选清单；Compose 发布前也要在 `deploy/runtime.env` 中设置同一 `SOURCE_SHA`，避免构建标签与release metadata不一致。
+`git archive` 只取该提交中的构建输入。Compose 发布脚本可能从检出目录重新构建；使用独立、干净的候选检出目录，运行配置和状态按上文单独提供。打包候选清单前确认标签 SHA 对应源码；Compose 发布前在 `deploy/runtime.env` 中设置同一 `SOURCE_SHA`。
 
 部署前须确认镜像平台和最终 digest；`requirements.txt` 含 Torch CPU index 且部分传递依赖没有版本/hash，当前 Dockerfile 不使用 `--require-hashes`。目标机确认后生成完整平台锁，验证安装清单后再替换候选安装层。
 

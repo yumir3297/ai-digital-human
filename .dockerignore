@@ -16,6 +16,14 @@ deploy/runtime.env
 **/*.db
 **/logs
 **/backups
+**/.backup
+**/.coze_debug
+**/coze.txt
+**/coze api.txt
+**/密钥*.txt
+**/*密钥*.md
+kb
+var
 frontend/dist
 frontend/.public-*
 *.zip
