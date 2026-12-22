@@ -3,9 +3,10 @@
 set -euo pipefail
 # Discard credentials, proxy settings and unrelated project variables.
 if [ "${P4_CLEAN_ENV:-}" != 1 ]; then
-  exec env -i P4_CLEAN_ENV=1 LC_ALL=C PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" SHA="${SHA:-}" PY="${PY:-}" PYDEPS="${PYDEPS:-}" NGINX="${NGINX:-}" MIME_TYPES="${MIME_TYPES:-}" CHROME="${CHROME:-}" NPM_CACHE="${NPM_CACHE:-}" DEMO_DOCX_PATH="${DEMO_DOCX_PATH:-}" DEMO_SCAN_PATH="${DEMO_SCAN_PATH:-}" KNOWLEDGE_OCR_EXECUTABLE="${KNOWLEDGE_OCR_EXECUTABLE:-}" /bin/bash "$0" "$@"
+  exec env -i P4_CLEAN_ENV=1 LC_ALL=C PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" SHA="${SHA:-}" PY="${PY:-}" PYDEPS="${PYDEPS:-}" NGINX="${NGINX:-}" MIME_TYPES="${MIME_TYPES:-}" CHROME="${CHROME:-}" NPM_CACHE="${NPM_CACHE:-}" P4_PACKAGED_STATIC="${P4_PACKAGED_STATIC:-0}" DEMO_DOCX_PATH="${DEMO_DOCX_PATH:-}" DEMO_SCAN_PATH="${DEMO_SCAN_PATH:-}" KNOWLEDGE_OCR_EXECUTABLE="${KNOWLEDGE_OCR_EXECUTABLE:-}" /bin/bash "$0" "$@"
 fi
 : "${SHA:?Set SHA to a frozen commit}" "${PY:?Set PY to Python with project dependencies}" "${NGINX:?Set NGINX to a local nginx executable}" "${CHROME:?Set CHROME to Chrome executable}" "${NPM_CACHE:?Set NPM_CACHE to an offline npm cache}" "${MIME_TYPES:?Set MIME_TYPES to nginx mime.types}"
+case "${P4_PACKAGED_STATIC:-0}" in 0|1) ;; *) echo 'P4_PACKAGED_STATIC must be 0 or 1' >&2; exit 2 ;; esac
 ROOT=$(git rev-parse --show-toplevel); SHA=$(git rev-parse --verify "$SHA^{commit}"); EVIDENCE=$(cd "$(dirname "$0")" && pwd)
 D=$(mktemp -d "${TMPDIR%/}/product-gateway-worker.XXXXXXXX"); chmod 700 "$D"; echo "PRIVATE_RUN=$D SHA=$SHA"
 mkdir "$D/home" "$D/sock" "$D/npm-cache" "$D/logs" "$D/nginx" "$D/nginx/logs"; git -C "$ROOT" archive "$SHA" | tar -x -C "$D"
@@ -36,16 +37,42 @@ trap cleanup EXIT
 for port in 15464 18044 18765 18144 15144; do if lsof -nP -iTCP:"$port" -sTCP:LISTEN | grep -q LISTEN; then echo "Port in use: $port" >&2; exit 1; fi; done
 "$NGINX" -v 2>&1 | tee "$D/logs/versions.log"; "$PY" --version | tee -a "$D/logs/versions.log"; node --version | tee -a "$D/logs/versions.log"; pg_ctl --version | tee -a "$D/logs/versions.log"
 (cd "$D/frontend"; "${SB[@]}" npm ci --offline --cache "$D/npm-cache" --no-audit --no-fund >"$D/logs/npm-ci.log" 2>&1; "${SB[@]}" npm run build >"$D/logs/build.log" 2>&1)
+if [ "${P4_PACKAGED_STATIC:-0}" = 1 ]; then
+  (
+    cd "$D"
+    for app in tourist admin; do
+      "${SB[@]}" "$PY" -B scripts/package_frontend_release.py --app "$app" --release-id "p4-$app" \
+        --source-sha "$SHA" --dist "frontend/dist/$app" --output "$D/packs/$app"
+    done
+    "$PY" - "$SHA" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+apps = ("tourist", "admin")
+packages = [json.loads(Path(f"packs/{app}/release.json").read_text()) for app in apps]
+Path("backend.synthetic.json").write_text(json.dumps({
+    "source_sha": sys.argv[1], "image_digest": "sha256:" + "0" * 64, "schema_head": "local-browser-test",
+    "capabilities": sorted({cap for package in packages for cap in package["required_backend_capabilities"]}),
+}))
+PY
+    for app in tourist admin; do
+      "${SB[@]}" deploy/scripts/publish-static.sh --app "$app" --release-dir "$D/packs/$app" \
+        --web-root "$D/web/$app" --backend-release "$D/backend.synthetic.json" --lock-file "$D/static.lock"
+    done
+  ) >"$D/logs/static-publish.log" 2>&1
+fi
 cp "$EVIDENCE/product-p4-browser.mjs" "$D/frontend/p4.mjs"
 (cd "$D"; "$PY" -B scripts/render_api_policy.py --check --render-nginx "$D/nginx/generated" --tourist-host guide.localhost --admin-host admin.localhost) >"$D/logs/render.log" 2>&1
 # The production map files remain byte-for-byte generated. Adapt local listen,
 # root, snippet path, upstream and Host (retain port for Same-Origin checks).
-"$PY" - "$D" <<'PY'
+"$PY" - "$D" "${P4_PACKAGED_STATIC:-0}" <<'PY'
 from pathlib import Path
 import sys, os
 p=Path(sys.argv[1]); g=p/'nginx/generated'
 for site,port in [('tourist',15144),('admin',18144)]:
- f=g/f'{site}.conf'; s=f.read_text().replace('listen 80;',f'listen 127.0.0.1:{port};').replace(f'/var/www/{site}/current',str(p/f'frontend/dist/{site}')).replace('/etc/nginx/snippets/common-api.conf',str(g/'snippets/common-api.conf')); f.write_text(s)
+ static_root=p/(f'web/{site}/current' if sys.argv[2]=='1' else f'frontend/dist/{site}')
+ f=g/f'{site}.conf'; s=f.read_text().replace('listen 80;',f'listen 127.0.0.1:{port};').replace(f'/var/www/{site}/current',str(static_root)).replace('/etc/nginx/snippets/common-api.conf',str(g/'snippets/common-api.conf')); f.write_text(s)
 f=g/'snippets/common-api.conf'; f.write_text(f.read_text().replace('http://api:8000','http://127.0.0.1:18044').replace('Host $host;', 'Host $http_host;'))
 (p/'nginx/nginx.conf').write_text(f'''worker_processes 1;
 pid {p}/nginx/nginx.pid;

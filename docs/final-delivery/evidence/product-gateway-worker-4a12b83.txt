@@ -8,3 +8,4 @@ Both browser runs: NETWORK_BLOCKED_COUNT 0. NGINX configuration check passed; st
 GATEWAY WORKER PASS; stopped PostgreSQL; exit 0.
 Independent unchanged and supplemental runs: p4-4a12b83-independent.Xtcm23/acceptance.txt, both exit 0. Supplemental check confirms before/after DOCX drafts absent by entry/title/revision, OCR hidden by title and key sentence, known original URL returns 404 for tourist and 401 for anonymous admin.
 Repository harness with the supplemental assertions: product-gateway-worker.7bLfBe7f/logs, exit 0.
+Packaged static rerun: product-gateway-worker.OS2CPyZb/logs, exit 0. Both packs were published using the normal static scripts and NGINX served both current links. DOCX revision c52b3de9-ca58-45df-91a1-90a4925050a8, OCR original byte match and draft isolation, and worker confirmation/readback all passed; network blocked count 0 in both runs. The static compatibility manifest was synthetic.

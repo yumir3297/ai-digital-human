@@ -31,6 +31,8 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 
 要一并运行浏览器导入，给同一命令传 `DEMO_DOCX_PATH`、`DEMO_SCAN_PATH` 和 `KNOWLEDGE_OCR_EXECUTABLE` 三个绝对路径。DOCX 命名为 `synthetic.docx`：以 Heading 1 写「合成导入景点」，正文写合成描述，表格含同行「示例字段」「演示内容」。扫描 PDF 须为纯图像，使用清晰中文印刷体写「蓝石园开放时间为上午八点」并可另加标题。OCR 执行器指向本机 `ocrmypdf`，预装 Tesseract 的 `chi_sim`。脚本打印夹具哈希；浏览器记录 `DOCX PASS`、`OCR PASS`，另核对引用 revision、下载字节和草稿隔离。只使用合成文件。游客问答用 stub；独立行程 worker 单独启用回环固定规则服务。
 
+若要从已发布的私有制品复跑，另设 `P4_PACKAGED_STATIC=1`。脚本用同 SHA 的双站构建生成私有包、运行两次静态发布，再让 NGINX 从两站 `current` 供给页面。`static-publish.log` 记录切换；用于静态切换的后端清单是测试夹具，后续 API、PostgreSQL 和浏览器仍实际运行。该模式不验证后端镜像清单。
+
 ### `0006b87` 同 SHA 回归
 
 该快照也完成了[全量回归](quality-baseline.md#0006b87-干净归档回归)和[实际 BGE 生命周期](knowledge-index-review.md#集成快照-0006b87-复跑)。使用同一入口从干净归档构建，在真实 NGINX 1.28.3 和 PostgreSQL 17.11 下复跑：管理端实际点击发布，job 成功且游客读到同一 revision；行程先排队，独立 worker 处理，再经游客确认保存 version 3，读回同一 revision。浏览器无外站请求被拦截。[本次浏览器、数据库和停止摘要](evidence/product-gateway-worker-0006b87.txt)。一轮在缓存准备阶段遇主机休眠而超时，日志未生成；延长外层超时并以 `caffeinate -disu` 启动后通过。仍为本机合成数据验收。
@@ -46,3 +48,5 @@ NPM_CACHE=/绝对路径/npm缓存 TMPDIR=/绝对路径/私有临时目录 \
 ### `4a12b83` 同 SHA 回归
 
 [证据摘要](evidence/product-gateway-worker-4a12b83.txt)，退出 0。百炼日志及展示界面修复合入后，两个实际站点在新 PostgreSQL 库上用同一合成夹具复跑。DOCX 的编辑、来源保留、游客引用，OCR 的识别、提示、原件和草稿隔离，以及独立行程 worker 的 version 3 保存/读回均通过；两段浏览器运行均无外站请求被拦截，临时库已停止。独立验收用相同 SHA 分别运行原脚本和私有补测，均退出 0；同时验证编辑前后草稿、按标题和关键句的 OCR 草稿来源隔离、游客原件地址 404、管理无令牌 401。其证据索引是 `$PRIVATE_TEMP_ROOT/p4-4a12b83-independent.Xtcm23/acceptance.txt`。游客引用核对使用实际 SSE 终态来源，未检查渐进到达时序或界面引用气泡。
+
+同一 SHA 加上 `P4_PACKAGED_STATIC=1` 再次退出 0。核对 NGINX 两个根均指向发布后的 `current`；浏览器 DOCX、OCR、独立行程 worker 和 version 3 读回通过。日志：`$PRIVATE_TEMP_ROOT/product-gateway-worker.OS2CPyZb/logs/`。
