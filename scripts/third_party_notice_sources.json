@@ -1,0 +1,693 @@
+{
+  "format": 2,
+  "lock_sha256": "1b000746ba386c426cbecc6ed102da3513cbbd3c9c0a00b39409eeae66d3e54d",
+  "source_policy": "All notice texts are version-bound to frontend/package-lock.json and verified by SHA-256 before packaging. Source paths are repository-relative; embedded entries document bundled vendor code that is not a separate installed runtime package. Private trusted packaging only; not an external distribution approval.",
+  "packages": {
+    "node_modules/dompurify": {
+      "version": "3.5.2",
+      "installed_name": "dompurify",
+      "apps": [
+        "tourist"
+      ],
+      "license_declared": "(MPL-2.0 OR Apache-2.0)",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "scripts/vendor-notice-sources/dompurify-LICENSE",
+          "filename": "dompurify-3.5.2-LICENSE-Apache-2.0.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "source": "scripts/vendor-notice-sources/dompurify-LICENSE-MPL",
+          "filename": "dompurify-3.5.2-LICENSE-MPL-2.0.txt",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+        },
+        {
+          "source": "scripts/vendor-notice-sources/dompurify-license-header",
+          "filename": "dompurify-3.5.2-copyright-header.txt",
+          "sha256": "5803fa925ae1703b9c752921c95a321570e6cabf06fcf2de895ddaf1687cebef"
+        }
+      ],
+      "notice_basis": [
+        "DOMPurify 3.5.2 registry artifact, installed tree and signed tag materials match for LICENSE (Apache-2.0), LICENSE-MPL (MPL-2.0) and src/license_header.",
+        "Both alternative license texts are retained with the original copyright header; no upstream NOTICE exists in the 23 npm members or tag archive paths.",
+        "DOMPurify dist/purify.es.mjs embeds Babel helper code and a regenerator-runtime banner; separate embedded notices are included."
+      ],
+      "license_review_pending": "Choose Apache-2.0 or MPL-2.0; both source texts and original copyright header are included pending decision. Private-only; not cleared for external distribution."
+    },
+    "node_modules/leaflet": {
+      "version": "1.9.4",
+      "installed_name": "leaflet",
+      "apps": [
+        "tourist"
+      ],
+      "license_declared": "BSD-2-Clause",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/leaflet/LICENSE",
+          "filename": "Leaflet-BSD-2-Clause.txt",
+          "sha256": "53e8dc25862014e4324741ca18fbe3611e11d42ef69f59f86ea8c5389647d4cb"
+        }
+      ],
+      "notice_basis": [
+        "Leaflet 1.9.4 LICENSE matches the published registry artifact byte-for-byte.",
+        "Leaflet CSS PNG payloads (layers.png, layers-2x.png, marker-icon.png) and JS GIF payload match the shipped dist/images and dist/leaflet-src.esm.js files."
+      ]
+    },
+    "node_modules/marked": {
+      "version": "18.0.5",
+      "installed_name": "marked",
+      "apps": [
+        "tourist"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/marked/LICENSE",
+          "filename": "marked-18.0.5-LICENSE.txt",
+          "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
+        }
+      ],
+      "notice_basis": [
+        "Rendered marked ESM retains MarkedJS and Christopher Jeffrey copyright notices."
+      ]
+    },
+    "node_modules/pinia": {
+      "version": "3.0.4",
+      "installed_name": "pinia",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/pinia/LICENSE",
+          "filename": "pinia-3.0.4-LICENSE.txt",
+          "sha256": "91a2845c4db44e7497b514b98634a674c737986ad0db81599307cf733bf850b2"
+        }
+      ]
+    },
+    "node_modules/vue-router": {
+      "version": "4.6.4",
+      "installed_name": "vue-router",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/vue-router/LICENSE",
+          "filename": "vue-router-4.6.4-LICENSE.txt",
+          "sha256": "91a2845c4db44e7497b514b98634a674c737986ad0db81599307cf733bf850b2"
+        }
+      ]
+    },
+    "node_modules/@pixiv/three-vrm": {
+      "version": "3.5.4",
+      "installed_name": "@pixiv/three-vrm",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@pixiv/three-vrm/LICENSE",
+          "filename": "pixiv-three-vrm-3.5.4-LICENSE.txt",
+          "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+        }
+      ],
+      "notice_basis": [
+        "Rendered module retains pixiv Inc. copyright header; installed LICENSE matches registry artifact."
+      ]
+    },
+    "node_modules/@pixiv/three-vrm-animation": {
+      "version": "3.5.4",
+      "installed_name": "@pixiv/three-vrm-animation",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@pixiv/three-vrm-animation/LICENSE",
+          "filename": "pixiv-three-vrm-animation-3.5.4-LICENSE.txt",
+          "sha256": "279ec82987aec7e72ecb9850bb704a87e352d577bc7581454c30f3551a88ea92"
+        }
+      ],
+      "notice_basis": [
+        "Rendered module retains pixiv Inc. copyright header; installed LICENSE matches registry artifact."
+      ]
+    },
+    "node_modules/@vue/reactivity": {
+      "version": "3.5.48",
+      "installed_name": "@vue/reactivity",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vue/reactivity/LICENSE",
+          "filename": "vue-reactivity-3.5.48-LICENSE.txt",
+          "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+        }
+      ]
+    },
+    "node_modules/@vue/runtime-core": {
+      "version": "3.5.48",
+      "installed_name": "@vue/runtime-core",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vue/runtime-core/LICENSE",
+          "filename": "vue-runtime-core-3.5.48-LICENSE.txt",
+          "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+        }
+      ]
+    },
+    "node_modules/@vue/runtime-dom": {
+      "version": "3.5.48",
+      "installed_name": "@vue/runtime-dom",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vue/runtime-dom/LICENSE",
+          "filename": "vue-runtime-dom-3.5.48-LICENSE.txt",
+          "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+        }
+      ]
+    },
+    "node_modules/@vue/shared": {
+      "version": "3.5.48",
+      "installed_name": "@vue/shared",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vue/shared/LICENSE",
+          "filename": "vue-shared-3.5.48-LICENSE.txt",
+          "sha256": "1bb85cc9b13b81ef41c81c51866172fc345e0503c86726a6755b796590b70175"
+        }
+      ]
+    },
+    "node_modules/axios": {
+      "version": "1.22.0",
+      "installed_name": "axios",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/axios/LICENSE",
+          "filename": "axios-1.22.0-LICENSE.txt",
+          "sha256": "82761059eaedacb3356803aea8a170d8298609f91b14fc32ee1bfb40d690183c"
+        }
+      ]
+    },
+    "node_modules/three": {
+      "version": "0.184.0",
+      "installed_name": "three",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/three/LICENSE",
+          "filename": "three-0.184.0-LICENSE.txt",
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        }
+      ],
+      "notice_basis": [
+        "Rendered build/three.core.js retains Three.js Authors copyright header.",
+        "examples/fonts LICENSE and droid NOTICE are indexed as non-applicable: no example font resources are rendered in these outputs."
+      ]
+    },
+    "node_modules/@ctrl/tinycolor": {
+      "version": "3.6.1",
+      "installed_name": "@ctrl/tinycolor",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@ctrl/tinycolor/LICENSE",
+          "filename": "ctrl-tinycolor-3.6.1-LICENSE.txt",
+          "sha256": "40623170cffa92890b9a2decc5456de6bba6d4f75a7a7b7abc60cc9fdaf78b65"
+        }
+      ]
+    },
+    "node_modules/@element-plus/icons-vue": {
+      "version": "2.3.2",
+      "installed_name": "@element-plus/icons-vue",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "scripts/vendor-notice-sources/icons-upstream-LICENSE",
+          "filename": "icons-vue-2.3.2-LICENSE.txt",
+          "sha256": "5db4ebb3abd8353774ae148723ccc14087d6dab99473f77a7b799b55defd8dfe"
+        }
+      ],
+      "notice_basis": [
+        "Upstream icons LICENSE is byte-identical to the npm artifact LICENSE and covers the check SVG also inlined by Element Plus CSS."
+      ]
+    },
+    "node_modules/@floating-ui/core": {
+      "version": "1.7.5",
+      "installed_name": "@floating-ui/core",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@floating-ui/core/LICENSE",
+          "filename": "floating-ui-core-1.7.5-LICENSE.txt",
+          "sha256": "0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce"
+        }
+      ]
+    },
+    "node_modules/@floating-ui/dom": {
+      "version": "1.7.6",
+      "installed_name": "@floating-ui/dom",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@floating-ui/dom/LICENSE",
+          "filename": "floating-ui-dom-1.7.6-LICENSE.txt",
+          "sha256": "0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce"
+        }
+      ]
+    },
+    "node_modules/@floating-ui/utils": {
+      "version": "0.2.11",
+      "installed_name": "@floating-ui/utils",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@floating-ui/utils/LICENSE",
+          "filename": "floating-ui-utils-0.2.11-LICENSE.txt",
+          "sha256": "0e4c9a9b6c71019cbbea3bdc20b01223110a9035700f9c960c8fcbf78c2325ce"
+        }
+      ]
+    },
+    "node_modules/@popperjs/core": {
+      "version": "2.11.8",
+      "installed_name": "@sxzz/popperjs-es",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@popperjs/core/LICENSE.md",
+          "filename": "popperjs-core-2.11.8-LICENSE.md",
+          "sha256": "bf67e2c9b7974543bb18ced3a0b37f53729aaff953b442dd89a3adaf90fd93e8"
+        }
+      ],
+      "notice_basis": [
+        "Installed under the exact package-lock alias node_modules/@popperjs/core; package.json name is @sxzz/popperjs-es and version is 2.11.8, matching the resolved npm artifact."
+      ]
+    },
+    "node_modules/@vueuse/core": {
+      "version": "9.13.0",
+      "installed_name": "@vueuse/core",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vueuse/core/LICENSE",
+          "filename": "vueuse-core-9.13.0-LICENSE.txt",
+          "sha256": "0f844b1160603552a01662ac2999c14e5fb4df487e65619b9ed4406e43eb3c0b"
+        }
+      ]
+    },
+    "node_modules/@vueuse/shared": {
+      "version": "9.13.0",
+      "installed_name": "@vueuse/shared",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vueuse/shared/LICENSE",
+          "filename": "vueuse-shared-9.13.0-LICENSE.txt",
+          "sha256": "0f844b1160603552a01662ac2999c14e5fb4df487e65619b9ed4406e43eb3c0b"
+        }
+      ]
+    },
+    "node_modules/async-validator": {
+      "version": "4.2.5",
+      "installed_name": "async-validator",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/async-validator/LICENSE.md",
+          "filename": "async-validator-4.2.5-LICENSE.md",
+          "sha256": "5d0427088e37071c4b942de990f6365d5c2d195f3e957ce925322d184784e2eb"
+        }
+      ]
+    },
+    "node_modules/dayjs": {
+      "version": "1.11.21",
+      "installed_name": "dayjs",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/dayjs/LICENSE",
+          "filename": "dayjs-1.11.21-LICENSE.txt",
+          "sha256": "5faab7526d055651be3aab769d58897be6bd91f3d39d137f25f12dba1b31d5dc"
+        }
+      ]
+    },
+    "node_modules/echarts": {
+      "version": "6.1.0",
+      "installed_name": "echarts",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "Apache-2.0",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/echarts/LICENSE",
+          "filename": "echarts-6.1.0-LICENSE.txt",
+          "sha256": "634293835b43a6dd2094fa39182a3d9a6b9ca43b7fdb9ac354e8037af2a3093a"
+        },
+        {
+          "source": "frontend/node_modules/echarts/NOTICE",
+          "filename": "echarts-6.1.0-NOTICE.txt",
+          "sha256": "d491d358344f842685c1b1585970999db65fe30ecf7ef3867af8814f4016c016"
+        },
+        {
+          "source": "frontend/node_modules/echarts/licenses/LICENSE-d3",
+          "filename": "echarts-6.1.0-LICENSE-d3.txt",
+          "sha256": "e1211892da0b0e0585b7aebe8f98c1274fba15bafe47fa1f4ee8a7a502c06304"
+        }
+      ],
+      "notice_basis": [
+        "Rendered ECharts modules retain Apache source headers; all four source modules listed by licenses/LICENSE-d3 have nonzero rendered length, so LICENSE, NOTICE and LICENSE-d3 are all carried."
+      ]
+    },
+    "node_modules/element-plus": {
+      "version": "2.11.1",
+      "installed_name": "element-plus",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "scripts/vendor-notice-sources/element-plus-LICENSE",
+          "filename": "element-plus-2.11.1-LICENSE.txt",
+          "sha256": "0790118bb4d66681db1d63181f72ef68e632d632f6db0373ef87cf328561af27"
+        },
+        {
+          "source": "scripts/vendor-notice-sources/elemefe-element-v2-LICENSE",
+          "filename": "elemefe-element-v2-2.15.14-LICENSE.txt",
+          "sha256": "e9133c89038ed0089da92abbc833312c82c35f9be5e3eeb0f42f26937f8c11ec"
+        },
+        {
+          "source": "scripts/vendor-notice-sources/elemefe-element-v1-LICENSE",
+          "filename": "elemefe-element-v1-1.4.13-LICENSE.txt",
+          "sha256": "ede8d1af16a9356fc4b559c0ef43b569ad302f3726ce837fcb2a668d8ae05847"
+        }
+      ],
+      "notice_basis": [
+        "Element Plus 2.11.1 npm package has no root LICENSE because upstream gulpfile copies theme-chalk/index.css to dist/index.css; canonical upstream MIT LICENSE at the tagged source commit is carried.",
+        "Element Plus CSS embedded check SVG maps to @element-plus/icons-vue check.svg and option.scss (icons/Element Plus MIT); embedded checkerboard PNG maps to color-picker-panel.scss and older ElemeFE/element v1/v2 color-picker SCSS, so compatible ElemeFE MIT texts are retained."
+      ]
+    },
+    "node_modules/lodash-es": {
+      "version": "4.18.1",
+      "installed_name": "lodash-es",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/lodash-es/LICENSE",
+          "filename": "lodash-es-4.18.1-LICENSE.txt",
+          "sha256": "f71e8ed126b46346494aad5486874cd8f0aafe95092ed67d2e3cb6110f939abc"
+        }
+      ]
+    },
+    "node_modules/memoize-one": {
+      "version": "6.0.0",
+      "installed_name": "memoize-one",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/memoize-one/LICENSE",
+          "filename": "memoize-one-6.0.0-LICENSE.txt",
+          "sha256": "b1c501095de70182748cb8e8d97ac5577701a4ef3b755ba30d59fd87b24bdb0f"
+        }
+      ]
+    },
+    "node_modules/normalize-wheel-es": {
+      "version": "1.2.0",
+      "installed_name": "normalize-wheel-es",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "BSD-3-Clause",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/normalize-wheel-es/LICENSE",
+          "filename": "normalize-wheel-es-1.2.0-LICENSE.txt",
+          "sha256": "658d037c5c078a24c27ab1e0f37050d407ad6628be94886a4e48f3e761f47f7d"
+        }
+      ]
+    },
+    "node_modules/tslib": {
+      "version": "2.3.0",
+      "installed_name": "tslib",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "0BSD",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/tslib/LICENSE.txt",
+          "filename": "tslib-2.3.0-LICENSE.txt",
+          "sha256": "210b19e543130388c68654b7497e967119ce17145f66ab7d85688fbd70f08751"
+        },
+        {
+          "source": "frontend/node_modules/tslib/CopyrightNotice.txt",
+          "filename": "tslib-2.3.0-CopyrightNotice.txt",
+          "sha256": "dd835e67a9a297da32f9467d7677a5d02c8e50e10f15da43b810147c79c04b9b"
+        }
+      ]
+    },
+    "node_modules/zrender": {
+      "version": "6.1.0",
+      "installed_name": "zrender",
+      "apps": [
+        "admin"
+      ],
+      "license_declared": "BSD-3-Clause",
+      "source_kind": "runtime-package",
+      "materials": [
+        {
+          "source": "frontend/node_modules/zrender/LICENSE",
+          "filename": "zrender-6.1.0-LICENSE.txt",
+          "sha256": "a681e9d183c72b4af4856935893805eb48c08f0f5a3f260203db7444c20fb98a"
+        },
+        {
+          "source": "scripts/vendor-notice-sources/zrender-rendered-copyright.txt",
+          "filename": "zrender-6.1.0-rendered-source-copyright-excerpt.txt",
+          "sha256": "589fd198d4aea3669760e7e9f658717fc09b27cb5ac25d1207c31b75f897a718"
+        }
+      ],
+      "notice_basis": [
+        "Root LICENSE declares Copyright (c) 2017, Baidu Inc.; rendered lib/zrender.js header declares Copyright (c) 2013, Baidu Inc.; both attributions are retained."
+      ]
+    }
+  },
+  "generated_runtime": {
+    "node_modules/vite": {
+      "name": "vite",
+      "version": "7.3.8",
+      "installed_name": "vite",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "generated-runtime",
+      "lock_path": "node_modules/vite",
+      "virtual_markers": [
+        "vite/preload-helper.js",
+        "vite/modulepreload-polyfill.js",
+        "commonjsHelpers.js"
+      ],
+      "materials": [
+        {
+          "source": "frontend/node_modules/vite/LICENSE.md",
+          "filename": "vite-7.3.8-LICENSE.md",
+          "sha256": "a77a1c089806b39ad339535bdf3677f636c91d96693e8ad7b11fe733f650ea64"
+        }
+      ],
+      "notice_basis": [
+        "Rendered virtual preload/polyfill modules come from Vite 7.3.8; Vite LICENSE.md includes MIT attributions for bundled @rollup/plugin-commonjs helpers."
+      ]
+    },
+    "node_modules/@vitejs/plugin-vue": {
+      "name": "@vitejs/plugin-vue",
+      "version": "6.0.7",
+      "installed_name": "@vitejs/plugin-vue",
+      "apps": [
+        "tourist",
+        "admin"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "generated-runtime",
+      "lock_path": "node_modules/@vitejs/plugin-vue",
+      "virtual_markers": [
+        "plugin-vue:export-helper"
+      ],
+      "materials": [
+        {
+          "source": "frontend/node_modules/@vitejs/plugin-vue/LICENSE",
+          "filename": "plugin-vue-6.0.7-LICENSE.txt",
+          "sha256": "29b68325fe026047d13e187b44c33b2acacf7dc647dec4583702e59f235e13b5"
+        }
+      ],
+      "notice_basis": [
+        "Rendered plugin-vue:export-helper virtual module comes from @vitejs/plugin-vue 6.0.7."
+      ]
+    }
+  },
+  "embedded_runtime": {
+    "@babel/helpers": {
+      "name": "@babel/helpers",
+      "version": "7.29.20",
+      "apps": [
+        "tourist"
+      ],
+      "trigger_lock_paths": [
+        "node_modules/dompurify"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "embedded-runtime",
+      "embedded_in": "node_modules/dompurify/dist/purify.es.mjs",
+      "materials": [
+        {
+          "source": "scripts/vendor-notice-sources/babel-helpers-LICENSE",
+          "filename": "babel-helpers-7.29.20-LICENSE.txt",
+          "sha256": "4be9d87b56a306293223b490c0d0b245e9e94f39884147bf051a6c7b825aeb30"
+        }
+      ],
+      "notice_basis": [
+        "DOMPurify 3.5.2 dist/purify.es.mjs lines 5-45 embed Babel helpers; upstream tagged DOMPurify package-lock.json pins @babel/helpers 7.29.20 and its package/LICENSE matches upstream v7.29.20 packages/babel-helpers/LICENSE.",
+        "Embedded helper material is separate from the DOMPurify license choice and is not counted as an installed frontend runtime package."
+      ]
+    },
+    "regenerator-runtime": {
+      "name": "regenerator-runtime",
+      "version": "embedded-dom-purify-3.5.2",
+      "apps": [
+        "tourist"
+      ],
+      "trigger_lock_paths": [
+        "node_modules/dompurify"
+      ],
+      "license_declared": "MIT",
+      "source_kind": "embedded-runtime",
+      "embedded_in": "node_modules/dompurify/dist/purify.es.mjs",
+      "materials": [
+        {
+          "source": "scripts/vendor-notice-sources/dompurify-regenerator-copyright",
+          "filename": "dompurify-3.5.2-regenerator-copyright.txt",
+          "sha256": "8c9946dfc859a2bfb26cc541125631cd96e7110fa20a702eb19275c9d1658805"
+        }
+      ],
+      "notice_basis": [
+        "DOMPurify 3.5.2 dist/purify.es.mjs line 35 carries the regenerator-runtime MIT/Facebook copyright banner; retained conservatively alongside Babel helpers LICENSE even though final minified JS does not retain the banner."
+      ]
+    }
+  },
+  "supplemental_basis": {
+    "tourist": [
+      "Runtime packages: 13 installed packages from the lock-matched Rollup inventory; notice texts are copied from pinned version-bound sources and hashed.",
+      "CSS/static licensing basis: Leaflet CSS embedded PNGs and JS GIF match shipped Leaflet 1.9.4 and are covered by licenses/Leaflet-BSD-2-Clause.txt.",
+      "Embedded runtime basis: DOMPurify ESM carries Babel helpers and regenerator banner notices; Vite and @vitejs/plugin-vue virtual helpers are covered by their MIT LICENSE files.",
+      "DOMPurify remains license-choice pending (Apache-2.0 or MPL-2.0); this is a private trusted package only and grants no external distribution permission."
+    ],
+    "admin": [
+      "Runtime packages: 27 installed packages from the lock-matched Rollup inventory; exact lock paths and the @popperjs/core -> @sxzz/popperjs-es install alias are verified.",
+      "CSS/static licensing basis: Element Plus CSS embedded SVG/PNG assets are covered by Element Plus, @element-plus/icons-vue and compatible ElemeFE/element v1/v2 MIT texts.",
+      "Rendered/embedded runtime basis: Vite and @vitejs/plugin-vue virtual helpers are covered by their MIT LICENSE files; Vite LICENSE.md includes bundled Rollup commonjs helper attribution.",
+      "This is a private trusted package only; no external distribution permission is granted."
+    ]
+  }
+}

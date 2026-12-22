@@ -82,9 +82,11 @@ deploy/scripts/publish-static.sh --app tourist --web-root "$TOURIST_WEB_ROOT" --
 deploy/scripts/publish-static.sh --app admin --web-root "$ADMIN_WEB_ROOT" --backend-release var/backend-release.json --release-dir var/releases/admin/admin-20261108a --lock-file "$DEPLOY_LOCK_FILE"
 ```
 
-当前上述命令只用于受控的私有站点。静态发布和回滚接受由 `package_frontend_release.py` 生成且清单标记 `licensed-showcase`、文件哈希完整的展示包。打包器要求默认展示模式的 Vite manifest，并拒绝内部构建标记、残留资产扩展名、旧素材路径和未授权在线瓦片端点；游客包另须包含 `licenses/Leaflet-BSD-2-Clause.txt`，且 manifest 的 `third_party_notices` 指向该许可通知。发布/回滚不再与旧 `current` 合并文件。`licensed-showcase` 只表示通过约定的构建内容检查；[双站通知、权属和正式部署条件](../final-delivery/release-acceptance.md#放行条件)未确认前，站点和打包目录不得作为公共分发入口。
+上述命令只用于受控的私有站点。打包器拒绝 `--purpose external`，不生成制品；发布和回滚拒绝清单标记 `purpose: external` 的包，不生成新 release 或切换 `current`。`licensed-showcase` 表示通过约定的构建内容检查；公开分发仍须满足[权属和放行条件](../final-delivery/release-acceptance.md#放行条件)。
 
-启用前先确认 Web 根目录不存在普通目录或文件形式的 `current`。若已有旧式 `current` 目录，工具会拒绝操作；先在站点根目录之外备份/隔离该目录，再由维护人员确认旧域名根切换计划，不能对原目录做自动原地清理或迁移。历史文件保留在旧目录，不会复制到新 `releases/<id>`。`current` 已是指向本 `releases/` 下、且自身为已验证展示包的符号链接时可继续发布。回滚也必须指向同站点 `releases/` 中的安全展示包，并执行同样校验。目标服务器根目录、域名、HTTPS、CSRF trusted origin 仍须按实际拓扑确认。
+打包器要求默认展示模式的 Vite 清单和完整构建模块清单，拒绝内部资产、旧素材路径、未授权在线瓦片端点及源码地图。输入 `dist` 只读，输出须在 `frontend/dist` 之外且不得与输入相交。新版包按固定锁和 `scripts/third_party_notice_sources.json` 收录双站实际通知，并记录运行时依赖、安装别名、生成及内嵌代码的来源。DOMPurify 的 Apache-2.0 或 MPL-2.0 选择仍在 `license_review_pending`。发布和回滚核对通知覆盖及文件哈希；新版包须与操作者使用的锁文件和通知映射一致，变更这两份文件前应在隔离站点确认现有 `current` 和回滚目标的兼容性。
+
+启用前先确认 Web 根目录不存在普通目录或文件形式的 `current`。若已有旧式 `current` 目录，工具会拒绝操作；先在站点根目录之外备份/隔离该目录，再确认旧域名根切换计划。`current` 已是指向本站 `releases/` 下的展示包时可继续发布，历史私有游客包要求历史路径和固定哈希的 Leaflet 三字段通知，旧管理包通知为空。回滚只指向同站点的已验展示包；切换不合并历史文件。目标服务器根目录、域名、HTTPS、CSRF trusted origin 仍须按实际拓扑确认。
 
 静态 `current` 切换只改变服务器端符号链接，不会删除历史 release，也不能收回旧 SW、旧标签页或已分发包。上线展示包前，维护人员须单独规划既有站点的迁移/隔离、SW 更新窗口及 CDN/HTTP immutable 缓存失效；先验证新 SW 可安装且旧缓存回收条件，再切流量并观察。长期打开/离线客户端、预缓存失败客户端、浏览器其他缓存空间、旧域名/CDN 和外发文件不保证随切换更新或清除。不要删除历史部署来“强制更新”；如须撤回已分发素材，应另行处理外部分发和缓存责任。
 
