@@ -29,7 +29,7 @@
 | I1 / V1 | `delivery/gateway-policy`：路由清单与生成器 | `44bf26e` 通过[独立审查](gateway-review.md)；[本机 NGINX 双站](gateway-local-acceptance.md)通过。运行时路由测试修正已合入 `6099935`、`2731dd3`，定向 5 项及清单检查通过。 |
 | I2 / V2 | `delivery/evolution-gate`：检索演化候选与管理界面 | [`75b0f95` 独立复验](evolution-review.md)通过 22 次关闭门禁、18 次历史保护、3 次生效策略关联保护及 Chrome 实际规则展示；逐笔合入至 `6f62409`。正式交付库仍须核对迁移种子与当前实际规则。 |
 | I3 / V4 | `delivery/provider-dispatch`：ASR、视觉的配置派发 | [独立复验](provider-review.md)通过；已合入 `737323a`、`f107a53`、`7a05674`。百炼检查配置是否齐全；真实供应商与公开录音仍未放行。 |
-| I4 / V6 | `delivery/licensed-showcase`：原创导游和静态发布 | [`7b3cb30` 独立复验](showcase-review.md#7b3cb30-独立复验2026-12-22)通过本机双站发布/回滚、只读和模拟口部动画，合入至 `422c3c6`；`35ab4fc` 独立通过展示名称及只读文案，合入 `4a12b83`。[第三方材料](showcase-review.md#第三方材料进展与独立阻断)有逐包上游证据，打包候选仍待返修及独立复验。 |
+| I4 / V6 | `delivery/licensed-showcase`：原创导游和静态发布 | [`7b3cb30` 独立复验](showcase-review.md#7b3cb30-独立复验2026-12-22)通过本机双站发布/回滚、只读和模拟口部动画，合入至 `422c3c6`；`35ab4fc` 独立通过展示名称及只读文案，合入 `4a12b83`。[通知候选 `c7fb9fb`](showcase-review.md#第三方材料进展与独立阻断)通过真实材料、私有升级与回滚的独立复验；删减清单记录可漏检，仍待补齐并复验，未合入。 |
 | I5 / V5 | `delivery/frontend-dependency-fixes`：锁文件及版本约束 | [独立复验](frontend-dependency-review.md)通过，已合入 `80513cf`。干净安装、310 项测试和双站构建通过；生产图审计 0 项，现有 glTF CLI 开发链余 4 项 moderate。 |
 | I6 / V8 | `delivery/public-error-privacy`：错误与旧发布状态 | [`553998c` 独立复验](error-privacy-review.md)关闭旧断言阻断，127 项定向及 51 项 I2/I8 交叉检查通过；逐笔合入至 `f30bb66`。 |
 | K1 / I7 / V9 | `delivery/managed-index-startup`：发布到检索的索引代际 | [独立复验](knowledge-index-review.md)的 BGE/Chroma 生命周期通过；`4774cb6`、`e713283` 已合入。首次发布走回退，首次向量索引必须显式重建。 |
