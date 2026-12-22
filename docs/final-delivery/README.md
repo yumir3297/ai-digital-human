@@ -2,7 +2,7 @@
 
 ## 当前候选
 
-本地 `release/competition-rc` 的运行源码为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。[本轮验收与制品](rc-acceptance.md)、[创新证据](rc-research-evidence.md)、[架构及分支取舍](rc-architecture.md)、[任务台账](rc-task-ledger.md)和[签字范围](rc-freeze-gates.md)以此版本为准。
+本地 `release/competition-rc` 的运行源码为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。现场操作和补验见[本机竞赛验收](rc-local-verification.md)；同源材料包括[系统验收与制品](rc-acceptance.md)、[创新证据](rc-research-evidence.md)、[架构与分支取舍](rc-architecture.md)、[工作台账](rc-task-ledger.md)和[冻结范围](rc-freeze-gates.md)。
 
 ## 历史集成基线与协作约定
 
