@@ -69,7 +69,12 @@ for app in apps:
     web = test / app
     clone = test / f'{app}-integrity-fixture'
     source_default = root / 'dist-default' / app
-    assert tree(source_default) == manifest(first)['files']
+    source_files = tree(source_default)
+    packaged_files = manifest(first)['files']
+    # A pack may omit the build-only module inventory and add staged notice files.
+    assert set(source_files) - set(packaged_files) <= {'.vite/module-inventory.json'}
+    assert all(packaged_files[name] == source_files[name] for name in source_files.keys() & packaged_files.keys())
+    assert all(name.startswith('licenses/') for name in set(packaged_files) - set(source_files))
     verify(first, first)
     verify(second, second)
     d1, d2 = manifest(first)['files'], manifest(second)['files']
