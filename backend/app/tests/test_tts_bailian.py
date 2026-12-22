@@ -128,8 +128,11 @@ def test_bailian_tts_failures_do_not_log_upstream_details(monkeypatch, caplog, c
         ("application/octet-stream", b"<html>synthetic-secret-diagnostic</html>"),
         ("audio/mpeg", ID3_TAG),
         ("audio/mpeg", MP3_AUDIO[:40]),
+        ("audio/mpeg", MP3_AUDIO[:96]),
+        ("audio/mpeg", MP3_AUDIO[:100]),
     ],
-    ids=["json", "mislabeled-json", "empty-audio", "empty-no-type", "html", "id3-only", "truncated-frame"],
+    ids=["json", "mislabeled-json", "empty-audio", "empty-no-type", "html", "id3-only",
+         "truncated-frame", "single-frame", "truncated-second-frame"],
 )
 def test_bailian_rejects_success_responses_without_audio(monkeypatch, caplog, mode, content_type, body) -> None:
     marker = "synthetic-secret-diagnostic"

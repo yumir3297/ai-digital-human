@@ -19,8 +19,8 @@ _MPEG1_LAYER3_KBPS = (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 25
 _MPEG2_LAYER3_KBPS = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
 
 
-def _has_mp3_frame(content: bytes) -> bool:
-    """Check the first Layer III frame's header and length, without decoding audio."""
+def _has_mp3_frames(content: bytes) -> bool:
+    """Require two consecutive complete Layer III frames without decoding audio."""
     offset = 0
     if content.startswith(b"ID3"):
         # ID3v2 is metadata: skip its syncsafe length and optional v2.4 footer.
@@ -33,29 +33,34 @@ def _has_mp3_frame(content: bytes) -> bool:
         if content[3] == 4 and content[5] & 0x10:
             offset += 10
 
-    if len(content) < offset + 4:
-        return False
-    sync, flags, rate, _ = content[offset:offset + 4]
-    if sync != 0xFF or (flags & 0xE6) != 0xE2:  # Frame sync and Layer III.
-        return False
-    version = (flags >> 3) & 0b11
-    bitrate_index = rate >> 4
-    sample_rate_index = (rate >> 2) & 0b11
-    if version == 1 or bitrate_index in (0, 15) or sample_rate_index == 3:
-        return False
+    stream_format = None
+    for _ in range(2):
+        if len(content) < offset + 4:
+            return False
+        sync, flags, rate, _ = content[offset:offset + 4]
+        if sync != 0xFF or (flags & 0xE6) != 0xE2:  # Frame sync and Layer III.
+            return False
+        version = (flags >> 3) & 0b11
+        bitrate_index = rate >> 4
+        sample_rate_index = (rate >> 2) & 0b11
+        if version == 1 or bitrate_index in (0, 15) or sample_rate_index == 3:
+            return False
+        if stream_format is not None and stream_format != (version, sample_rate_index):
+            return False
+        stream_format = version, sample_rate_index
 
-    sample_rate = (44100, 48000, 32000)[sample_rate_index]
-    if version == 3:  # MPEG-1
-        frame_length = 144_000 * _MPEG1_LAYER3_KBPS[bitrate_index] // sample_rate
-    else:  # MPEG-2 or MPEG-2.5
-        sample_rate //= 2 if version == 2 else 4
-        frame_length = 72_000 * _MPEG2_LAYER3_KBPS[bitrate_index] // sample_rate
-    padding = (rate >> 1) & 1
-    return len(content) >= offset + frame_length + padding
+        sample_rate = (44100, 48000, 32000)[sample_rate_index]
+        if version == 3:  # MPEG-1
+            frame_length = 144_000 * _MPEG1_LAYER3_KBPS[bitrate_index] // sample_rate
+        else:  # MPEG-2 or MPEG-2.5
+            sample_rate //= 2 if version == 2 else 4
+            frame_length = 72_000 * _MPEG2_LAYER3_KBPS[bitrate_index] // sample_rate
+        offset += frame_length + ((rate >> 1) & 1)
+    return len(content) >= offset
 
 
 def _encode_mp3(content: bytes) -> str:
-    if not _has_mp3_frame(content):
+    if not _has_mp3_frames(content):
         return ""
     return base64.b64encode(content).decode("ascii")
 
@@ -229,7 +234,7 @@ class BailianTTSService(BaseTTSService):
             content = base64.b64decode(encoded, validate=True)
         except ValueError:
             return ""
-        return encoded if _has_mp3_frame(content) else ""
+        return encoded if _has_mp3_frames(content) else ""
 
     @staticmethod
     def _extract_duration_ms(result: dict[str, Any]) -> int:

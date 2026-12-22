@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -137,16 +138,20 @@ def test_narration_returns_text_and_audio(monkeypatch) -> None:
     assert body["sources"] == [{"title": "展牌", "snippet": "官方资料", "source": "sign.jpg"}]
 
 
-def test_narration_signals_fallback_for_bailian_success_without_audio(monkeypatch) -> None:
+@pytest.mark.parametrize("compatible", [False, True], ids=["native", "compatible"])
+@pytest.mark.parametrize("single_frame", [False, True], ids=["json", "single-mp3-frame"])
+def test_narration_signals_fallback_for_bailian_success_without_audio(monkeypatch, compatible, single_frame) -> None:
     original_client = httpx.AsyncClient
 
     async def handler(_request):
+        if single_frame:
+            return httpx.Response(200, content=b"\xff\xf3\x44\xc0" + bytes(92), headers={"content-type": "audio/mpeg"})
         return httpx.Response(200, json={"message": "synthetic upstream diagnostic"})
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: original_client(transport=httpx.MockTransport(handler)))
     pipeline = _FakePipeline()
     pipeline.tts_service = BailianTTSService(
-        api_key="synthetic-key", base_url="https://tts.invalid", use_compatible_api=True,
+        api_key="synthetic-key", base_url="https://tts.invalid", use_compatible_api=compatible,
     )
     client = _build_client(monkeypatch, pipeline=pipeline)
     response = client.post("/api/guide/narration", json={"attraction": "灵山大佛"})
