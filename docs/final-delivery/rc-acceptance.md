@@ -11,6 +11,7 @@
 | 本机故障恢复 | 同一源码将迁移后的 PostgreSQL 和合成上传文件备份，恢复到新暂存目录，再还原到空库；校验 schema、知识状态、合成行与文件内容一致。拒绝未声明停写的备份和对已有目录的恢复。 | [`run-rc-restore-drill.sh`](evidence/run-rc-restore-drill.sh)；隔离回环数据库及合成状态，未用目标容器、正式索引卷或业务数据。 |
 | 真实本地 BGE 生命周期 | 初次发布用仓库回退；重建后实际使用 Chroma；改草稿仍返回 v1；发布后只返回 v2；撤回隐藏仍物理存在的旧向量，空索引按约定回退。 | `run-managed-index-bge-smoke.sh`；独立 PostgreSQL、Chroma、本地 BGE。此结果没有经过游客浏览器。 |
 | 双站私有制品 | 两站发布、回滚、历史 `current` 接入、清单/文件校验、拒绝不合规包，以及 Chrome 下的 SW 接管通过。 | `run-showcase-static.sh`；关闭旧客户端后新缓存接管。没有验证外部 CDN 或所有长期离线客户端。 |
+| 常驻入口与交付原包 | 同一原始静态包经本机双站启动，Chrome 实测 DOCX 发布及同版 SSE 引用、OCR 草稿与原件、常驻 worker 行程确认与恢复；重复启动拒绝、关停释放端口、新库再启动通过。 | [`serve-demo.sh`](rc-browser-probe/serve-demo.sh)、[现场操作卡](rc-local-verification.md#现场操作卡)；原始日志 `acceptance/offline-verification/demo-launcher/`。 |
 | 管理者 → 游客 | NGINX 为两站服务实际的私有 `current`。管理端编辑并发布合成 DOCX，游客用页面发问、展开来源、点行内引用并高亮；引用与发布 revision 一致。扫描 PDF 进入本机 OCR 草稿，游客不可访问原件、匿名管理操作被拒；管理侧下载字节一致。 | [独立 P4 和浏览器报告](rc-browser-probe/FINAL-db06e2b.md)。实际问答为资料库回退；静态后端兼容清单使用合成镜像字段。 |
 | 游客行程、评委视角 | 独立进程运行行程 worker，游客确认后在页面内请求接口读回 `version=3`。独立浏览器覆盖原创 2D 首页、知识发布与引用、景点探索、示意地图、桌面和 390×844 视口、离线提示和管理只读页，并目检引用和移动地图截图。 | 合成行程服务走回环。首轮 P4 在确认后未刷新整个页面；新增检查见[本机竞赛验收复核](rc-local-verification.md)。无独立评委门户，无真人桌面操作、真机或实时 TTS 口型验收。 |
 | 语音和情境降级 | 独立归档专项 **100 通过**；百炼非流式空响应、错误 JSON、单帧和截断第二帧触发文本回退；天气观测与有效预警分开列证。 | HTTP 合成响应与真实候选适配器，另有独立复核。两帧检查不等于完整解码或外部供应商联调。 |
@@ -51,4 +52,4 @@
 
 准备阶段保留了两类环境失败：旧依赖 overlay 缺 `docx/openpyxl`，macOS 下不指定合法 locale 导致 PostgreSQL 启动失败。最终同一源码使用补齐的离线依赖和 `LC_ALL=C` 复跑；这两次准备失败不计入通过项，也不表示目标部署已经验证。
 
-交付文件位于本地工作树 `eval/results/competition-rc-db06e2b-handoff/`（Git 忽略）：`private-evidence.tar.gz` 含验收记录、逐例原始数据、工具、输入和分创新点小包；`private-web.tar.gz` 含此次实际服务的两站静态包。以同目录的 `SHA256SUMS` 核对。后端以本地候选 Git 提交为准，未生产目标镜像。
+交付文件位于本地工作树 `eval/results/competition-rc-db06e2b-handoff/`（Git 忽略）：`private-evidence.tar.gz` 含验收记录、逐例原始数据、工具、输入和分创新点小包；`private-web.tar.gz` 含此次实际服务的两站静态包。以同目录的 `SHA256SUMS` 核对。后端以本地标签 `competition-rc-local-db06e2b` 指向的运行提交为准，未生产目标镜像。
