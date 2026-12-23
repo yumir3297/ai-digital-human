@@ -6,35 +6,37 @@
     <GuideLoopPilotPanel v-if="guideLoopEnabled && showGuideLoop" />
     <div v-else>
 
-    <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+    <el-tabs v-model="activeTab">
       <el-tab-pane label="待处理" name="open">
         <el-skeleton v-if="loading" :rows="5" animated />
         <el-alert v-else-if="error" type="warning" :title="error" show-icon />
-        <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
-        <el-empty v-else-if="!spots.length" description="暂无待处理盲区" />
-        <el-table v-else :data="pagedSpots" stripe>
-          <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
-          <el-table-column label="游客原始问法" min-width="250">
-            <template #default="{ row }">
-              <el-tag v-for="(q, idx) in row.raw_query_samples" :key="idx" size="small" style="margin: 2px">
-                {{ q }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="被问次数" width="100">
-            <template #default="{ row }">
-              <el-tag type="warning">{{ row.hit_count }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="first_seen_at" label="首次出现" width="180" />
-          <el-table-column prop="last_seen_at" label="最近出现" width="180" />
+        <template v-else>
+          <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
+          <el-empty v-if="!spots.length" description="暂无符合条件的盲区" />
+          <el-table v-else :data="pagedSpots" stripe>
+            <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
+            <el-table-column label="游客原始问法" min-width="250">
+              <template #default="{ row }">
+                <el-tag v-for="(q, idx) in row.raw_query_samples" :key="idx" size="small" style="margin: 2px">
+                  {{ q }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="被问次数" width="100">
+              <template #default="{ row }">
+                <el-tag type="warning">{{ row.hit_count }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="first_seen_at" label="首次出现" width="180" />
+            <el-table-column prop="last_seen_at" label="最近出现" width="180" />
             <el-table-column label="操作" width="200" fixed="right">
-            <template #default="{ row }">
-              <el-button type="primary" size="small" @click="openResolveDialog(row)">补充 FAQ</el-button>
-              <el-button size="small" @click="openKnowledge(row)">补录知识</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+              <template #default="{ row }">
+                <el-button type="primary" size="small" @click="openResolveDialog(row)">补充 FAQ</el-button>
+                <el-button size="small" @click="openKnowledge(row)">补录知识</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </template>
       </el-tab-pane>
 
       <el-tab-pane label="已解决" name="resolved">
@@ -107,7 +109,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { fetchBlindSpots, resolveBlindSpotWithFAQ } from "../../api/admin";
@@ -125,6 +127,7 @@ const spots = ref([]);
 const currentPage = ref(1);
 const handoffNotice = ref("");
 const pageSize = 15;
+let loadGeneration = 0;
 
 const pagedSpots = computed(() => {
   const start = (currentPage.value - 1) * pageSize;
@@ -153,28 +156,33 @@ const rules = {
 };
 
 async function loadSpots() {
+  const generation = ++loadGeneration;
   loading.value = true;
   error.value = "";
   currentPage.value = 1;
   try {
-    const loaded = await fetchBlindSpots(activeTab.value, 50);
     const spotId = Number(route.query.spotId);
     const query = String(route.query.q || "").trim();
-    spots.value = loaded.filter((spot) => (!spotId || spot.id === spotId) && (!query || spot.normalized_query.includes(query) || spot.raw_query_samples?.some((sample) => sample.includes(query))));
-    handoffNotice.value = route.query.from === "qa" ? `已从问答记录定位：${query || "盲区"}${route.query.logId ? `（记录 ${route.query.logId}）` : ""}` : "";
+    const source = allowedSource(route.query.from);
+    const exact = Boolean(spotId || query);
+    const loaded = await fetchBlindSpots(activeTab.value, 50, exact ? { spotId: spotId || undefined, normalizedQuery: query || undefined } : {});
+    if (generation !== loadGeneration) return;
+    spots.value = loaded;
+    handoffNotice.value = source ? `已从${source.label}定位：${query || "所选盲区"}${route.query.logId ? `（记录 ${route.query.logId}）` : ""}` : "";
   } catch (e) {
-    error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
+    if (generation === loadGeneration) error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
   } finally {
-    loading.value = false;
+    if (generation === loadGeneration) loading.value = false;
   }
 }
 
-function openKnowledge(spot) {
-  router.push({ path: "/admin/knowledge", query: { q: spot.normalized_query, spotId: String(spot.id), from: "blind-spots", range: String(route.query.range || ""), logId: String(route.query.logId || "") } });
+function allowedSource(value) {
+  return ({ dashboard: { label: "管理总览", path: "/admin/dashboard" }, analytics: { label: "问答分析", path: "/admin/analytics" }, "experience-report": { label: "游客反馈", path: "/admin/experience-report" } })[String(value || "")] || null;
 }
 
-function handleTabChange() {
-  loadSpots();
+function openKnowledge(spot) {
+  const source = allowedSource(route.query.from);
+  router.push({ path: "/admin/knowledge", query: { q: spot.normalized_query, spotId: String(spot.id), from: "blind-spots", returnTo: source?.path || undefined, range: source ? String(route.query.range || "") : undefined, path: source ? String(route.query.path || "") : undefined, rating: source ? String(route.query.rating || "") : undefined, logId: source ? String(route.query.logId || "") : undefined } });
 }
 
 function openResolveDialog(spot) {
@@ -242,9 +250,8 @@ async function submitResolve() {
   });
 }
 
-onMounted(() => {
-  loadSpots();
-});
+watch(() => [route.query.spotId, route.query.q, route.query.from, route.query.range, route.query.path, route.query.rating, route.query.logId, activeTab.value], loadSpots, { immediate: true });
+onUnmounted(() => { loadGeneration += 1; });
 </script>
 
 <style scoped>

@@ -23,6 +23,7 @@
           <p>{{ statusDescription }}</p>
         </div>
         <div class="hero-actions">
+          <el-button v-if="returnLocation" @click="returnToSource">返回来源</el-button>
           <el-button :icon="RefreshRight" :loading="loading" @click="loadEntries">刷新快照</el-button>
           <el-button type="primary" :icon="Plus" @click="openDialog()">新增知识</el-button>
         </div>
@@ -363,7 +364,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import {
   Collection,
   EditPen,
@@ -394,8 +395,13 @@ import { createPublicationWorkflow } from "../../utils/publicationRecovery.js";
 
 const entries = ref([]);
 const route = useRoute();
+const router = useRouter();
 const handoffNotice = ref("");
 const openedFromBlindSpot = ref(false);
+const returnLocation = computed(() => {
+  const path = String(route.query.returnTo || "");
+  return ["/admin/dashboard", "/admin/analytics", "/admin/experience-report"].includes(path) ? path : "";
+});
 const loading = ref(false);
 const error = ref("");
 const syncing = ref(false);
@@ -635,6 +641,10 @@ watch(filteredEntries, () => {
 
 function formatNumber(value) {
   return numberFormatter.format(Number(value) || 0);
+}
+
+function returnToSource() {
+  router.push({ path: returnLocation.value, query: { range: String(route.query.range || "") || undefined, path: String(route.query.path || "") || undefined, rating: String(route.query.rating || "") || undefined, logId: String(route.query.logId || "") || undefined } });
 }
 
 function formatUpdatedAt() {

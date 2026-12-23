@@ -305,3 +305,120 @@ def test_resolve_with_faq_updates_existing_faq_and_validates_input(tmp_path, mon
         },
     )
     assert missing_response.status_code == 404
+
+
+def test_synthetic_visitor_to_blind_spot_faq_and_knowledge_publication_lifecycle(tmp_path):
+    """Exercise the actual chat pipeline and publish/replace/withdraw boundaries in isolated SQLite."""
+    from uuid import uuid4
+    from app.models.knowledge_blind_spot import KnowledgeBlindSpot
+    from app.models.knowledge import KnowledgeEntry
+    from app.models.knowledge_workspace import KnowledgeState
+    from app.models.qa_cache import QACacheEntry
+    from app.repositories.chat_log import ChatLogRepository
+    from app.repositories.knowledge import KnowledgeRepository
+    from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
+    from app.repositories.qa_cache import QACacheRepository
+    from app.repositories.route import RouteRepository
+    from app.repositories.visitor import VisitorRepository
+    from app.repositories.visitor_memory import VisitorMemoryRepository
+    from app.repositories.quick_topic import QuickTopicRepository
+    from app.repositories.faq import FAQRepository
+    from app.schemas.chat import ChatRequest
+    from app.schemas.knowledge import KnowledgeCreate, KnowledgeUpdate
+    from app.schemas.blind_spot import ResolveBlindSpotWithFAQRequest
+    from app.services.knowledge.publication import KnowledgePublicationService
+    from app.services.knowledge.workspace import KnowledgeWorkspaceService
+    from app.services.qa.cache import QACache
+    from app.services.rag.query_rewriter import QueryRewriter
+    from app.services.qa.pipeline import QAPipeline
+    from app.services.rag.retriever import RepositoryBackedRAGService
+    from app.services.rag.reranker import Reranker
+    from app.services.qa.faq_matcher import FAQMatcher
+    from app.services.qa.blind_spot_tracker import BlindSpotTracker
+    from app.services.qa.followup_suggestions import FollowUpSuggestionService
+    from app.services.qa.guided_selector import GuidedSelectionResolver
+    from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
+    from app.services.knowledge.visibility import VisibilityService
+    from app.tests.test_knowledge_publication import FakeEmbedder, FakeVectorStore
+
+    async def scenario():
+        engine, session = await open_test_session(str(tmp_path / "visitor-blindspot-lifecycle.sqlite"))
+        try:
+            session.add(KnowledgeState(id=1, epoch=1))
+            await session.commit()
+            faq_matcher = FAQMatcher()
+            await faq_matcher.load_from_db(session)
+            rag = RepositoryBackedRAGService(KnowledgeRepository(session), QueryRewriter(), Reranker())
+            class StubLLM:
+                async def stream_chat(self, *_args, **_kwargs):
+                    yield "合成回答"
+            pipeline = QAPipeline(
+                query_rewriter=QueryRewriter(), faq_matcher=faq_matcher,
+                qa_cache=QACache(QACacheRepository(session), ttl_seconds=3600),
+                rag_service=rag, llm_service=StubLLM(), tts_service=type("TTS", (), {"synthesize": lambda *_: None})(),
+                speech_profile=None, avatar_service=None, chat_log_repository=ChatLogRepository(session),
+                visitor_repository=VisitorRepository(session), visitor_memory_repository=VisitorMemoryRepository(session),
+                guided_selector=GuidedSelectionResolver(KnowledgeRepository(session), QuickTopicRepository(session), RouteRepository(session)),
+                followup_suggestions=FollowUpSuggestionService(),
+                blind_spot_tracker=BlindSpotTracker(KnowledgeBlindSpotRepository(session)),
+                answer_cache_namespace="blind-spot-lifecycle-test", visibility_service=VisibilityService(session),
+            )
+            query = f"合成专属未命中问题{uuid4().hex[:10]}是什么"
+            request = ChatRequest(query=query, session_id=f"guest-{uuid4().hex[:8]}", text_only=True)
+            first_events = [event async for event in pipeline.stream_chat(request)]
+            assert any(event.type == "text" for event in first_events)
+            assert not any(event.type == "sources" and event.data.get("sources") for event in first_events)
+            blind = await session.scalar(select(KnowledgeBlindSpot).where(KnowledgeBlindSpot.normalized_query == QueryRewriter().rewrite(query)))
+            assert blind is not None and blind.status == "open" and blind.hit_count == 1
+
+            # Distinct FAQ case: invalid human review input must not mark the spot resolved.
+            faq_query = f"合成FAQ单独问题{uuid4().hex[:8]}在哪里"
+            faq_spot = await BlindSpotTracker(KnowledgeBlindSpotRepository(session)).record(raw_query=faq_query, normalized_query=faq_query)
+            faq_service = BlindSpotResolutionService(KnowledgeBlindSpotRepository(session), FAQRepository(session))
+            valid_faq = ResolveBlindSpotWithFAQRequest(faq_id=f"faq-test-{uuid4().hex[:8]}", category="实用信息", aliases=[faq_query], answer="合成 FAQ 已人工审核答案", sources=["隔离验收合成来源"])
+            with pytest.raises(Exception):
+                ResolveBlindSpotWithFAQRequest(faq_id=valid_faq.faq_id, category="测试", aliases=[faq_query], answer="答案", sources=[])
+            assert (await session.get(KnowledgeBlindSpot, faq_spot.id)).status == "open"
+            await faq_service.resolve_with_faq(faq_spot.id, valid_faq)
+            await faq_matcher.load_from_db(session)
+            assert faq_matcher.match(faq_query).entry.id == valid_faq.faq_id
+
+            # Cache is populated before resolution; the resolution service must clear DB cache.
+            cache = QACache(QACacheRepository(session), ttl_seconds=3600)
+            await cache.set("cache-probe", "stale synthetic answer", [], epoch=1)
+            cache_probe = await session.scalar(select(QACacheEntry).where(QACacheEntry.normalized_query == "e1:cache-probe"))
+            assert cache_probe is not None
+            another = await BlindSpotTracker(KnowledgeBlindSpotRepository(session)).record(raw_query="cache-probe-question", normalized_query="cache-probe-question")
+            await BlindSpotResolutionService(KnowledgeBlindSpotRepository(session), FAQRepository(session)).resolve_with_faq(another.id, ResolveBlindSpotWithFAQRequest(faq_id=f"faq-cache-{uuid4().hex[:8]}", category="测试", aliases=["cache-probe-question"], answer="fresh", sources=["synthetic"]))
+            assert await session.scalar(select(QACacheEntry.id).where(QACacheEntry.normalized_query == "e1:cache-probe")) is None
+
+            workspace = KnowledgeWorkspaceService(session)
+            entry, draft = await workspace.save_draft(None, KnowledgeCreate(title="隔离盲区验收", category="实用信息", content="版本一草稿", source="人工合成核验", aliases=[query]))
+            entry_id, draft_id = entry.id, draft.id
+            assert await KnowledgeRepository(session).search(query) == []
+            service = KnowledgePublicationService(session, FakeEmbedder(), FakeVectorStore())
+            job = await service.create_publication([{"entry_id": entry_id, "revision_id": draft_id, "expected_version": entry.lock_version}], idempotency_key=f"blindspot-publish-{uuid4()}")
+            await service.run_publication(job.id)
+            assert (await service.get_publication(job.id)).state == "succeeded"
+            assert await KnowledgeRepository(session).search(query)
+            old_revision = (await session.get(KnowledgeEntry, entry_id)).published_revision_id
+            entry, replacement = await workspace.save_draft(entry_id, KnowledgeUpdate(content="版本二已人工复核", expected_version=entry.lock_version), expected_version=entry.lock_version)
+            assert await KnowledgeRepository(session).search(query)
+            assert (await session.get(KnowledgeEntry, entry_id)).published_revision_id == old_revision
+            replace_job = await service.create_publication([{"entry_id": entry_id, "revision_id": replacement.id, "expected_version": entry.lock_version}], idempotency_key=f"blindspot-replace-{uuid4()}")
+            await service.run_publication(replace_job.id)
+            refreshed = await session.get(KnowledgeEntry, entry_id)
+            assert refreshed.published_revision_id == replacement.id and replacement.content == "版本二已人工复核"
+            assert (await session.get(KnowledgeState, 1)).epoch >= 3
+            withdrawn_cache = QACache(QACacheRepository(session), ttl_seconds=3600)
+            await withdrawn_cache.set("withdraw-probe", "stale pre-withdrawal synthetic answer", [], epoch=(await session.get(KnowledgeState, 1)).epoch)
+            assert await session.scalar(select(QACacheEntry.id).where(QACacheEntry.normalized_query.like("%withdraw-probe%"))) is not None
+            await workspace.withdraw(entry_id, expected_version=refreshed.lock_version)
+            withdrawn = await session.get(KnowledgeEntry, entry_id)
+            assert withdrawn.withdrawn_at is not None and withdrawn.published_revision_id is None
+            assert await KnowledgeRepository(session).search(query) == []
+            assert await session.scalar(select(QACacheEntry.id).where(QACacheEntry.normalized_query.like("%withdraw-probe%"))) is None
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(scenario())
