@@ -18,10 +18,26 @@ try {
   await page.getByText('本地模拟演示：此提案由固定演示规则生成，不是真实 AI 结果。').waitFor({ timeout: 30000 });
   const applied = page.waitForResponse(response => response.url().includes('/proposals/') && response.url().endsWith('/apply') && response.request().method() === 'POST');
   await page.getByRole('button', { name: '确认并保存新版本' }).click();
-  assert.equal((await applied).status(), 200);
+  const confirmation = await applied;
+  assert.equal(confirmation.status(), 200);
+  const tourUrl = confirmation.url().split('/proposals/')[0];
+  const stored = await page.request.get(tourUrl);
+  assert.ok(stored.ok(), await stored.text());
+  const tour = await stored.json();
+  assert.equal(tour.version, 3);
+  assert.equal(tour.snapshot.stops.length, 1);
+  assert.equal(tour.snapshot.stops[0].duration_minutes, 10);
+  await page.getByRole('button', { name: '收起文字记录' }).click();
   await page.getByRole('button', { name: '智能路线' }).click();
   const stop = page.locator('.itinerary-stop-row').filter({ hasText: '演示休息' });
   await stop.getByText('此停留点来自本地模拟演示').waitFor();
   assert.equal(await stop.count(), 1);
-  console.log('Real API + independent worker + synthetic provider: proposal, confirmation and route label PASS');
+  await page.getByRole('button', { name: '收起导览工具' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: '智能路线' }).click();
+  await page.locator('.tour-session-current').getByText(/第 3 版/).waitFor();
+  await stop.getByText('此停留点来自本地模拟演示').waitFor();
+  assert.equal(await stop.count(), 1);
+  assert.equal(await stop.getByLabel('停留分钟').inputValue(), '10');
+  console.log('Real API + independent worker + synthetic provider: confirmation and reload restored version 3 with one 10-minute rest PASS');
 } finally { await browser.close(); }
