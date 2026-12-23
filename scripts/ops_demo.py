@@ -1,0 +1,206 @@
+"""Isolated synthetic SQLite demo. Never point this at an existing database."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import fcntl
+import signal
+import secrets
+import sqlite3
+import subprocess
+import sys
+import time
+import uuid
+from datetime import date
+from pathlib import Path
+
+from ops_demo_dataset import build_dataset
+
+ROOT = Path(__file__).resolve().parents[1]
+MARKER = ".ops-demo-directory.json"
+DB = "ops-demo.sqlite3"
+MAGIC = "ops-demo-isolated-sqlite-v1"
+QUESTION = "虚构活动：佛光广场夜间灯会何时开始？"
+ANSWER = "这是虚构演示活动：佛光广场夜间灯会于19:00开始，并非真实活动，请勿作为现场安排依据。"
+
+
+def checked_dir(path: Path) -> Path:
+    if path.is_symlink() or not path.is_absolute():
+        raise ValueError("demo directory must be an absolute non-symlink path")
+    p = path.resolve(strict=True)
+    if any(part.is_symlink() for part in (path, *path.parents)):
+        raise ValueError("demo directory must not traverse symlinks")
+    marker = p / MARKER
+    if marker.is_symlink() or not marker.is_file():
+        raise ValueError("missing demo directory marker")
+    data = json.loads(marker.read_text())
+    if set(data) != {"format", "directory", "instance_id"} or data["format"] != MAGIC or data["directory"] != str(p):
+        raise ValueError("invalid demo directory marker")
+    try:
+        if str(uuid.UUID(data["instance_id"])) != data["instance_id"]:
+            raise ValueError("invalid instance id")
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("invalid instance id") from None
+    db = p / DB
+    if db.is_symlink() or not db.is_file() or db.stat().st_nlink != 1:
+        raise ValueError("missing or unsafe dedicated database")
+    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as conn:
+        identity = conn.execute("SELECT id, instance_id FROM ops_demo_identity").fetchall()
+    if identity != [(1, data["instance_id"])]:
+        raise ValueError("database identity mismatch")
+    return p
+
+
+def lock_demo(p: Path, exclusive: bool):
+    lock_path = p / ".ops-demo.lock"
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    handle = os.fdopen(fd, "r+")
+    try:
+        fcntl.flock(handle, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        raise ValueError("demo is in use; stop it before reset")
+    return handle
+
+
+def create(path: Path) -> Path:
+    if not path.is_absolute() or path.exists() or path.is_symlink():
+        raise ValueError("init requires a new absolute directory")
+    path.mkdir(mode=0o700)
+    p = path.resolve(strict=True)
+    instance_id = str(uuid.uuid4())
+    (p / MARKER).write_text(json.dumps({"format": MAGIC, "directory": str(p), "instance_id": instance_id}))
+    db = p / DB
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE ops_demo_identity (id INTEGER PRIMARY KEY CHECK(id=1), instance_id TEXT NOT NULL)")
+        conn.execute("INSERT INTO ops_demo_identity VALUES (1, ?)", (instance_id,))
+    os.chmod(db, 0o600)
+    return checked_dir(p)
+
+
+def environment(p: Path) -> dict[str, str]:
+    # Do not inherit any application settings, credentials, or proxy variables.
+    p = checked_dir(p)
+    env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT") if k in os.environ}
+    instance_id = json.loads((p / MARKER).read_text())["instance_id"]
+    env.update({"PYTHONPATH": os.pathsep.join((str(ROOT / "backend"), str(ROOT / "scripts"))), "DATABASE_URL": f"sqlite+aiosqlite:///{p / DB}",
+                "ADMIN_DEMO_INSTANCE_ID": instance_id,
+                "ADMIN_DEMO_MODE": "true", "ENABLE_SAMPLE_DATA": "false", "BOOTSTRAP_ON_STARTUP": "false",
+                "AUTO_MIGRATE_ON_STARTUP": "false", "LLM_PROVIDER": "stub", "ASR_PROVIDER": "stub",
+                "TTS_PROVIDER": "stub", "VISION_PROVIDER": "stub", "GUIDE_LOOP_ENABLED": "false",
+                "GUIDE_LOOP_PILOT_ENABLED": "false", "GUIDE_LOOP_VISITOR_ENABLED": "false",
+                "KNOWLEDGE_UNDERSTANDING_ENABLED": "false", "CASS_ENABLED": "false",
+                "EMBEDDING_MODEL_NAME": "simple-dev-embedder", "RERANKER_MODEL_NAME": "none",
+                "CHROMA_PERSIST_DIR": str(p / "index"), "MODEL_CACHE_DIR": str(p / "model-cache"),
+                "ASR_UPLOAD_DIR": str(p / "uploads/asr"), "KNOWLEDGE_UPLOAD_DIR": str(p / "uploads/knowledge"),
+                "UI_ASSET_UPLOAD_DIR": str(p / "uploads/ui"), "UI_ASSET_MANIFEST_PATH": str(p / "ui/manifest.json"),
+                "HF_HOME": str(p / "hf"), "XDG_CACHE_HOME": str(p / "cache"),
+                "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+    return env
+
+
+def migrate(p: Path) -> None:
+    code = "from app.core.config import get_settings; from app.db.deployment import migrate_database; migrate_database(get_settings())"
+    subprocess.run([sys.executable, "-c", code], cwd=p, env=environment(p), check=True)
+
+
+def populate(p: Path, day: date, scale: str) -> None:
+    p = checked_dir(p)
+    data = build_dataset(day, scale)
+    with lock_demo(p, True), sqlite3.connect(p / DB) as conn:
+        # Re-check identity on the same connection used for the transaction.
+        instance_id = json.loads((p / MARKER).read_text())["instance_id"]
+        if conn.execute("SELECT id, instance_id FROM ops_demo_identity").fetchall() != [(1, instance_id)]:
+            raise ValueError("database identity mismatch")
+        conn.execute("BEGIN IMMEDIATE")
+        # Database is dedicated to the demo. Reset deliberately removes on-site
+        # sessions as well as historical data; never use it for a business DB.
+        for table in ("visitor_feedbacks", "visitor_profiles", "chat_logs", "knowledge_blind_spots", "faq_entries"):
+            conn.execute(f"DELETE FROM {table}")
+        for c in data["chats"]:
+            conn.execute("""INSERT INTO chat_logs
+                (id, session_id, raw_query, normalized_query, answer, sources, hit_level, latency_ms,
+                 input_mode, text_emotion, fused_emotion, emotion_confidence, emotion_intensity,
+                 emotion_conflict, emotion_modalities, response_strategy, created_at)
+                VALUES (?, ?, ?, ?, ?, '[]', ?, 200, 'text', ?, ?, 0.8, 0.3, 0, '[\"text\"]', 'neutral', ?)""",
+                (c["id"], c["session_id"], c["raw_query"], c["normalized_query"], c["answer"],
+                 c["hit_level"], c["fused_emotion"], c["fused_emotion"], c["created_at"]))
+        conn.executemany("INSERT INTO visitor_profiles (session_id, audience_type, preference_tags, last_seen_at) VALUES (?, ?, '[]', ?)",
+                         [(v["session_id"], v["audience_type"], v["last_seen_at"]) for v in data["visitors"]])
+        conn.executemany("INSERT INTO visitor_feedbacks (chat_log_id, session_id, rating, is_demo, created_at) VALUES (?, ?, ?, 1, ?)",
+                         [(f["chat_log_id"], f["session_id"], f["rating"], f["created_at"]) for f in data["feedback"]])
+        timestamp = day.isoformat() + "T12:00:00"
+        conn.executemany("""INSERT INTO knowledge_blind_spots (normalized_query, raw_query_samples_json,
+                         hit_count, status, category, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'unknown', ?, ?)""",
+                         [(b["normalized_query"], json.dumps([b["normalized_query"]], ensure_ascii=False), b["hit_count"], b["status"], timestamp, timestamp) for b in data["blind_spots"]])
+        conn.execute("INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at) VALUES (?, 'demo', ?, ?, '[]', ?, ?)",
+                     ("ops-demo-fictitious-event", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False), ANSWER, timestamp, timestamp))
+    print(json.dumps({"database": str(p / DB), "seed_date": day.isoformat(), "scale": scale,
+                      "counts": {k: len(data[k]) for k in ("chats", "visitors", "feedback", "blind_spots")}}, ensure_ascii=False))
+
+
+def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path) -> None:
+    p = checked_dir(p)
+    if len({api_port, tourist_port, admin_port}) != 3 or any(not 1024 <= x <= 65535 for x in (api_port, tourist_port, admin_port)):
+        raise ValueError("three distinct unprivileged ports required")
+    # Require the worktree's own node_modules. A symlink to a read-only installation
+    # is acceptable; Vite's cache is explicitly redirected to the demo directory.
+    if not vite.is_file():
+        raise ValueError("vite executable not found")
+    env = environment(p)
+    env.update({"OPS_DEMO_DIR": str(p), "OPS_DEMO_API_PORT": str(api_port),
+                "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
+    password = secrets.token_urlsafe(18)
+    env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))
+    guard = lock_demo(p, True)
+    previous = signal.getsignal(signal.SIGTERM)
+    def stop(_signum, _frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, stop)
+    processes = []
+    try:
+        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "ops_demo_backend:app", "--host", "127.0.0.1", "--port", str(api_port)], cwd=p, env=env))
+        for app, port in (("tourist", tourist_port), ("admin", admin_port)):
+            app_env = dict(env, OPS_DEMO_APP=app, OPS_DEMO_SITE_PORT=str(port))
+            processes.append(subprocess.Popen([str(vite), "--config", str(ROOT / "scripts/ops_demo_vite.mjs")], cwd=p, env=app_env))
+        print(f"SQLite demo: {p / DB}; API http://127.0.0.1:{api_port}; tourist http://127.0.0.1:{tourist_port}; admin http://127.0.0.1:{admin_port}\nTemporary local admin password: {password}", flush=True)
+        while all(proc.poll() is None for proc in processes):
+            time.sleep(0.5)
+        raise RuntimeError("one demo process exited; stopping the others")
+    finally:
+        for proc in processes:
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in processes:
+            proc.wait()
+        guard.close()
+        signal.signal(signal.SIGTERM, previous)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("init", "reset", "serve"))
+    parser.add_argument("--dir", required=True, type=Path)
+    parser.add_argument("--date", type=date.fromisoformat)
+    parser.add_argument("--scale", choices=("light", "full"), default="light")
+    parser.add_argument("--api-port", type=int, default=18080)
+    parser.add_argument("--tourist-port", type=int, default=15173)
+    parser.add_argument("--admin-port", type=int, default=15174)
+    parser.add_argument("--vite", type=Path, default=ROOT / "frontend/node_modules/.bin/vite")
+    args = parser.parse_args()
+    if args.action == "serve":
+        serve(args.dir, args.api_port, args.tourist_port, args.admin_port, args.vite)
+        return
+    if args.date is None:
+        parser.error("--date is required for init and reset")
+    if args.action == "init":
+        p = create(args.dir)
+        migrate(p)
+    else:
+        p = checked_dir(args.dir)
+    populate(p, args.date, args.scale)
+
+
+if __name__ == "__main__":
+    main()

@@ -57,10 +57,14 @@ def build_dataset(day: date, scale: str = "full") -> dict:
             ratings.append({"chat_log_id": i + 1, "session_id": session_id,
                             "rating": "negative" if hit == "miss" else "positive",
                             "is_demo": True, "created_at": when.isoformat()})
+    last_seen = {}
+    for chat in chats:
+        sid = chat["session_id"]
+        last_seen[sid] = max(last_seen.get(sid, ""), chat["created_at"])
     for i in range(profiles):
         sid = f"ops-demo:{i:05d}"
         visitors.append({"session_id": sid, "audience_type": ("family", "senior", "general")[i % 3],
-                         "last_seen_at": max(c["created_at"] for c in chats if c["session_id"] == sid)})
+                         "last_seen_at": last_seen[sid]})
     blind_spots = [{"normalized_query": f"临时活动资料不足（合成样本{i + 1}）",
                     "status": "open", "hit_count": 1} for i in range(blind_count)]
     return {"synthetic": True, "seed_date": day.isoformat(), "previous_period": None,
