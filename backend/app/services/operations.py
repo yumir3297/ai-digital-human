@@ -73,7 +73,7 @@ def operations_session_scope(column, demo: bool):
     return True if demo else ~_synthetic_session_sql(column)
 
 
-def _utc_value(value: datetime) -> datetime:
+def as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
@@ -188,7 +188,7 @@ class OperationsReport:
                 .order_by(KnowledgeBlindSpot.hit_count.desc(), KnowledgeBlindSpot.last_seen_at.desc(), KnowledgeBlindSpot.id)
                 .limit(8)
             )).mappings().all()
-            result["open_issues"] = [dict(row, last_seen_at=_utc_value(row.last_seen_at)) for row in rows]
+            result["open_issues"] = [dict(row, last_seen_at=as_utc(row.last_seen_at)) for row in rows]
         return result
 
     async def sources(self, scope) -> list[dict]:
@@ -253,7 +253,7 @@ class OperationsReport:
     @staticmethod
     def _question(row) -> dict:
         item = {field: row[field] for field in QUESTION_FIELDS + ("blind_spot_id",)}
-        item["created_at"] = _utc_value(item["created_at"])
+        item["created_at"] = as_utc(item["created_at"])
         item["origin"] = "synthetic" if synthetic_session(row["session_id"]) else "live"
         item["feedback"] = dict(rating=row["rating"], reason_code=row["reason_code"]) if row["rating"] else None
         return item

@@ -47,7 +47,7 @@ from app.schemas.blind_spot import (
     ResolveBlindSpotWithFAQRequest,
 )
 from app.services.data_import.importer import ProcessedDataImporter
-from app.services.operations import operations_session_scope
+from app.services.operations import as_utc, operations_session_scope
 from app.services.qa.runtime import get_runtime_faq_stats, reload_runtime_faq_matcher
 from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
 from app.services.rag.index_publication import rebuild_managed_index
@@ -108,9 +108,9 @@ def _to_blind_spot_read(entry) -> BlindSpotRead:
         resolution_type=entry.resolution_type,
         resolved_faq_id=entry.resolved_faq_id,
         resolved_knowledge_id=entry.resolved_knowledge_id,
-        first_seen_at=entry.first_seen_at,
-        last_seen_at=entry.last_seen_at,
-        resolved_at=entry.resolved_at,
+        first_seen_at=as_utc(entry.first_seen_at),
+        last_seen_at=as_utc(entry.last_seen_at),
+        resolved_at=as_utc(entry.resolved_at) if entry.resolved_at is not None else None,
     )
 
 

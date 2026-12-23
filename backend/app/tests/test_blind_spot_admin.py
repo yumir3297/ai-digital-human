@@ -177,6 +177,8 @@ def test_admin_lists_and_resolves_blind_spot_with_faq(tmp_path, monkeypatch) -> 
     assert list_response.status_code == 200
     assert [item["hit_count"] for item in list_response.json()] == [2, 1]
     assert list_response.json()[0]["raw_query_samples"] == ["卫生间在哪里", "景区厕所在哪"]
+    for key in ("first_seen_at", "last_seen_at"):
+        assert list_response.json()[0][key].endswith("Z")
 
     payload = {
         "faq_id": "faq_admin_restroom_001",
@@ -194,6 +196,7 @@ def test_admin_lists_and_resolves_blind_spot_with_faq(tmp_path, monkeypatch) -> 
     body = resolve_response.json()
     assert body["blind_spot"]["status"] == "resolved"
     assert body["blind_spot"]["resolution_type"] == "faq"
+    assert body["blind_spot"]["resolved_at"].endswith("Z")
     assert body["faq_id"] == "faq_admin_restroom_001"
     assert body["faq_reload_ms"] == 7.5
     assert body["faq_index_count"] == 89
