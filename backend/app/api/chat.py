@@ -32,6 +32,7 @@ from app.repositories.route import RouteRepository
 from app.repositories.visitor import VisitorRepository
 from app.repositories.visitor_memory import VisitorMemoryRepository
 from app.schemas.chat import ChatReplayRequest, ChatReplayResponse, ChatRequest
+from app.services.operations import synthetic_session
 from app.services.llm.prompt_builder import SYSTEM_PROMPT_VERSION
 from app.services.avatar.stub import StubAvatarService
 from app.services.llm.openai_compatible import OpenAICompatibleLLMService
@@ -303,7 +304,7 @@ async def build_pipeline(
         guide_loop_visitor_enabled=settings.guide_loop_visitor_enabled and settings.app_env.strip().lower() in {"development", "test"},
         guidematch_gate=guidematch_gate,
         evolution_policy=evolution_policy,
-        evolution_recorder=EvolutionSampleRecorder(session),
+        evolution_recorder=None if settings.admin_demo_mode else EvolutionSampleRecorder(session),
         llm_prompt_cost_micros_per_million=settings.llm_prompt_cost_micros_per_million,
         llm_completion_cost_micros_per_million=settings.llm_completion_cost_micros_per_million,
     )
@@ -438,6 +439,8 @@ async def stream_chat(
 ) -> StreamingResponse:
     if payload.guide_loop is not None:
         raise HTTPException(status_code=403, detail="GuideLoop replay requires administrator access")
+    if synthetic_session(payload.session_id):
+        raise HTTPException(status_code=422, detail="无效的游客会话编号，请重新打开游客端。")
     # Through FastAPI's router the yield dependency get_db_session is already
     # finalized by the framework before the SSE body is consumed; do not close
     # that request session a second time. Direct unit calls have no route in
@@ -525,6 +528,8 @@ async def replay_chat_answer(
     settings: Settings = Depends(get_app_settings),
 ) -> ChatReplayResponse:
     """Re-synthesize a saved answer for its owning anonymous chat session."""
+    if synthetic_session(payload.session_id):
+        raise HTTPException(status_code=404, detail="未找到这条会话讲解记录。")
     lease = acquire_capacity(request, settings, "chat")
     try:
         log = await ChatLogRepository(session).get_for_session(

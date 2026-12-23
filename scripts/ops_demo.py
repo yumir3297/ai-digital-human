@@ -187,12 +187,6 @@ def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path
     # is acceptable; Vite's cache is explicitly redirected to the demo directory.
     if not vite.is_file():
         raise ValueError("vite executable not found")
-    env = environment(p)
-    env.update({"OPS_DEMO_DIR": str(p), "OPS_DEMO_API_PORT": str(api_port),
-                "OPS_DEMO_CACHE_DIR": str(Path(env["XDG_CACHE_HOME"]) / "vite"),
-                "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
-    password = secrets.token_urlsafe(18)
-    env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))
     guard = lock_demo(p, True)
     previous = signal.getsignal(signal.SIGTERM)
     def stop(_signum, _frame):
@@ -200,7 +194,13 @@ def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path
     signal.signal(signal.SIGTERM, stop)
     processes = []
     try:
-        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "ops_demo_backend:app", "--host", "127.0.0.1", "--port", str(api_port)], cwd=p, env=env))
+        env = environment(p)
+        env.update({"OPS_DEMO_DIR": str(p), "OPS_DEMO_API_PORT": str(api_port),
+                    "OPS_DEMO_CACHE_DIR": str(Path(env["XDG_CACHE_HOME"]) / "vite"),
+                    "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
+        password = secrets.token_urlsafe(18)
+        env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))
+        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(api_port)], cwd=p, env=env))
         for app, port in (("tourist", tourist_port), ("admin", admin_port)):
             app_env = dict(env, OPS_DEMO_APP=app, OPS_DEMO_SITE_PORT=str(port))
             processes.append(subprocess.Popen([str(vite), "--config", str(ROOT / "scripts/ops_demo_vite.mjs")], cwd=p, env=app_env))

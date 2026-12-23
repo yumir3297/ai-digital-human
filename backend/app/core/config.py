@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     site_id: str = Field(default="default", min_length=1, max_length=64)
     """景区名称：平台按景区自设置的核心配置，注入提示词与欢迎语（在 .env 中按景区配置）。"""
     app_env: str = Field(default="development")
+    admin_demo_mode: bool = Field(default=False)
+    admin_demo_instance_id: str = Field(default="")
     guide_loop_pilot_enabled: bool = Field(default=False)
     guide_loop_visitor_enabled: bool = Field(default=False)
     knowledge_understanding_enabled: bool = Field(default=False)
@@ -229,6 +231,8 @@ class Settings(BaseSettings):
         if self.app_env.strip().lower() not in {"production", "prod"}:
             return ()
         failures: list[str] = []
+        if self.admin_demo_mode:
+            failures.append("admin_demo_mode_enabled")
         if self.admin_password == "admin123":
             failures.append("default_admin_password")
         if len(self.admin_password) < 12:

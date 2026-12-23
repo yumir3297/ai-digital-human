@@ -9,7 +9,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.router import api_router
@@ -120,6 +121,18 @@ async def _bootstrap_on_startup(settings, *, include_demo: bool = False) -> None
         await bootstrap_experience_demo_feedback()
 
 
+async def _verify_operations_demo_database(instance_id: str) -> None:
+    if not instance_id:
+        raise RuntimeError("Operations demo requires an isolated database identity.")
+    try:
+        async with AsyncSessionLocal() as session:
+            rows = (await session.execute(text("SELECT id, instance_id FROM ops_demo_identity"))).all()
+    except SQLAlchemyError:
+        raise RuntimeError("Operations demo database has no readable identity.") from None
+    if rows != [(1, instance_id)]:
+        raise RuntimeError("Operations demo database identity does not match.")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
@@ -134,6 +147,8 @@ async def lifespan(app: FastAPI):
         raise RuntimeError(
             "Unsafe production security configuration: " + ", ".join(security_failures)
         )
+    if settings.admin_demo_mode:
+        await _verify_operations_demo_database(settings.admin_demo_instance_id)
     settings.ui_asset_upload_root.mkdir(parents=True, exist_ok=True)
     settings.knowledge_upload_root.mkdir(parents=True, exist_ok=True)
     settings.ui_asset_manifest_file.parent.mkdir(parents=True, exist_ok=True)

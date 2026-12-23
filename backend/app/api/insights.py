@@ -3,14 +3,15 @@ from __future__ import annotations
 import json
 import logging
 from collections import Counter
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_db_session
+from app.core.config import Settings
+from app.core.deps import get_app_settings, get_db_session
 from app.api.auth import require_admin_token
 from app.models.chat_log import ChatLog
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
@@ -27,6 +28,7 @@ from app.schemas.insights import (
 )
 from app.services.experience_report import ExperienceReportService
 from app.services.insights import build_emotion_insights
+from app.services.operations import OperationsReport, synthetic_session
 
 logger = logging.getLogger(__name__)
 
@@ -159,40 +161,8 @@ async def get_visitor_groups(_: None = Depends(require_admin_token), db: AsyncSe
 
 @router.get("/qa-trend", response_model=QATrend)
 async def get_qa_trend(_: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session)) -> QATrend:
-    thirty_days_ago = datetime.now() - timedelta(days=30)
-
-    daily = (await db.execute(
-        select(
-            func.date(ChatLog.created_at).label("date"),
-            func.count().label("count"),
-        )
-        .where(ChatLog.created_at >= thirty_days_ago)
-        .group_by(func.date(ChatLog.created_at))
-        .order_by(func.date(ChatLog.created_at))
-    )).all()
-
-    hit_levels = (await db.execute(
-        select(ChatLog.hit_level, func.count().label("count"))
-        .group_by(ChatLog.hit_level)
-    )).all()
-
-    total_hits = sum(count for _, count in hit_levels) or 1
-
-    return QATrend(
-        daily_trend=[
-            {"date": str(date), "count": count}
-            for date, count in daily
-        ],
-        hit_distribution=[
-            {
-                "level": level or "unknown",
-                "label": _hit_level_label(level),
-                "count": count,
-                "ratio": round(count / total_hits, 2),
-            }
-            for level, count in hit_levels
-        ],
-    )
+    report = await OperationsReport(db, get_app_settings().admin_demo_mode).build("month", _hit_level_label, extended=False)
+    return QATrend(daily_trend=report["trend"], hit_distribution=report["hit_distribution"])
 
 
 @router.get("/blind-spot-top", response_model=list[BlindSpotTopItem])
@@ -220,45 +190,47 @@ async def get_emotion_summary(
 
 
 @router.post("/feedback", response_model=FeedbackResponse)
-async def submit_feedback(payload: FeedbackCreate, db: AsyncSession = Depends(get_db_session)) -> FeedbackResponse:
-    if payload.chat_log_id is not None:
-        log = await db.get(ChatLog, payload.chat_log_id)
-        if log is None or log.session_id != payload.session_id:
-            raise HTTPException(status_code=404, detail="未找到可评价的问答记录")
-        existing = (await db.execute(select(VisitorFeedback).where(VisitorFeedback.chat_log_id == payload.chat_log_id, VisitorFeedback.is_demo.is_(False)))).scalar_one_or_none()
-        if existing is not None:
-            existing.rating = payload.rating
-            existing.reason_code = payload.reason_code
-            existing.comment = payload.comment
-            await db.commit()
-            try:
+async def submit_feedback(
+    payload: FeedbackCreate,
+    db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> FeedbackResponse:
+    if db.get_bind().dialect.name == "sqlite":
+        await db.execute(text("BEGIN IMMEDIATE"))
+    log = await db.get(ChatLog, payload.chat_log_id, with_for_update=True)
+    if log is None or log.session_id != payload.session_id or synthetic_session(log.session_id):
+        raise HTTPException(status_code=404, detail="未找到可评价的问答记录")
+    feedback = (await db.execute(
+        select(VisitorFeedback).where(VisitorFeedback.chat_log_id == payload.chat_log_id,
+                                      VisitorFeedback.session_id == payload.session_id, VisitorFeedback.is_demo.is_(False))
+        .order_by(VisitorFeedback.created_at.desc(), VisitorFeedback.id.desc()).limit(1)
+    )).scalar_one_or_none()
+    updated = feedback is not None
+    if feedback is None:
+        feedback = VisitorFeedback(**payload.model_dump(), is_demo=False, created_at=datetime.now(UTC))
+        db.add(feedback)
+    else:
+        feedback.rating = payload.rating
+        feedback.reason_code = payload.reason_code
+        feedback.comment = payload.comment
+        feedback.created_at = datetime.now(UTC)
+    await db.flush()
+    if not settings.admin_demo_mode:
+        try:
+            async with db.begin_nested():
                 await EvolutionSampleRecorder.attach_feedback(
                     db,
                     chat_log_id=payload.chat_log_id,
                     rating=payload.rating,
                     reason=payload.reason_code,
                     comment=payload.comment,
+                    commit=False,
                 )
-            except Exception:
-                await db.rollback()
-                logger.exception("Evolution feedback recording failed; preserving visitor feedback.")
-            return FeedbackResponse(id=existing.id, rating=existing.rating, message="评价已更新")
-    feedback = VisitorFeedback(**payload.model_dump(), is_demo=False)
-    db.add(feedback)
+        except Exception:
+            logger.exception("Evolution feedback recording failed; preserving visitor feedback.")
+    result = FeedbackResponse(id=feedback.id, rating=feedback.rating, message="评价已更新" if updated else "感谢您的反馈")
     await db.commit()
-    await db.refresh(feedback)
-    try:
-        await EvolutionSampleRecorder.attach_feedback(
-            db,
-            chat_log_id=payload.chat_log_id,
-            rating=payload.rating,
-            reason=payload.reason_code,
-            comment=payload.comment,
-        )
-    except Exception:
-        await db.rollback()
-        logger.exception("Evolution feedback recording failed; preserving visitor feedback.")
-    return FeedbackResponse(id=feedback.id, rating=feedback.rating, message="感谢您的反馈")
+    return result
 
 
 @router.get("/experience-report", response_model=ExperienceReport)
@@ -267,4 +239,50 @@ async def get_experience_report(
     _: None = Depends(require_admin_token),
     db: AsyncSession = Depends(get_db_session),
 ) -> ExperienceReport:
-    return await ExperienceReportService(db).build(range)
+    return await ExperienceReportService(db, get_app_settings().admin_demo_mode).build(range)
+
+
+@router.get("/operations/health")
+async def get_operations_health(
+    _: None = Depends(require_admin_token), settings: Settings = Depends(get_app_settings),
+    db: AsyncSession = Depends(get_db_session),
+) -> dict:
+    await db.execute(select(1))
+    return {"status": "ok", "demo_mode": settings.admin_demo_mode}
+
+
+@router.get("/operations")
+async def get_operations(
+    range: Literal["today", "week", "month"] = "week",
+    _: None = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict:
+    return await OperationsReport(db, settings.admin_demo_mode).build(range, _hit_level_label)
+
+
+@router.get("/operations/questions")
+async def get_operations_questions(
+    range: Literal["today", "week", "month"] = "week",
+    path: str | None = Query(default=None, max_length=50),
+    rating: Literal["positive", "negative"] | None = None,
+    before_id: int | None = Query(default=None, ge=1),
+    limit: int = Query(default=25, ge=1, le=50),
+    _: None = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict:
+    return await OperationsReport(db, settings.admin_demo_mode).questions(range, path, rating, before_id, limit)
+
+
+@router.get("/operations/questions/{log_id}")
+async def get_operations_question(
+    log_id: int,
+    _: None = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> dict:
+    detail = await OperationsReport(db, settings.admin_demo_mode).detail(log_id)
+    if detail is None:
+        raise HTTPException(status_code=404, detail="未找到问答记录")
+    return detail

@@ -22,7 +22,7 @@ MASTER_HEAD = "c2a8e17f5b40"
 E91_HEAD = "e91b4f7a23cd"
 COMMON_ANCESTOR = "d12a77c0e40e"
 MERGE_REVISION = "d4f1a8c2b7e9"
-CURRENT_HEAD = "f8a1b2c3d4e5"
+CURRENT_HEAD = "a806c1e7031a"
 UNDERSTANDING_TABLES = {
     "knowledge_document_blocks",
     "knowledge_understanding_runs",
@@ -635,7 +635,8 @@ class _PostgresStyleInspector:
 def test_revision_graph_keeps_historical_e91_and_merges_master_head() -> None:
     script = ScriptDirectory.from_config(_config())
     assert script.get_heads() == [CURRENT_HEAD]
-    assert script.get_revision(CURRENT_HEAD).down_revision == "e7d4a8b1c2f3"
+    assert script.get_revision(CURRENT_HEAD).down_revision == "f8a1b2c3d4e5"
+    assert script.get_revision("f8a1b2c3d4e5").down_revision == "e7d4a8b1c2f3"
     assert script.get_revision("e7d4a8b1c2f3").down_revision == "f3e9a712bd40"
     assert script.get_revision("c54a6d2938e1").down_revision == "b6d17e3c42a8"
     assert script.get_revision("b6d17e3c42a8").down_revision == "a7c5e02d19f4"

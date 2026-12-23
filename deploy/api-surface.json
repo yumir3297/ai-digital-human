@@ -419,6 +419,38 @@
     },
     {
       "method": "GET",
+      "path": "/api/insights/operations",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/insights/operations/health",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/insights/operations/questions",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/insights/operations/questions/{log_id}",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/insights/qa-trend",
       "boundary": "admin-token",
       "sites": [

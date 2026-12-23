@@ -151,9 +151,16 @@ async def admin_analytics(session: AsyncSession = Depends(get_db_session)) -> li
 async def list_blind_spots(
     status: Literal["open", "resolved"] | None = "open",
     limit: int = Query(default=50, ge=1, le=200),
+    spot_id: int | None = Query(default=None, ge=1),
+    normalized_query: str | None = Query(default=None, min_length=1, max_length=500),
     session: AsyncSession = Depends(get_db_session),
 ) -> list[BlindSpotRead]:
-    entries = await KnowledgeBlindSpotRepository(session).list(status=status, limit=limit)
+    repository = KnowledgeBlindSpotRepository(session)
+    if spot_id is not None:
+        entry = await repository.get(spot_id)
+        return [_to_blind_spot_read(entry)] if entry is not None else []
+    entries = await repository.list(status=None if normalized_query else status, limit=limit,
+                                    normalized_query=normalized_query)
     return [_to_blind_spot_read(entry) for entry in entries]
 
 
@@ -184,6 +191,8 @@ async def sync_processed_data(
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> DataSyncResponse:
+    if settings.admin_demo_mode:
+        raise HTTPException(status_code=409, detail="独立演示环境不导入正式景区数据。")
     report = await ProcessedDataImporter(session, settings).sync()
     faq_reload_ms = await _reload_faq_after_commit(session)
     faq_stats = get_runtime_faq_stats()

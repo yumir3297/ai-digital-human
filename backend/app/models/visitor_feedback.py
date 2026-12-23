@@ -11,9 +11,8 @@ from app.db.base import Base
 class VisitorFeedback(Base):
     """A visitor's explicit assessment of one answer.
 
-    Demo records are deliberately kept in the same table as production records so
-    the report exercises its real aggregation path. They are excluded as soon as
-    real feedback becomes available.
+    Synthetic evaluations are counted only in the explicitly isolated demo and
+    only when linked to an eligible synthetic answer.
     """
 
     __tablename__ = "visitor_feedbacks"

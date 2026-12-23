@@ -10,8 +10,10 @@ export async function fetchAdminAnalytics() {
   return data;
 }
 
-export async function fetchBlindSpots(status = "open", limit = 50) {
-  const { data } = await http.get("/admin/blind-spots", { params: { status, limit } });
+export async function fetchBlindSpots(status = "open", limit = 50, { spotId, normalizedQuery } = {}) {
+  const { data } = await http.get("/admin/blind-spots", {
+    params: { status, limit, spot_id: spotId, normalized_query: normalizedQuery },
+  });
   return data;
 }
 

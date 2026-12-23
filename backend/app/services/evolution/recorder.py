@@ -176,6 +176,7 @@ class EvolutionSampleRecorder:
         rating: str,
         reason: str | None,
         comment: str | None,
+        commit: bool = True,
     ) -> EvolutionSample | None:
         sample = await session.scalar(
             select(EvolutionSample)
@@ -221,8 +222,9 @@ class EvolutionSampleRecorder:
             if reason and f"negative_{reason}" not in triggers:
                 triggers.append(f"negative_{reason}")
             sample.trigger_codes_json = _json(triggers[:12], [])
-        await session.commit()
-        await session.refresh(sample)
+        if commit:
+            await session.commit()
+            await session.refresh(sample)
         return sample
 
     @staticmethod
