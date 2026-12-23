@@ -8,7 +8,8 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 
 SCENARIOS = (
@@ -19,6 +20,14 @@ SCENARIOS = (
     ("今天有什么临时活动？", "临时活动请以景区当日公告为准。", "miss", "neutral"),
     ("停车场还有空位吗？", "我没有实时余位信息，请按现场指引停车。", "miss", "confused"),
 )
+
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+BLIND_TOPICS = ("临时演出安排", "园区接驳车班次", "停车场实时余位", "雨天活动调整", "无障碍设施维护", "游客中心临时服务", "现场寄存空位", "节庆预约政策", "餐饮临时营业", "团队入园临时安排")
+BLIND_VARIANTS = ("今天的信息", "本周的信息", "周末的信息", "最新通知", "临时调整", "现场安排", "预约说明", "服务情况")
+
+
+def utc_text(local: datetime) -> str:
+    return local.replace(tzinfo=SHANGHAI).astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="microseconds")
 
 
 def build_dataset(day: date, scale: str = "full") -> dict:
@@ -37,6 +46,8 @@ def build_dataset(day: date, scale: str = "full") -> dict:
     visitors = []
     ratings = []
     first = day - timedelta(days=29)
+    blind_queries = [f"{topic}的{variant}是什么" for variant in BLIND_VARIANTS for topic in BLIND_TOPICS][:blind_count]
+    blind_logs = {query: [] for query in blind_queries}
     for i in range(turns):
         session = i % sessions
         session_id = f"ops-demo:{session:05d}"
@@ -45,18 +56,32 @@ def build_dataset(day: date, scale: str = "full") -> dict:
             current = first + timedelta(days=rng.randrange(30))
             if current.weekday() >= 5 or rng.random() < 0.65:
                 break
+        # Today ends at 06:59 local time: stable on repeat, and not a future
+        # forecast for an ordinary morning demonstration.
+        hour = rng.choice((5, 6)) if current == day else rng.choices((8, 10, 12, 14, 16, 19), (4, 9, 6, 10, 7, 2))[0]
         when = datetime.combine(current, datetime.min.time()) + timedelta(
-            hours=rng.choices((8, 10, 12, 14, 16, 19), (4, 9, 6, 10, 7, 2))[0],
+            hours=hour,
             minutes=rng.randrange(60), seconds=rng.randrange(60),
         )
-        query, answer, hit, emotion = rng.choice(SCENARIOS)
+        query, answer, hit, emotion = rng.choice(SCENARIOS[:4])
+        if i < blind_count * 3:
+            query = blind_queries[i % blind_count]
+            answer = "目前没有可靠的实时资料，请以景区当日公告和现场咨询为准。"
+            hit, emotion = "rag_insufficient", rng.choice(("neutral", "confused", "anxious"))
+        created = utc_text(when)
+        sources = [] if hit == "rag_insufficient" else [{"title": "合成演示资料：" + ("灵山大佛" if "大佛" in query else "景区游览说明"), "source": "synthetic-demo", "snippet": answer, "synthetic": True}]
         chats.append({"id": i + 1, "session_id": session_id, "raw_query": query,
                       "normalized_query": query, "answer": answer, "hit_level": hit,
-                      "fused_emotion": emotion, "created_at": when.isoformat()})
+                      "sources": sources, "latency_ms": rng.randint(80, 420) if hit == "cache" else rng.randint(450, 2400),
+                      "fused_emotion": emotion, "created_at": created})
+        if hit == "rag_insufficient":
+            blind_logs[query].append(created)
         if i < feedback:
+            negative = hit == "rag_insufficient" or rng.random() < 0.12
             ratings.append({"chat_log_id": i + 1, "session_id": session_id,
-                            "rating": "negative" if hit == "miss" else "positive",
-                            "is_demo": True, "created_at": when.isoformat()})
+                            "rating": "negative" if negative else "positive",
+                            "reason_code": rng.choice(("accuracy", "detail", "recommendation", "latency", "other")) if negative else None,
+                            "is_demo": True, "created_at": created})
     last_seen = {}
     for chat in chats:
         sid = chat["session_id"]
@@ -65,8 +90,8 @@ def build_dataset(day: date, scale: str = "full") -> dict:
         sid = f"ops-demo:{i:05d}"
         visitors.append({"session_id": sid, "audience_type": ("family", "senior", "general")[i % 3],
                          "last_seen_at": last_seen[sid]})
-    blind_spots = [{"normalized_query": f"临时活动资料不足（合成样本{i + 1}）",
-                    "status": "open", "hit_count": 1} for i in range(blind_count)]
+    blind_spots = [{"normalized_query": query, "status": "open", "hit_count": len(times),
+                    "first_seen_at": min(times), "last_seen_at": max(times)} for query, times in blind_logs.items()]
     return {"synthetic": True, "seed_date": day.isoformat(), "previous_period": None,
             "chats": chats, "visitors": visitors, "feedback": ratings, "blind_spots": blind_spots}
 

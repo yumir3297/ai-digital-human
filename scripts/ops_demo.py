@@ -15,14 +15,15 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-from ops_demo_dataset import build_dataset
+from ops_demo_dataset import build_dataset, utc_text
+from datetime import datetime
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKER = ".ops-demo-directory.json"
 DB = "ops-demo.sqlite3"
 MAGIC = "ops-demo-isolated-sqlite-v1"
-QUESTION = "虚构活动：佛光广场夜间灯会何时开始？"
-ANSWER = "这是虚构演示活动：佛光广场夜间灯会于19:00开始，并非真实活动，请勿作为现场安排依据。"
+QUESTION = "灵山大佛通高是多少米？"
+ANSWER = "灵山大佛通高88米。"
 
 
 def checked_dir(path: Path) -> Path:
@@ -123,19 +124,19 @@ def populate(p: Path, day: date, scale: str) -> None:
                 (id, session_id, raw_query, normalized_query, answer, sources, hit_level, latency_ms,
                  input_mode, text_emotion, fused_emotion, emotion_confidence, emotion_intensity,
                  emotion_conflict, emotion_modalities, response_strategy, created_at)
-                VALUES (?, ?, ?, ?, ?, '[]', ?, 200, 'text', ?, ?, 0.8, 0.3, 0, '[\"text\"]', 'neutral', ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'text', ?, ?, 0.8, 0.3, 0, '[\"text\"]', 'neutral', ?)""",
                 (c["id"], c["session_id"], c["raw_query"], c["normalized_query"], c["answer"],
-                 c["hit_level"], c["fused_emotion"], c["fused_emotion"], c["created_at"]))
+                 json.dumps(c["sources"], ensure_ascii=False), c["hit_level"], c["latency_ms"], c["fused_emotion"], c["fused_emotion"], c["created_at"]))
         conn.executemany("INSERT INTO visitor_profiles (session_id, audience_type, preference_tags, last_seen_at) VALUES (?, ?, '[]', ?)",
                          [(v["session_id"], v["audience_type"], v["last_seen_at"]) for v in data["visitors"]])
-        conn.executemany("INSERT INTO visitor_feedbacks (chat_log_id, session_id, rating, is_demo, created_at) VALUES (?, ?, ?, 1, ?)",
-                         [(f["chat_log_id"], f["session_id"], f["rating"], f["created_at"]) for f in data["feedback"]])
-        timestamp = day.isoformat() + "T12:00:00"
+        conn.executemany("INSERT INTO visitor_feedbacks (chat_log_id, session_id, rating, reason_code, is_demo, created_at) VALUES (?, ?, ?, ?, 1, ?)",
+                         [(f["chat_log_id"], f["session_id"], f["rating"], f["reason_code"], f["created_at"]) for f in data["feedback"]])
+        timestamp = utc_text(datetime.combine(day, datetime.min.time()))
         conn.executemany("""INSERT INTO knowledge_blind_spots (normalized_query, raw_query_samples_json,
                          hit_count, status, category, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'unknown', ?, ?)""",
-                         [(b["normalized_query"], json.dumps([b["normalized_query"]], ensure_ascii=False), b["hit_count"], b["status"], timestamp, timestamp) for b in data["blind_spots"]])
+                         [(b["normalized_query"], json.dumps([b["normalized_query"]], ensure_ascii=False), b["hit_count"], b["status"], b["first_seen_at"], b["last_seen_at"]) for b in data["blind_spots"]])
         conn.execute("INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at) VALUES (?, 'demo', ?, ?, '[]', ?, ?)",
-                     ("ops-demo-fictitious-event", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False), ANSWER, timestamp, timestamp))
+                     ("ops-demo-baseline-faq", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False), ANSWER, timestamp, timestamp))
     print(json.dumps({"database": str(p / DB), "seed_date": day.isoformat(), "scale": scale,
                       "counts": {k: len(data[k]) for k in ("chats", "visitors", "feedback", "blind_spots")}}, ensure_ascii=False))
 
