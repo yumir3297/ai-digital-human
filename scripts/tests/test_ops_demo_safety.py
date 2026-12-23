@@ -4,6 +4,8 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+from datetime import date
 from pathlib import Path
 
 scripts = Path(__file__).resolve().parents[1]
@@ -60,6 +62,23 @@ class DemoSafetyTests(unittest.TestCase):
             self.assertEqual(env["ADMIN_DEMO_MODE"], "true")
         finally:
             del os.environ["LLM_API_KEY"]
+
+    def test_reset_failure_keeps_original_database(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = demo.create(Path(temp) / "owned")
+            before = (p / demo.DB).read_bytes()
+            with patch.object(demo, "migrate", side_effect=RuntimeError("failed")):
+                with self.assertRaises(RuntimeError):
+                    demo.reset(p, date(2026, 12, 24), "light")
+            self.assertEqual(before, (p / demo.DB).read_bytes())
+            demo.checked_dir(p)
+
+    def test_reset_rejects_sidecar(self):
+        with tempfile.TemporaryDirectory() as temp:
+            p = demo.create(Path(temp) / "owned")
+            (p / (demo.DB + "-wal")).write_bytes(b"unknown")
+            with self.assertRaises(ValueError):
+                demo.reset(p, date(2026, 12, 24), "light")
 
 
 if __name__ == "__main__":

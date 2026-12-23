@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 import uuid
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -85,6 +86,14 @@ def environment(p: Path) -> dict[str, str]:
     p = checked_dir(p)
     env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "TMPDIR", "SYSTEMROOT") if k in os.environ}
     instance_id = json.loads((p / MARKER).read_text())["instance_id"]
+    with sqlite3.connect(f"file:{p / DB}?mode=ro", uri=True) as conn:
+        has_generation = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ops_demo_generation'").fetchone()
+        generation = conn.execute("SELECT generation FROM ops_demo_generation WHERE id=1").fetchone()[0] if has_generation else None
+    if generation is not None and str(uuid.UUID(generation)) != generation:
+        raise ValueError("invalid resource generation")
+    assets = p / "generations" / generation if generation else p
+    if generation and (assets.parent.is_symlink() or assets.is_symlink()):
+        raise ValueError("unsafe resource generation path")
     env.update({"PYTHONPATH": os.pathsep.join((str(ROOT / "backend"), str(ROOT / "scripts"))), "DATABASE_URL": f"sqlite+aiosqlite:///{p / DB}",
                 "ADMIN_DEMO_INSTANCE_ID": instance_id,
                 "ADMIN_DEMO_MODE": "true", "ENABLE_SAMPLE_DATA": "false", "BOOTSTRAP_ON_STARTUP": "false",
@@ -93,23 +102,25 @@ def environment(p: Path) -> dict[str, str]:
                 "GUIDE_LOOP_PILOT_ENABLED": "false", "GUIDE_LOOP_VISITOR_ENABLED": "false",
                 "KNOWLEDGE_UNDERSTANDING_ENABLED": "false", "CASS_ENABLED": "false",
                 "EMBEDDING_MODEL_NAME": "simple-dev-embedder", "RERANKER_MODEL_NAME": "none",
-                "CHROMA_PERSIST_DIR": str(p / "index"), "MODEL_CACHE_DIR": str(p / "model-cache"),
-                "ASR_UPLOAD_DIR": str(p / "uploads/asr"), "KNOWLEDGE_UPLOAD_DIR": str(p / "uploads/knowledge"),
-                "UI_ASSET_UPLOAD_DIR": str(p / "uploads/ui"), "UI_ASSET_MANIFEST_PATH": str(p / "ui/manifest.json"),
-                "HF_HOME": str(p / "hf"), "XDG_CACHE_HOME": str(p / "cache"),
+                "CHROMA_PERSIST_DIR": str(assets / "index"), "MODEL_CACHE_DIR": str(assets / "model-cache"),
+                "ASR_UPLOAD_DIR": str(assets / "uploads/asr"), "KNOWLEDGE_UPLOAD_DIR": str(assets / "uploads/knowledge"),
+                "UI_ASSET_UPLOAD_DIR": str(assets / "uploads/ui"), "UI_ASSET_MANIFEST_PATH": str(assets / "ui/manifest.json"),
+                "HF_HOME": str(assets / "hf"), "XDG_CACHE_HOME": str(assets / "cache"),
                 "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
     return env
 
 
-def migrate(p: Path) -> None:
+def migrate(p: Path, database: Path | None = None) -> None:
     code = "from app.core.config import get_settings; from app.db.deployment import migrate_database; migrate_database(get_settings())"
-    subprocess.run([sys.executable, "-c", code], cwd=p, env=environment(p), check=True)
+    env = environment(p)
+    if database is not None:
+        env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database}"
+    subprocess.run([sys.executable, "-c", code], cwd=p, env=env, check=True)
 
 
-def populate(p: Path, day: date, scale: str) -> None:
-    p = checked_dir(p)
+def populate(p: Path, day: date, scale: str, database: Path | None = None) -> None:
     data = build_dataset(day, scale)
-    with lock_demo(p, True), sqlite3.connect(p / DB) as conn:
+    with sqlite3.connect(database or p / DB) as conn:
         # Re-check identity on the same connection used for the transaction.
         instance_id = json.loads((p / MARKER).read_text())["instance_id"]
         if conn.execute("SELECT id, instance_id FROM ops_demo_identity").fetchall() != [(1, instance_id)]:
@@ -141,6 +152,33 @@ def populate(p: Path, day: date, scale: str) -> None:
                       "counts": {k: len(data[k]) for k in ("chats", "visitors", "feedback", "blind_spots")}}, ensure_ascii=False))
 
 
+def reset(p: Path, day: date, scale: str) -> None:
+    p = checked_dir(p)
+    with lock_demo(p, True):
+        p = checked_dir(p)
+        # Never rename over active SQLite sidecars: external users bypassing our
+        # launcher are unsupported and must be stopped first.
+        if any((p / (DB + suffix)).exists() for suffix in ("-wal", "-shm", "-journal")):
+            raise ValueError("SQLite sidecar exists; stop all database clients")
+        fd, name = tempfile.mkstemp(prefix=".ops-demo-new-", suffix=".sqlite3", dir=p)
+        os.close(fd)
+        staged = Path(name)
+        try:
+            instance_id = json.loads((p / MARKER).read_text())["instance_id"]
+            with sqlite3.connect(staged) as conn:
+                conn.execute("CREATE TABLE ops_demo_identity (id INTEGER PRIMARY KEY CHECK(id=1), instance_id TEXT NOT NULL)")
+                conn.execute("INSERT INTO ops_demo_identity VALUES (1, ?)", (instance_id,))
+                conn.execute("CREATE TABLE ops_demo_generation (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL)")
+                conn.execute("INSERT INTO ops_demo_generation VALUES (1, ?)", (str(uuid.uuid4()),))
+            migrate(p, staged)
+            populate(p, day, scale, staged)
+            checked_dir(p)
+            os.replace(staged, p / DB)
+        finally:
+            if staged.exists():
+                staged.unlink()
+
+
 def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path) -> None:
     p = checked_dir(p)
     if len({api_port, tourist_port, admin_port}) != 3 or any(not 1024 <= x <= 65535 for x in (api_port, tourist_port, admin_port)):
@@ -151,6 +189,7 @@ def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path
         raise ValueError("vite executable not found")
     env = environment(p)
     env.update({"OPS_DEMO_DIR": str(p), "OPS_DEMO_API_PORT": str(api_port),
+                "OPS_DEMO_CACHE_DIR": str(Path(env["XDG_CACHE_HOME"]) / "vite"),
                 "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
     password = secrets.token_urlsafe(18)
     env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))
@@ -197,10 +236,9 @@ def main() -> None:
         parser.error("--date is required for init and reset")
     if args.action == "init":
         p = create(args.dir)
-        migrate(p)
     else:
         p = checked_dir(args.dir)
-    populate(p, args.date, args.scale)
+    reset(p, args.date, args.scale)
 
 
 if __name__ == "__main__":
