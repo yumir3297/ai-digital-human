@@ -1,0 +1,11 @@
+[
+  {"name":"overview", "path":"/api/admin/overview", "auth":true},
+  {"name":"operations-week", "path":"/api/insights/operations?range=week", "auth":true},
+  {"name":"operations-month", "path":"/api/insights/operations?range=month", "auth":true},
+  {"name":"questions-week", "path":"/api/insights/operations/questions?range=week&limit=25", "auth":true},
+  {"name":"questions-month", "path":"/api/insights/operations/questions?range=month&limit=25", "auth":true},
+  {"name":"questions-filtered", "path":"/api/insights/operations/questions?range=month&path=miss&rating=negative&limit=25", "auth":true},
+  {"name":"question-detail", "path":"/api/insights/operations/questions/1", "auth":true},
+  {"name":"index-status", "path":"/api/admin/knowledge-index-status", "auth":true},
+  {"name":"visitor-faq-stream", "method":"POST", "path":"/api/chat/stream", "body":{"query":"虚构活动：佛光广场夜间灯会何时开始？","session_id":"ops-acceptance-synthetic","input_mode":"text","text_only":true}, "contains":"19:00"}
+]
