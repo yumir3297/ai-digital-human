@@ -1,12 +1,13 @@
 <template>
   <section class="dashboard-layout">
+    <OperationsInsights />
     <header class="dashboard-hero">
       <div>
         <h1>管理总览</h1>
         <p>景区 AI 数字人智慧导览系统运行状态一览，实时监控知识资产、问答日志与游客画像核心指标。</p>
       </div>
       <div class="hero-status">
-        <span class="system-badge"><i></i>系统运行正常</span>
+        <span class="system-badge">{{ healthText }}</span>
         <button type="button" class="refresh-button" :disabled="loading" @click="loadDashboard">
           {{ loading ? "刷新中…" : lastUpdatedAt ? `数据更新于 ${lastUpdatedAt}` : "刷新数据" }}
         </button>
@@ -33,7 +34,7 @@
     <article class="rag-card">
       <div class="section-heading"><h2>RAG 索引与数据同步</h2><p>向量索引健康状态、数据同步与索引构建操作</p></div>
       <div class="rag-health">
-        <div class="rag-copy"><i class="status-pulse"></i><div><strong>索引正常</strong><span>{{ formatNumber(overview.knowledge_count) }} 条知识 · {{ formatNumber(overview.chunk_count) }} 向量块 · 已索引</span></div></div>
+        <div class="rag-copy"><div><strong>{{ indexText }}</strong><span>{{ formatNumber(overview.knowledge_count) }} 条知识 · {{ formatNumber(overview.chunk_count) }} 向量块</span></div></div>
         <div class="rag-actions">
           <button type="button" class="outline-action" :disabled="actionLoading" @click="handleSync">{{ actionLoading === "sync" ? "同步中…" : "同步景区数据" }}</button>
           <button type="button" class="primary-action" :disabled="actionLoading" @click="handleRebuild">{{ actionLoading === "rebuild" ? "构建中…" : "构建向量索引" }}</button>
@@ -73,6 +74,8 @@
 </template>
 
 <script setup>
+import OperationsInsights from "../../components/admin/OperationsInsights.vue";
+import { fetchOperationsHealth, fetchKnowledgeIndexStatus } from "../../api/adminInsights.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { ChatDotRound, Collection, Tickets, UserFilled } from "@element-plus/icons-vue";
 import { BarChart, PieChart } from "echarts/charts";
@@ -92,6 +95,8 @@ const loading = ref(false);
 const actionLoading = ref("");
 const errorMessage = ref("");
 const lastUpdatedAt = ref("");
+const healthText = ref("运营服务状态未知");
+const indexText = ref("索引状态未知");
 const trendDays = ref([]);
 const trendValues = ref([]);
 const trendEmpty = computed(() => {
@@ -153,6 +158,11 @@ async function renderCharts() { await nextTick(); renderPieChart(); renderBarCha
 async function loadDashboard() {
   if (loading.value) return;
   loading.value = true; errorMessage.value = "";
+  healthText.value = "运营服务状态检查中";
+  indexText.value = "索引状态检查中";
+  const [healthResult, indexResult] = await Promise.allSettled([fetchOperationsHealth(), fetchKnowledgeIndexStatus()]);
+  healthText.value = healthResult.status === "fulfilled" && healthResult.value?.status === "ok" ? "运营服务正常" : "运营服务状态不可用";
+  indexText.value = indexResult.status !== "fulfilled" ? "索引状态不可用" : indexResult.value?.current === true ? "索引已更新" : indexResult.value?.current === false ? "索引需要更新" : "索引状态未知";
   try {
     await adminStore.loadDashboard();
     const trendData = await fetchQATrend();

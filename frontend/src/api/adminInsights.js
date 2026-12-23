@@ -1,5 +1,25 @@
 import http from "./adminHttp.js";
 
+export function fetchOperations(range = "week") {
+  return http.get("/insights/operations", { params: { range } }).then((r) => r.data);
+}
+
+export function fetchOperationQuestions(params = {}) {
+  return http.get("/insights/operations/questions", { params }).then((r) => r.data);
+}
+
+export function fetchOperationQuestion(id) {
+  return http.get(`/insights/operations/questions/${encodeURIComponent(id)}`).then((r) => r.data);
+}
+
+export function fetchOperationsHealth() {
+  return http.get("/insights/operations/health").then((r) => r.data);
+}
+
+export function fetchKnowledgeIndexStatus() {
+  return http.get("/admin/knowledge-index-status").then((r) => r.data);
+}
+
 export function fetchSpotAttention() {
   return http.get("/insights/spot-attention").then((r) => r.data);
 }

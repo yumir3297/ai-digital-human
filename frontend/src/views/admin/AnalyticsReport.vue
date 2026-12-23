@@ -1,5 +1,6 @@
 <template>
   <section class="analytics-layout">
+    <OperationsInsights />
     <header class="panel-card analytics-hero">
       <div class="hero-copy">
         <h2>问答分析</h2>
@@ -234,6 +235,7 @@
 </template>
 
 <script setup>
+import OperationsInsights from "../../components/admin/OperationsInsights.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import * as echarts from "echarts";
 
