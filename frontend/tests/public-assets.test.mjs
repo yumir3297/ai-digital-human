@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { access, copyFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,14 @@ test("licensed public staging is strict by default; internal mode retains legacy
     await mkdir(resolve(fixtureRoot, "node_modules/leaflet"), { recursive: true });
     await copyFile(resolve(root, "node_modules/leaflet/LICENSE"), resolve(fixtureRoot, "node_modules/leaflet/LICENSE"));
     await copyFile(resolve(root, "scripts/prepare-public.mjs"), resolve(fixtureRoot, "scripts/prepare-public.mjs"));
-    await symlink(resolve(root, "public"), resolve(fixtureRoot, "public"), "dir");
+    const publicRoot = resolve(fixtureRoot, "public");
+    for (const directory of ["assets/slides", "models", "motions", "offline"]) {
+      await mkdir(resolve(publicRoot, directory), { recursive: true });
+    }
+    for (const file of ["models/hanfu.vrm", "motions/双手挥手欢迎.glb", "assets/bg-scenic.png",
+      "assets/slides/灵山大佛.png", "favicon.svg", "recorder-worklet.js", "map-tester.html", "motion-tester.html"]) {
+      await writeFile(resolve(publicRoot, file), "synthetic staging fixture");
+    }
     const run = (target, mode = "licensed") => {
       const result = spawnSync(process.execPath, ["scripts/prepare-public.mjs", target], { cwd: fixtureRoot, encoding: "utf8", env: { ...process.env, PUBLIC_BUILD_MODE: mode } });
       assert.equal(result.status, 0, result.stderr || result.stdout);

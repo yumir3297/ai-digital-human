@@ -1,6 +1,0 @@
-2026-12-22 02:34:59.382 CST [44423] LOG:  starting PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
-2026-12-22 02:34:59.382 CST [44423] LOG:  listening on IPv4 address "127.0.0.1", port 15464
-2026-12-22 02:34:59.382 CST [44423] LOG:  Unix-domain socket path "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-gateway-worker.EMH2HPHX/sock/.s.PGSQL.15464" is too long (maximum 103 bytes)
-2026-12-22 02:34:59.382 CST [44423] WARNING:  could not create Unix-domain socket in directory "/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/product-gateway-worker.EMH2HPHX/sock"
-2026-12-22 02:34:59.382 CST [44423] FATAL:  could not create any Unix-domain sockets
-2026-12-22 02:34:59.383 CST [44423] LOG:  database system is shut down

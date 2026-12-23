@@ -70,7 +70,7 @@ docker compose --env-file deploy/runtime.env -f deploy/compose.yaml run --rm ini
 
 Compose 文件不会代替维护窗口、旧进程排空、数据库备份或恢复验证。`migrate` 与 `initialize` 都使用同一候选 API 镜像和环境；重复初始化只补缺失基础数据，不覆盖运营行。
 
-备份操作须使用受限的备份目录和 `umask 077`。在隔离恢复演练中，用 `restore-state.sh --archive "$STATE_ARCHIVE" --target "$NEW_RESTORE_STAGE"` 验证并展开备份，其中目标是尚不存在的 `restore-*` 目录。脚本只恢复到暂存目录；其 `database.snapshot` 需要单独还原到空白的隔离 PostgreSQL 数据库并核对 schema 与业务样本。执行前应明确核对主机、目标库和路径，并验证文件卷与数据库来自同一停写窗口。[本机演练](../final-delivery/rc-acceptance.md#同一源码的实测结果)未覆盖正式 Compose 或生产数据。
+备份操作须使用受限的备份目录和 `umask 077`。在隔离恢复演练中，用 `restore-state.sh --archive "$STATE_ARCHIVE" --target "$NEW_RESTORE_STAGE"` 验证并展开备份，其中目标是尚不存在的 `restore-*` 目录。脚本只恢复到暂存目录；其 `database.snapshot` 需要单独还原到空白的隔离 PostgreSQL 数据库并核对 schema 与业务样本。执行前应明确核对主机、目标库和路径，并验证文件卷与数据库来自同一停写窗口。本机演练未覆盖正式 Compose 或生产数据。
 
 启动前需在仓库根目录执行两个独立构建。在干净的源码提交上分别打包；清单记录源码 SHA、锁定的 Vite 版本、后端能力需求和全部静态文件 SHA256。
 
@@ -84,7 +84,7 @@ deploy/scripts/publish-static.sh --app tourist --web-root "$TOURIST_WEB_ROOT" --
 deploy/scripts/publish-static.sh --app admin --web-root "$ADMIN_WEB_ROOT" --backend-release var/backend-release.json --release-dir var/releases/admin/admin-20261108a --lock-file "$DEPLOY_LOCK_FILE"
 ```
 
-上述命令只用于受控的私有站点。打包器拒绝 `--purpose external`，不生成制品；发布和回滚拒绝清单标记 `purpose: external` 的包，不生成新 release 或切换 `current`。`licensed-showcase` 表示通过约定的构建内容检查；公开分发仍须满足[权属和放行条件](../final-delivery/release-acceptance.md#放行条件)。
+上述命令只用于受控的私有站点。打包器拒绝 `--purpose external`，不生成制品；发布和回滚拒绝清单标记 `purpose: external` 的包，不生成新 release 或切换 `current`。`licensed-showcase` 表示通过约定的构建内容检查；公开分发仍须单独确认[依赖和素材权属](../ASSETS.md)。
 
 打包器要求默认展示模式的 Vite 清单和完整构建模块清单，拒绝内部资产、旧素材路径、未授权在线瓦片端点及源码地图。输入 `dist` 只读，输出须在 `frontend/dist` 之外且不得与输入相交。新版包按固定锁和 `scripts/third_party_notice_sources.json` 收录双站实际通知，并记录运行时依赖、安装别名、生成及内嵌代码的来源。DOMPurify 的 Apache-2.0 或 MPL-2.0 选择仍在 `license_review_pending`。发布和回滚核对通知覆盖及文件哈希；新版包须与操作者使用的锁文件和通知映射一致，变更这两份文件前应在隔离站点确认现有 `current` 和回滚目标的兼容性。
 

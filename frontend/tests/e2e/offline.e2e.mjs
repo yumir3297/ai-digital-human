@@ -122,21 +122,14 @@ async function main() {
     await offlinePage.screenshot({ path: path.join(evidenceDir, "offline-home.jpg"), type: "jpeg", quality: 82 });
   });
 
-  await step("SAFE-02 断网打开地图，可缩放且无在线瓦片请求", async () => {
+  await step("SAFE-02 断网打开地图，显示未核验提示且无站外请求", async () => {
     await offlinePage.click("#open-map");
-    await offlinePage.waitForSelector("#map-viewport:not([hidden])");
-    assert.equal(await offlinePage.isVisible("#map-empty"), false, "地图可用时不应同时显示缺失状态");
-    const loaded = await offlinePage.evaluate(() => {
-      const image = document.getElementById("map-image");
-      return { complete: image.complete, width: image.naturalWidth, src: image.getAttribute("src") };
-    });
-    assert.ok(loaded.width > 0, "地图图片未能从缓存加载");
-    assert.match(loaded.src, /^\/offline\/map\//);
-    const before = await offlinePage.evaluate(() => document.getElementById("map-image").style.transform);
-    await offlinePage.click("#map-zoom-in");
-    const after = await offlinePage.evaluate(() => document.getElementById("map-image").style.transform);
-    assert.notEqual(before, after, "缩放没有生效");
-    assert.match(await offlinePage.textContent("#map-warning"), /未核验/);
+    await offlinePage.getByText(/未包含经核验的景区实景地图/).waitFor();
+    assert.equal(await offlinePage.isVisible("#map-viewport"), false);
+    const mapOrigins = await offlinePage.evaluate(() =>
+      performance.getEntriesByType("resource").map(entry => new URL(entry.name).origin)
+    );
+    assert.ok(mapOrigins.every(entryOrigin => entryOrigin === origin), "地图触发了站外请求");
     await offlinePage.screenshot({ path: path.join(evidenceDir, "offline-map.jpg"), type: "jpeg", quality: 82 });
   });
 
@@ -151,14 +144,12 @@ async function main() {
     assert.match(await offlinePage.textContent("#game-status"), /暂停/);
   });
 
-  await step("SAFE-01/06 求助面板可见、号码可复制且未核验时不出现拨号按钮", async () => {
+  await step("SAFE-01/06 求助面板可见，未配置电话时没有拨号入口", async () => {
     await offlinePage.click("#open-help");
     await offlinePage.waitForSelector("#help-sheet:not([hidden])");
-    const cards = await offlinePage.locator(".contact-card").count();
-    assert.ok(cards > 0, "没有渲染任何联系电话");
-    const dialButtons = await offlinePage.locator(".contact-dial").count();
-    assert.equal(dialButtons, 0, "未核验号码不应出现 tel: 拨号按钮");
-    assert.match(await offlinePage.textContent("#contacts"), /未核验/);
+    await offlinePage.getByText(/景区联系电话尚未配置/).waitFor();
+    assert.equal(await offlinePage.locator(".contact-card").count(), 0);
+    assert.equal(await offlinePage.locator('a[href^="tel:"], .contact-dial').count(), 0);
     await offlinePage.screenshot({ path: path.join(evidenceDir, "offline-help.jpg"), type: "jpeg", quality: 82 });
     await offlinePage.click("[data-close-help]");
   });

@@ -137,37 +137,36 @@ def test_processed_data_importer_syncs_all_assets(tmp_path) -> None:
         try:
             report = await ProcessedDataImporter(session, settings).sync()
 
-            assert report.knowledge_imported == 38
-            assert report.chunk_imported > report.knowledge_imported
-            assert report.faq_imported == 88
-            # data/processed/route_recommendations.json 现在有 7 条路线，这里原先写死的 3 已过时
-            assert report.route_imported == 7
+            assert report.knowledge_imported == 2
+            assert report.chunk_imported >= report.knowledge_imported
+            assert report.faq_imported == 1
+            assert report.route_imported == 1
             assert report.behavior_imported == 1
 
-            assert await session.scalar(select(func.count(KnowledgeEntry.id))) == 38
+            assert await session.scalar(select(func.count(KnowledgeEntry.id))) == 2
             assert await session.scalar(select(func.count(KnowledgeChunk.chunk_id))) == report.chunk_imported
-            assert await session.scalar(select(func.count(FAQEntryRecord.id))) == 88
-            assert await session.scalar(select(func.count(RouteTemplate.id))) == 7
+            assert await session.scalar(select(func.count(FAQEntryRecord.id))) == 1
+            assert await session.scalar(select(func.count(RouteTemplate.id))) == 1
             assert await session.scalar(select(func.count(BehaviorSummary.id))) == 1
 
-            big_buddha = await session.scalar(select(KnowledgeEntry).where(KnowledgeEntry.title == "灵山大佛"))
-            assert big_buddha is not None
-            assert big_buddha.published_revision_id is None
-            assert big_buddha.draft_revision_id is not None
-            assert big_buddha.metadata_json is not None
-            big_buddha_metadata = json.loads(big_buddha.metadata_json)
-            assert big_buddha_metadata["scenic_area"] == "灵山胜境"
-            assert "attraction_id" in big_buddha_metadata
+            sample = await session.scalar(select(KnowledgeEntry).where(KnowledgeEntry.title == "合成展厅"))
+            assert sample is not None
+            assert sample.published_revision_id is None
+            assert sample.draft_revision_id is not None
+            assert sample.metadata_json is not None
+            sample_metadata = json.loads(sample.metadata_json)
+            assert sample_metadata["scenic_area"] == "合成景区"
+            assert "attraction_id" in sample_metadata
 
-            big_buddha_chunk = await session.scalar(select(KnowledgeChunk).where(KnowledgeChunk.title == "灵山大佛"))
-            assert big_buddha_chunk is not None
-            assert "88" in big_buddha_chunk.content
-            assert big_buddha_chunk.metadata_json is not None
-            chunk_metadata = json.loads(big_buddha_chunk.metadata_json)
-            assert chunk_metadata["source_entry_id"] == big_buddha.id
-            assert chunk_metadata["source_title"] == "灵山大佛"
+            chunk = await session.scalar(select(KnowledgeChunk).where(KnowledgeChunk.title == "合成展厅"))
+            assert chunk is not None
+            assert "没有实际接待地址" in chunk.content
+            assert chunk.metadata_json is not None
+            chunk_metadata = json.loads(chunk.metadata_json)
+            assert chunk_metadata["source_entry_id"] == sample.id
+            assert chunk_metadata["source_title"] == "合成展厅"
 
-            overview = await session.scalar(select(KnowledgeEntry).where(KnowledgeEntry.title == "景区概况与千年历史渊源"))
+            overview = await session.scalar(select(KnowledgeEntry).where(KnowledgeEntry.title == "合成游览指南"))
             assert overview is not None
             assert overview.metadata_json is not None
             overview_metadata = json.loads(overview.metadata_json)
@@ -232,10 +231,10 @@ def test_processed_data_sync_preserves_faq_linked_to_resolved_blind_spot(tmp_pat
 
             assert await session.get(KnowledgeEntry, retained.id) is not None
             preserved = await session.get(FAQEntryRecord, "faq_admin_restroom_001")
-            assert report.faq_imported == 88
+            assert report.faq_imported == 1
             assert preserved is not None
             assert preserved.answer == "人工核验答案"
-            assert await session.scalar(select(func.count(FAQEntryRecord.id))) == 89
+            assert await session.scalar(select(func.count(FAQEntryRecord.id))) == 2
         finally:
             await session.close()
             await engine.dispose()

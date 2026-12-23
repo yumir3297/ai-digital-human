@@ -1,5 +1,7 @@
 # 开发与运行
 
+只需体验核心流程时，请按[评审运行指南](REVIEWER.md)使用本地替身。以下是接入真实检索和自备授权资料的开发路径。
+
 ## 环境
 
 前端使用 Node.js `^20.19.0 || >=22.12.0`；后端使用 Python 3.13、PostgreSQL。需要 FFmpeg 处理非 WAV 语音。后端通过 `backend/.env.example` 配置数据库、模型和语音服务；游客端及管理端可分别参考 `frontend/env/tourist/.env.example` 和 `frontend/env/admin/.env.example`。
@@ -31,7 +33,7 @@ cp .env.example .env
 
 Windows PowerShell 可执行 `python -m venv .venv`、`.\.venv\Scripts\python.exe -m pip install -r requirements.txt`、`Copy-Item .env.example .env`，编辑配置并准备模型后，首次运行先执行 `.\.venv\Scripts\python.exe import_official_data.py`，再执行 `.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000`。
 
-首次导入会迁移目标数据库，并同步 `data/processed/` 中的景区知识、FAQ 和路线资料。启动两端后，使用配置的管理员密码登录管理端，在知识管理中核对草稿，选中相应条目并发布。游客端检索使用已发布的知识版本。
+首次导入会迁移目标数据库，并同步 `data/processed/` 中的合成知识、FAQ 和路线样例，用于验证导入格式。需要真实内容时，由资料所有者单独提供并核对来源及再分发权限；不要把真实资料写入参赛分支。启动两端后，使用配置的管理员密码登录管理端，在知识管理中核对草稿，选中相应条目并发布。游客端检索使用已发布的知识版本。
 
 开发配置默认启动时迁移并初始化数据库。生产环境应先备份，再按[服务器运行指南](deployment/RUNTIME.md)执行显式迁移。行程提案使用独立 worker，在另一个终端、`backend/` 目录启动：
 
@@ -49,9 +51,9 @@ Windows worker 命令为 `.\.venv\Scripts\python.exe -m app.services.tool_execut
 
 ```sh
 npm ci
-npm run dev:tourist
+npm run dev:tourist -- --host 127.0.0.1
 # 在另一个终端启动管理端
-npm run dev:admin
+npm run dev:admin -- --host 127.0.0.1
 ```
 
 前端开发服务器代理 `/api` 和 `/ui-assets` 到 `127.0.0.1:8000`。默认同源 API 可不填写前端环境变量。Vite 从 `frontend/` 根目录读取 `.env.local`，可参考 `frontend/env/` 的模板在该文件填写配置；管理端部署时可设置 `VITE_TOURIST_APP_URL` 指向游客端 HTTPS 地址。

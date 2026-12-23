@@ -1,3 +1,0 @@
-PASS {"viewport":{"width":390,"height":844},"dialog":{"x":0,"y":0,"width":390,"height":844},"box":{"x":0,"y":54,"width":390,"height":790},"infoExpanded":true,"geoText":["定位权限被拒绝，已切换模拟位置"],"tiles":0}
-PASS {"viewport":{"width":844,"height":390},"dialog":{"x":0,"y":0,"width":844,"height":390},"box":{"x":1,"y":54,"width":842,"height":335},"infoExpanded":true,"geoText":["定位权限被拒绝，已切换模拟位置"],"tiles":0}
-PASS {"viewport":{"width":1440,"height":900},"dialog":{"x":704,"y":72,"width":720,"height":638},"box":{"x":705,"y":126,"width":718,"height":583},"infoExpanded":true,"geoText":["定位权限被拒绝，已切换模拟位置"],"tiles":0}

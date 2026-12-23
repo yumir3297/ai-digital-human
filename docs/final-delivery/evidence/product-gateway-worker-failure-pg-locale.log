@@ -1,5 +1,0 @@
-2026-12-22 02:55:32.796 CST [46946] LOG:  starting PostgreSQL 17.11 (Homebrew) on aarch64-apple-darwin25.6.0, compiled by Apple clang version 21.0.0 (clang-2100.3.34.2), 64-bit
-2026-12-22 02:55:32.797 CST [46946] LOG:  listening on IPv4 address "127.0.0.1", port 15464
-2026-12-22 02:55:32.798 CST [46946] FATAL:  postmaster became multithreaded during startup
-2026-12-22 02:55:32.798 CST [46946] HINT:  Set the LC_ALL environment variable to a valid locale.
-2026-12-22 02:55:32.799 CST [46946] LOG:  database system is shut down
