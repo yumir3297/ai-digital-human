@@ -114,12 +114,14 @@ def migrate(p: Path, database: Path | None = None) -> None:
     code = """
 import asyncio
 from app.core.config import get_settings
-from app.db.bootstrap import bootstrap_avatar_configs, bootstrap_quick_topics
-from app.db.deployment import migrate_database
+from app.db.deployment import initialize_database, migrate_database
+from app.db.session import engine
 
 async def seed_defaults():
-    await bootstrap_avatar_configs()
-    await bootstrap_quick_topics()
+    try:
+        await initialize_database(get_settings())
+    finally:
+        await engine.dispose()
 
 migrate_database(get_settings())
 asyncio.run(seed_defaults())
