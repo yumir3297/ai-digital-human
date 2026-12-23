@@ -38,6 +38,7 @@ from app.services.qa.guided_selector import GuidedSelectionResolver
 from app.services.qa.intent_router import IntentRouter
 from app.services.qa.pipeline import QAPipeline
 from app.services.itinerary.catalog import K01PublishedAttractionSource, PublishedAttractionCatalog
+from app.services.qa.stream_answer import INLINE_EVIDENCE
 from app.services.qa.stream_events import StreamEvent, with_sse_heartbeat
 from app.services.qa.runtime import get_runtime_faq_matcher
 from app.services.rag.bm25_reranker import BM25Reranker
@@ -203,6 +204,7 @@ async def build_pipeline(
         )
         faq_matcher = await get_runtime_faq_matcher(session)
 
+    retrieval_degraded = False
     try:
         if embedder is None:
             raise RuntimeError("Local embedding model is unavailable.")
@@ -234,6 +236,7 @@ async def build_pipeline(
     except Exception:
         logger.exception("Vector RAG initialization failed; using repository-backed fallback.")
         rag_service = fallback_rag
+        retrieval_degraded = True
 
     tts_service = StubTTSService()
     streaming_tts = None
@@ -255,6 +258,8 @@ async def build_pipeline(
         faq_matcher=faq_matcher,
         qa_cache=QACache(cache_repository, ttl_seconds=settings.cache_ttl_seconds),
         rag_service=rag_service,
+        retrieval_degraded=retrieval_degraded,
+        max_evidence_documents=settings.llm_max_evidence_documents,
         llm_service=get_cached_llm_service(settings),
         tts_service=tts_service,
         speech_profile=build_speech_profile(settings, tts_voice_preset),
@@ -387,7 +392,7 @@ async def replay_chat_answer(
                     settings,
                     preset=preset,
                     voice_override=voice_override,
-                ).synthesize(log.answer)
+                ).synthesize(INLINE_EVIDENCE.sub("", log.answer))
                 _replay_audio_cache.put(cache_key, audio)
             except Exception as exc:
                 logger.exception("Chat answer replay TTS failed")

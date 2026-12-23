@@ -1,13 +1,27 @@
+import re
+
+
+INLINE_EVIDENCE = re.compile(r"\[(证据[0-9]+)\]")
+_PARTIAL_CITATION = re.compile(r"\[(?:证(?:据[0-9]*)?)?$")
+
+
 class StreamAnswerBuffer:
     """Keep the full LLM answer and extract speakable HTTP TTS sentences."""
 
     def __init__(self) -> None:
         self.full_answer = ""
         self.sentence_buffer = ""
+        self._speech_tail = ""
 
-    def append(self, token: str) -> None:
+    def append(self, token: str) -> str:
         self.full_answer += token
-        self.sentence_buffer += token
+        speech = INLINE_EVIDENCE.sub("", self._speech_tail + token)
+        partial = _PARTIAL_CITATION.search(speech)
+        self._speech_tail = partial[0] if partial else ""
+        if partial:
+            speech = speech[:partial.start()]
+        self.sentence_buffer += speech
+        return speech
 
     def take_speakable_sentences(self) -> list[str]:
         sentences: list[str] = []

@@ -4,14 +4,14 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 
 from app.services.qa.queued_stream_events import QueuedStreamEvents
-from app.services.qa.stream_answer import StreamAnswerBuffer
+from app.services.qa.stream_answer import INLINE_EVIDENCE, StreamAnswerBuffer
 from app.services.qa.stream_events import StreamEvent
 
 
 def final_audio_segments(
     answer: StreamAnswerBuffer,
     *,
-    faq_documents_present: bool,
+    speak_full_answer: bool,
     text_only: bool,
     streaming_requested: bool,
     streaming_tts_failed: bool,
@@ -21,10 +21,10 @@ def final_audio_segments(
     if text_only:
         return ()
 
-    if faq_documents_present:
-        text = answer.full_answer.strip()
+    if speak_full_answer:
+        text = INLINE_EVIDENCE.sub("", answer.full_answer).strip()
     elif streaming_requested and streaming_tts_failed:
-        text = answer.full_answer[tts_confirmed_chars:].strip()
+        text = INLINE_EVIDENCE.sub("", answer.full_answer)[tts_confirmed_chars:].strip()
     elif not streaming_requested:
         text = answer.sentence_buffer.strip()
     else:
@@ -71,7 +71,7 @@ class StreamCompletionCoordinator:
         answer: str,
         faq_text_sent: bool,
         incomplete: bool,
-        faq_documents_present: bool,
+        speak_full_answer: bool,
         text_only: bool,
         streaming_requested: bool,
         epoch_is_current: Callable[[], Awaitable[bool]],
@@ -82,15 +82,15 @@ class StreamCompletionCoordinator:
         after_audio: Callable[[], Awaitable[None]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
         try:
+            if not await epoch_is_current():
+                await stream_turn.cancel_audio()
+                yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
+                return
             if faq_text_sent:
-                if not await epoch_is_current():
-                    await stream_turn.cancel_audio()
-                    yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
-                    return
                 yield StreamEvent(type="text", data={"text": answer, "is_complete": True})
 
             audio_events = stream_turn.final_audio_events(
-                faq_documents_present=faq_documents_present,
+                speak_full_answer=speak_full_answer,
                 text_only=text_only,
                 streaming_requested=streaming_requested,
             )

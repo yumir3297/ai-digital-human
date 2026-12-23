@@ -26,18 +26,9 @@ _OPENERS: dict[str, list[str]] = {
 # ── 无证据拒答文案 ──
 
 _NO_EVIDENCE: dict[str, str] = {
-    "hanfu": (
-        "这一点目前现有资料里还没有明确记载呢。"
-        "您换个问法试试，或者直接选一个景区里的景点，我给您详细讲讲？"
-    ),
-    "monk": (
-        "此事在现有资料中尚无记载。"
-        "您不妨换个问法，或先择一处景点，我为您细细道来。"
-    ),
-    "modern": (
-        "目前资料里还没有这方面的信息哦。"
-        "试试换个问法？或者选一个景点，我带你深入了解。"
-    ),
+    "hanfu": "这点我还不能确定，手头的信息暂时给不了您一个准信。",
+    "monk": "这件事我还不能确定，手头的信息不足以给您一个明确答复。",
+    "modern": "这点我还没查到能确认的信息。",
 }
 
 
@@ -57,7 +48,7 @@ def polish_answer(answer: str, persona: str | None, sources: list[dict]) -> str:
 
 
 def no_evidence_reply(persona: str | None) -> str:
-    """返回角色人设化的无证据拒答文案。"""
+    """缺证据回复模型不可用时的本地保底。"""
     key = persona or "hanfu"
     return _NO_EVIDENCE.get(key, _NO_EVIDENCE["hanfu"])
 

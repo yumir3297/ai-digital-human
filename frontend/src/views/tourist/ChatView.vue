@@ -198,12 +198,12 @@
         <div id="source-log" role="tabpanel" aria-label="参考资料" :class="['side-card-body', { hidden: activeTab !== 'source' }]">
           <ul class="source-list" v-if="displayedSources.length">
             <li v-for="(item, index) in displayedSources" :key="`${item.title}-${index}`" :class="['source-item', { highlight: sourceHighlightIndex === index }]" :data-source-index="index">
-              <h4><span class="source-num">{{ index + 1 }}</span>{{ item.title }}</h4>
+              <h4><span class="source-num">{{ item.evidence_id?.match(/^证据(\d+)$/)?.[1] ?? index + 1 }}</span>{{ item.title }}</h4>
               <p>{{ item.snippet }}</p>
               <span class="source-meta">{{ item.source }}</span>
             </li>
           </ul>
-          <p v-else class="source-empty">提问后这里会显示参考资料</p>
+          <p v-else class="source-empty">{{ chatStore.messages.at(-1)?.completion === 'complete' ? '这次回答没有引用参考资料' : '提问后这里会显示参考资料' }}</p>
         </div>
         <section v-if="emotionAnalysis" class="emotion-analysis" :class="{ expanded: emotionPanelExpanded }">
           <button

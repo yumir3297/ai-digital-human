@@ -18,7 +18,6 @@ class StreamAnswerCompletionFactory:
         blind_spot_tracker,
         request,
         normalized_query: str,
-        sources: list[dict],
         expected_epoch: int | None,
         start: float,
         active_subject: str | None,
@@ -34,7 +33,6 @@ class StreamAnswerCompletionFactory:
         self.blind_spot_tracker = blind_spot_tracker
         self.request = request
         self.normalized_query = normalized_query
-        self.sources = sources
         self.expected_epoch = expected_epoch
         self.start = start
         self.active_subject = active_subject
@@ -57,7 +55,7 @@ class StreamAnswerCompletionFactory:
             request=self.request,
             normalized_query=self.normalized_query,
             answer=answer,
-            sources=self.sources,
+            sources=finalized.sources,
             hit_level=terminal_policy.hit_level,
             expected_epoch=self.expected_epoch,
             start=self.start,
@@ -67,7 +65,9 @@ class StreamAnswerCompletionFactory:
             provider=terminal_policy.provider,
             completion=terminal_policy.completion,
             active_subject=self.active_subject,
-            followup_event=self.followup_event,
+            followup_event=self.followup_event if finalized.sources else (
+                lambda: StreamEvent(type="followups", data={"items": []})
+            ),
             done_event_builder=self.done_event_builder,
         )
         return self.completion.events(
@@ -75,7 +75,7 @@ class StreamAnswerCompletionFactory:
             answer=answer,
             faq_text_sent=self.faq_documents_present,
             incomplete=terminal_policy.incomplete,
-            faq_documents_present=self.faq_documents_present,
+            speak_full_answer=self.faq_documents_present or not finalized.sources,
             text_only=self.text_only,
             streaming_requested=outcome.streaming_requested,
             epoch_is_current=self.epoch_is_current,

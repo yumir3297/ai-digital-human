@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 
 from app.services.llm.types import LLMStreamEvent, LLMUsage
 from app.services.qa.queued_stream_events import QueuedStreamEvents
-from app.services.qa.stream_answer import StreamAnswerBuffer
+from app.services.qa.stream_answer import INLINE_EVIDENCE, StreamAnswerBuffer
 from app.services.qa.stream_events import StreamEvent
 from app.services.qa.stream_mux import StreamMuxState, get_epoch_guarded_message
 
@@ -30,6 +30,7 @@ class StreamMuxConsumer:
         streaming_requested: bool,
         text_only: bool,
         faq_documents_present: bool,
+        evidence_ids: set[str],
         adapt_tts_event: Callable[[object], Iterable[StreamEvent]],
         coerce_llm_event: Callable[[LLMStreamEvent | str], LLMStreamEvent],
     ) -> None:
@@ -44,6 +45,7 @@ class StreamMuxConsumer:
         self.streaming_requested = streaming_requested
         self.text_only = text_only
         self.faq_documents_present = faq_documents_present
+        self.evidence_ids = evidence_ids
         self.adapt_tts_event = adapt_tts_event
         self.coerce_llm_event = coerce_llm_event
         self.visibility_changed = False
@@ -51,6 +53,8 @@ class StreamMuxConsumer:
         self.llm_finish_reason: str | None = None
 
     async def events(self) -> AsyncIterator[StreamEvent]:
+        awaiting_citation = not self.faq_documents_present
+        draft = ""
         while not self.mux_state.llm_done or not self.mux_state.tts_done:
             message = await get_epoch_guarded_message(self.queue, self.epoch_is_current)
             if message is None:
@@ -59,6 +63,9 @@ class StreamMuxConsumer:
 
             kind, payload = message
             delivery = self.mux_state.consume(kind, payload)
+            if self.mux_state.llm_done and awaiting_citation:
+                # No answer text was released. Close any idle TTS session with the turn.
+                break
             if kind == "tts_connected":
                 logger.info("Streaming TTS session started for chat")
             if delivery.warning == "connect":
@@ -70,7 +77,7 @@ class StreamMuxConsumer:
                 logger.warning("Streaming TTS failed mid-response; HTTP fallback will synthesize remaining text")
             if delivery.llm_error is not None:
                 continue
-            if delivery.tts_payload is not None:
+            if delivery.tts_payload is not None and not awaiting_citation:
                 for sse in self.adapt_tts_event(delivery.tts_payload):
                     yield sse
             if delivery.drain_audio:
@@ -88,13 +95,19 @@ class StreamMuxConsumer:
                 token = event.text
                 if not token:
                     continue
-                self.answer_buffer.append(token)
+                if awaiting_citation:
+                    draft += token
+                    if self.evidence_ids.isdisjoint(INLINE_EVIDENCE.findall(draft)):
+                        continue
+                    token, draft = draft, ""
+                    awaiting_citation = False
+                speech = self.answer_buffer.append(token)
                 if not self.faq_documents_present:
                     yield StreamEvent(type="text_chunk", data={"token": token})
 
                 if self.streaming_requested:
                     if not self.mux_state.tts_failed:
-                        self.streaming_tts_buffer.append(token)
+                        self.streaming_tts_buffer.append(speech)
                 elif not self.faq_documents_present:
                     for sentence in self.answer_buffer.take_speakable_sentences():
                         if not self.text_only:

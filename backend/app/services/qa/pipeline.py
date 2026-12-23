@@ -16,7 +16,7 @@ from app.repositories.visitor_memory import VisitorMemoryRepository
 from app.schemas.chat import ChatRequest
 from app.services.avatar.base import BaseAvatarService
 from app.services.llm.base import BaseLLMService
-from app.services.llm.types import LLMStreamEvent, LLMUsage
+from app.services.llm.types import LLMStreamEvent
 from app.services.emotion import (
     EmotionLabel,
     EmotionResponsePolicy,
@@ -114,6 +114,8 @@ class QAPipeline:
         guide_loop_session=None,
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
+        max_evidence_documents: int = 5,
+        retrieval_degraded: bool = False,
     ) -> None:
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
@@ -126,6 +128,8 @@ class QAPipeline:
             guidematch_gate=guidematch_gate,
         )
         self.rag_service = rag_service
+        self.max_evidence_documents = max_evidence_documents
+        self.retrieval_degraded = retrieval_degraded
         self.llm_service = llm_service
         self.tts_service = tts_service
         self.avatar_service = avatar_service
@@ -195,6 +199,9 @@ class QAPipeline:
         )
         self.no_evidence_answer_handler = NoEvidenceAnswerHandler(
             fast_path_answer_factory=self.fast_path_answer_factory,
+            llm_service=self.llm_service,
+            epoch_is_current=self._epoch_is_current,
+            llm_provider_name=self.llm_provider_name,
             blind_spot_tracker=self.blind_spot_tracker,
         )
         self.stream_completion = StreamCompletionCoordinator()
@@ -218,6 +225,7 @@ class QAPipeline:
             epoch_is_current=lambda expected_epoch: self._epoch_is_current(expected_epoch),
             completion=self.stream_completion,
             cache=self.qa_cache,
+            evidence_gap_events=self._insufficient_evidence_events,
             persist_interaction=self._persist_interaction,
             blind_spot_tracker=self.blind_spot_tracker,
             followup_event_builder=self._followup_event,
@@ -363,6 +371,22 @@ class QAPipeline:
             vision_present=vision is not None,
             intent=intent_decision.intent,
         )
+        if deterministic_answer is not None and deterministic_answer.needs_verification:
+            async with aclosing(self.no_evidence_answer_handler.events(
+                request=request,
+                normalized_query=normalized_query,
+                start=start,
+                resolved=resolved,
+                response_policy=self._active_response_policy,
+                expected_epoch=request_epoch,
+                reason="retrieval_not_run",
+                audience=audience,
+                protected_hit_level=deterministic_answer.hit_level,
+                local_reply=deterministic_answer.answer,
+            )) as answer_events:
+                async for event in answer_events:
+                    yield event
+            return
         if deterministic_answer is not None:
             if deterministic_answer.status_text is not None:
                 yield StreamEvent(type="status", data={"text": deterministic_answer.status_text})
@@ -462,8 +486,13 @@ class QAPipeline:
             normalized_query=normalized_query,
             scope=resolved.scope,
             faq_documents=faq_documents,
-            faq_sources=faq_sources,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
+            max_documents=self.max_evidence_documents,
+            retrieval_degraded=self.retrieval_degraded,
+            recover_retrieval=(
+                self.chat_log_repository.session.rollback
+                if isinstance(self.chat_log_repository, ChatLogRepository) else None
+            ),
         )
         async with aclosing(evidence_run.events()) as evidence_events:
             async for event in evidence_events:
@@ -485,6 +514,8 @@ class QAPipeline:
                     resolved=resolved,
                     response_policy=self._active_response_policy,
                     expected_epoch=request_epoch,
+                    reason=evidence_outcome.gap_reason or "no_results",
+                    audience=audience,
                 )
             ) as answer_events:
                 async for event in answer_events:
@@ -516,6 +547,18 @@ class QAPipeline:
         async with aclosing(self.stream_answer_orchestrator.events(answer_context)) as answer_events:
             async for event in answer_events:
                 yield event
+
+    def _insufficient_evidence_events(self, context: StreamAnswerContext):
+        return self.no_evidence_answer_handler.events(
+            request=context.request,
+            normalized_query=context.normalized_query,
+            start=context.start,
+            resolved=context.resolved,
+            response_policy=self._active_response_policy,
+            expected_epoch=context.expected_epoch,
+            reason="insufficient_evidence",
+            audience=context.audience,
+        )
 
     async def _build_static_route_answer(self, request: ChatRequest) -> tuple[str, list[dict]] | None:
         """保留旧调用入口，将静态路线回答委托给独立业务节点。"""

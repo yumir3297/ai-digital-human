@@ -28,6 +28,7 @@ class StreamTurn:
         streaming_requested: bool,
         text_only: bool,
         faq_documents_present: bool,
+        evidence_ids: set[str],
         epoch_is_current: Callable[[], Awaitable[bool]],
         audio_worker: Callable[..., object],
         adapt_tts_event: Callable[[object], Iterable[StreamEvent]],
@@ -63,6 +64,7 @@ class StreamTurn:
             streaming_requested=streaming_requested,
             text_only=text_only,
             faq_documents_present=faq_documents_present,
+            evidence_ids=evidence_ids,
             adapt_tts_event=adapt_tts_event,
             coerce_llm_event=coerce_llm_event,
         )
@@ -98,14 +100,14 @@ class StreamTurn:
     async def final_audio_events(
         self,
         *,
-        faq_documents_present: bool,
+        speak_full_answer: bool,
         text_only: bool,
         streaming_requested: bool,
     ) -> AsyncIterator[StreamEvent]:
         """Queue only unsent answer text, drain FIFO audio, and enforce the epoch fence."""
         for text in final_audio_segments(
             self.answer_buffer,
-            faq_documents_present=faq_documents_present,
+            speak_full_answer=speak_full_answer,
             text_only=text_only,
             streaming_requested=streaming_requested,
             streaming_tts_failed=self.mux_state.tts_failed,

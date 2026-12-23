@@ -10,6 +10,7 @@ from app.services.qa.stream_answer_completion_factory import StreamAnswerComplet
 from app.services.qa.stream_answer_generation_factory import StreamAnswerGenerationFactory
 from app.services.qa.stream_answer_run import StreamAnswerRun
 from app.services.qa.stream_events import StreamEvent
+from app.services.qa.stream_generation_run import StreamGenerationOutcome
 from app.services.rag.base import RetrievedDocument
 
 
@@ -49,6 +50,7 @@ class StreamAnswerOrchestrator:
         epoch_is_current: Callable[[int | None], Awaitable[bool]],
         completion,
         cache,
+        evidence_gap_events: Callable[[StreamAnswerContext], AsyncIterator[StreamEvent]],
         persist_interaction: Callable[..., Awaitable[str | None]],
         blind_spot_tracker,
         followup_event_builder: Callable[[ResolvedInteraction], StreamEvent],
@@ -60,6 +62,7 @@ class StreamAnswerOrchestrator:
         self.epoch_is_current = epoch_is_current
         self.completion = completion
         self.cache = cache
+        self.evidence_gap_events = evidence_gap_events
         self.persist_interaction = persist_interaction
         self.blind_spot_tracker = blind_spot_tracker
         self.followup_event_builder = followup_event_builder
@@ -77,6 +80,7 @@ class StreamAnswerOrchestrator:
             documents=context.documents,
             audience=context.audience,
             memory=context.memory,
+            active_subject=context.resolved.active_subject,
             confirmed_visual_title=context.confirmed_visual_title,
             vision_context_present=context.vision_context_present,
             faq_documents_present=context.faq_documents_present,
@@ -85,6 +89,7 @@ class StreamAnswerOrchestrator:
             fallback_hit_level=context.fallback_hit_level,
             faq_answer=context.faq_answer,
             faq_sources=context.faq_sources,
+            sources=context.sources,
         )
         completion_factory = StreamAnswerCompletionFactory(
             completion=self.completion,
@@ -95,7 +100,6 @@ class StreamAnswerOrchestrator:
             blind_spot_tracker=self.blind_spot_tracker,
             request=context.request,
             normalized_query=context.normalized_query,
-            sources=context.sources,
             expected_epoch=context.expected_epoch,
             start=context.start,
             active_subject=context.resolved.active_subject,
@@ -105,9 +109,30 @@ class StreamAnswerOrchestrator:
             text_only=context.request.text_only,
             epoch_is_current=epoch_is_current,
         )
+
+        async def complete(outcome: StreamGenerationOutcome) -> AsyncIterator[StreamEvent]:
+            finalized = outcome.finalized
+            assert finalized is not None
+            if finalized.evidence_gap:
+                async with aclosing(self.evidence_gap_events(context)) as events:
+                    async for event in events:
+                        yield event
+                return
+            try:
+                if not await epoch_is_current():
+                    yield StreamEvent(type="error", data={"message": "知识内容已更新，已停止继续输出。"})
+                    return
+                if finalized.sources:
+                    yield StreamEvent(type="sources", data={"docs": finalized.sources})
+                async with aclosing(completion_factory.build(outcome)) as events:
+                    async for event in events:
+                        yield event
+            finally:
+                await outcome.stream_turn.cancel_audio()
+
         answer_run = StreamAnswerRun(
             generation_run=generation_run,
-            completion_factory=completion_factory.build,
+            completion_factory=complete,
         )
         async with aclosing(answer_run.events()) as events:
             async for event in events:

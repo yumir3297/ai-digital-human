@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
+from app.services.qa.stream_answer import INLINE_EVIDENCE
 from app.services.qa.stream_events import StreamEvent
 
 
@@ -66,6 +67,7 @@ class FinalAnswerSpeechEmitter:
 
     @staticmethod
     def _speech_text(answer: str, hit_level: str) -> str:
+        answer = INLINE_EVIDENCE.sub("", answer)
         # Keep long FAQ narration responsive without changing the visible answer.
         if not hit_level.startswith("faq_") or len(answer) <= 150:
             return answer

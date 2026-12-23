@@ -190,6 +190,16 @@ export const useChatStore = defineStore("chat", {
       let pcmStarted = false;
       let receivedDone = false;
 
+      const recentTurns = [];
+      for (let index = this.messages.length - 1; index > 0 && recentTurns.length < 2; index--) {
+        const message = this.messages[index];
+        const question = this.messages[index - 1];
+        if (message.role !== "assistant" || message.completion !== "complete" || question.role !== "user") continue;
+        recentTurns.unshift({
+          question: Array.from(question.content).slice(0, 300).join(""),
+          answer: Array.from(message.content).slice(0, 300).join(""),
+        });
+      }
       this.messages.push({ role: "user", content: options.displayQuery || query });
       this.messages.push({ role: "assistant", content: "", completion: "streaming", sources: [] });
       // Mutate the reactive entry, not the original object pushed into Pinia.
@@ -226,7 +236,7 @@ export const useChatStore = defineStore("chat", {
             tts_rate: 100,
             tts_volume: options.ttsConfig?.volume ?? 80,
             selection,
-            context: this.conversationContext,
+            context: { ...this.conversationContext, recent_turns: recentTurns },
             vision_context: options.visionContext || null,
             emotion_context: options.emotionContext || null,
           },
@@ -256,6 +266,12 @@ export const useChatStore = defineStore("chat", {
               }
               assistantMessage.sources = Array.isArray(docs) ? JSON.parse(JSON.stringify(docs)) : [];
               this.sources = assistantMessage.sources;
+            },
+            evidence_gap: () => {
+              if (!isCurrentRequest()) return;
+              assistantMessage.sources = [];
+              this.sources = assistantMessage.sources;
+              this.followups = [];
             },
             text_chunk: ({ token }) => {
               if (!isCurrentRequest()) {

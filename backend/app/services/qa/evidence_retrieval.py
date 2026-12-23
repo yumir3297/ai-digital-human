@@ -17,13 +17,19 @@ async def retrieve_evidence(
     query: str,
     normalized_query: str,
     scope: RetrievalScope | None,
+    max_documents: int = 5,
 ) -> RetrievedEvidence:
     documents = await rag_service.retrieve(
         query,
         normalized_query=normalized_query,
         scope=scope,
     )
-    sources = [
+    documents = documents[:max_documents]
+    return RetrievedEvidence(documents=documents, sources=build_sources(documents))
+
+
+def build_sources(documents: list[RetrievedDocument]) -> list[dict]:
+    return [
         {
             "evidence_id": f"证据{index}",
             "title": document.title,
@@ -36,4 +42,3 @@ async def retrieve_evidence(
         }
         for index, document in enumerate(documents, start=1)
     ]
-    return RetrievedEvidence(documents=documents, sources=sources)

@@ -33,9 +33,11 @@ class StreamTurnFactory:
         persona: str | None,
         audience: str | None,
         memory: str | None,
+        active_subject: str | None,
         confirmed_visual_title: str | None,
         vision_context_present: bool,
         faq_documents_present: bool,
+        evidence_ids: set[str],
         text_only: bool,
         epoch_is_current: Callable[[], Awaitable[bool]],
         emotion_aware_query: Callable[[str], str],
@@ -68,6 +70,7 @@ class StreamTurnFactory:
             persona=persona,
             audience=audience,
             memory=memory,
+            active_subject=active_subject,
         )
         tts_session = (
             self.streaming_tts_service.create_session() if streaming_requested else None
@@ -78,6 +81,7 @@ class StreamTurnFactory:
             streaming_requested=streaming_requested,
             text_only=text_only,
             faq_documents_present=faq_documents_present,
+            evidence_ids=evidence_ids,
             epoch_is_current=epoch_is_current,
             audio_worker=self.audio_worker,
             adapt_tts_event=self.adapt_tts_event,

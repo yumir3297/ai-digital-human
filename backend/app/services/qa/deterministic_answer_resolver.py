@@ -14,6 +14,7 @@ class DeterministicAnswerDecision:
     hit_level: str
     sources: list[dict] = field(default_factory=list)
     status_text: str | None = None
+    needs_verification: bool = False
 
 
 class DeterministicAnswerResolver:
@@ -28,6 +29,7 @@ class DeterministicAnswerResolver:
             return DeterministicAnswerDecision(
                 answer=schedule_answer,
                 hit_level="schedule_unverified",
+                needs_verification=True,
             )
 
         ticket_answer = resolve_ticket_answer(request.query)
@@ -35,6 +37,7 @@ class DeterministicAnswerResolver:
             return DeterministicAnswerDecision(
                 answer=ticket_answer,
                 hit_level="ticket_unverified",
+                needs_verification=True,
             )
 
         if vision_present or intent != "static_route":

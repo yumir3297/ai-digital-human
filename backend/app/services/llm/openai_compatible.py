@@ -3,19 +3,26 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from typing import Any
 
 import httpx
 
 from app.core.config import Settings
+from app.schemas.chat import ConversationContext
 from app.services.llm.base import BaseLLMService
 from app.services.llm.prompt_builder import EvidencePromptBuilder
-from app.services.llm.types import LLMStreamEvent, LLMUsage
+from app.services.llm.types import EvidenceGap, EvidenceGapReply, LLMStreamEvent, LLMUsage
+from app.services.qa.answer_styler import no_evidence_reply
 from app.services.rag.base import RetrievedDocument
 
 
 logger = logging.getLogger(__name__)
+_GAP_UNSUPPORTED_FORMAT = re.compile(
+    r"[\[【〔［]\s*(?:证据|\d+\s*[\]】〕］])|https?://|www\.|\d{7,}", re.IGNORECASE
+)
 
 
 class OpenAICompatibleLLMService(BaseLLMService):
@@ -44,74 +51,102 @@ class OpenAICompatibleLLMService(BaseLLMService):
         persona: str | None = None,
         audience: str | None = None,
         memory: str | None = None,
+        active_subject: str | None = None,
     ):
         if not documents:
-            yield LLMStreamEvent(
-                type="content",
-                text="根据现有景区资料，暂时无法确定。",
-            )
+            yield LLMStreamEvent(type="content", text=no_evidence_reply(persona))
             yield LLMStreamEvent(type="finish", finish_reason="no_evidence")
             return
 
         if self.settings.llm_provider == "stub":
-            async for event in self._stream_fallback(documents, reason="stub"):
+            async for event in self._stream_stub(documents):
                 yield event
             return
 
         if not self._is_configured():
-            logger.error("LLM provider configuration is incomplete; using evidence fallback.")
-            async for event in self._stream_fallback(documents, reason="configuration_error"):
+            logger.error("LLM provider configuration is incomplete.")
+            for event in self._fallback_events(persona, reason="configuration_error"):
                 yield event
             return
 
+        prompt = self.prompt_builder.build(
+            query, documents, persona=persona, audience=audience, memory=memory, active_subject=active_subject,
+        )
         emitted_content = False
         try:
-            async for event in self._stream_provider(
-                query,
-                documents,
-                persona=persona,
-                audience=audience,
-                memory=memory,
-            ):
-                if event.type == "content" and event.text:
-                    emitted_content = True
-                yield event
+            async with aclosing(self._stream_provider(prompt.messages)) as events:
+                async for event in events:
+                    if event.type == "content" and event.text:
+                        emitted_content = True
+                    yield event
         except Exception as exc:
-            logger.warning("LLM provider failed with %s; using evidence fallback.", type(exc).__name__)
+            logger.warning("LLM provider failed with %s.", type(exc).__name__)
             if emitted_content:
                 yield LLMStreamEvent(
                     type="content",
-                    text="\n\n（AI讲解连接中断，请以参考资料为准。）",
+                    text="\n\n（讲解连接中断，可以稍后重试。）",
                 )
                 yield LLMStreamEvent(
                     type="finish",
                     finish_reason=f"interrupted_{self._error_reason(exc)}",
                 )
                 return
-            async for event in self._stream_fallback(documents, reason=self._error_reason(exc)):
+            for event in self._fallback_events(persona, reason=self._error_reason(exc)):
                 yield event
 
-    async def _stream_provider(
+    async def respond_to_evidence_gap(
         self,
         query: str,
-        documents: list[RetrievedDocument],
         *,
-        persona: str | None = None,
-        audience: str | None = None,
-        memory: str | None = None,
-    ) -> AsyncIterator[LLMStreamEvent]:
-        prompt = self.prompt_builder.build(
-            query,
-            documents,
-            persona=persona,
-            audience=audience,
-            memory=memory,
+        reason: EvidenceGap,
+        active_subject: str | None,
+        context: ConversationContext | None,
+        persona: str | None,
+        audience: str | None,
+    ) -> EvidenceGapReply:
+        local_reply = no_evidence_reply(persona)
+        if self.settings.llm_provider == "stub" or not self._is_configured():
+            return EvidenceGapReply(text=local_reply)
+
+        messages = self.prompt_builder.build_evidence_gap(
+            query, reason=reason, active_subject=active_subject, context=context, persona=persona, audience=audience,
         )
+        parts: list[str] = []
+        usage = None
+        finish_reason = None
+        try:
+            # The timeout also covers waiting for a free provider slot.
+            async with asyncio.timeout(self.settings.llm_total_timeout_seconds):
+                async with aclosing(self._stream_provider(messages)) as events:
+                    async for event in events:
+                        if event.type == "content":
+                            parts.append(event.text)
+                        elif event.type == "usage":
+                            usage = event.usage
+                        elif event.type == "finish":
+                            finish_reason = event.finish_reason
+            if finish_reason != "stop":
+                raise ValueError("Evidence gap reply did not finish normally.")
+            data = json.loads("".join(parts))
+            if not isinstance(data, dict) or data.get("action") not in ("clarify", "verify", "uncertain"):
+                raise ValueError("Invalid evidence gap action.")
+            text = data.get("text")
+            if not isinstance(text, str):
+                raise ValueError("Invalid evidence gap text.")
+            text = text.strip()
+            if not 0 < len(text) <= 160 or _GAP_UNSUPPORTED_FORMAT.search(text):
+                raise ValueError("Invalid evidence gap text.")
+            return EvidenceGapReply(text=text, clarify=data["action"] == "clarify", usage=usage, generated=True)
+        except Exception as exc:
+            logger.warning("Evidence gap reply failed: %s", type(exc).__name__)
+            return EvidenceGapReply(text=local_reply, usage=usage)
+
+    async def _stream_provider(self, messages: list[dict[str, str]]) -> AsyncIterator[LLMStreamEvent]:
         client = self._client or self._build_client()
         semaphore = self._get_semaphore(self.settings.llm_max_concurrency)
         payload = {
             "model": self.settings.llm_model,
-            "messages": prompt.messages,
+            "messages": messages,
             "stream": True,
             "stream_options": {"include_usage": True},
             "temperature": self.settings.llm_temperature,
@@ -172,12 +207,14 @@ class OpenAICompatibleLLMService(BaseLLMService):
                     if not received_content:
                         raise RuntimeError("LLM stream completed without answer content.")
 
-    async def _stream_fallback(
-        self,
-        documents: list[RetrievedDocument],
-        *,
-        reason: str,
-    ) -> AsyncIterator[LLMStreamEvent]:
+    @staticmethod
+    def _fallback_events(persona: str | None, *, reason: str) -> tuple[LLMStreamEvent, LLMStreamEvent]:
+        return (
+            LLMStreamEvent(type="content", text=no_evidence_reply(persona)),
+            LLMStreamEvent(type="finish", finish_reason=f"fallback_{reason}"),
+        )
+
+    async def _stream_stub(self, documents: list[RetrievedDocument]) -> AsyncIterator[LLMStreamEvent]:
         parts = ["AI讲解服务暂时不可用，先为你展示检索到的资料："]
         for index, document in enumerate(
             documents[: self.settings.llm_max_evidence_documents],
@@ -188,7 +225,7 @@ class OpenAICompatibleLLMService(BaseLLMService):
                 parts.append(f"[证据{index}] {content[:180]}")
         text = "\n".join(parts)
         yield LLMStreamEvent(type="content", text=text)
-        yield LLMStreamEvent(type="finish", finish_reason=f"fallback_{reason}")
+        yield LLMStreamEvent(type="finish", finish_reason="fallback_stub")
 
     def _build_client(self) -> httpx.AsyncClient:
         timeout = httpx.Timeout(

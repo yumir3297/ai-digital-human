@@ -30,6 +30,7 @@ class StreamAnswerGenerationFactory:
         documents: list[RetrievedDocument],
         audience: str | None,
         memory: str | None,
+        active_subject: str | None,
         confirmed_visual_title: str | None,
         vision_context_present: bool,
         faq_documents_present: bool,
@@ -38,6 +39,7 @@ class StreamAnswerGenerationFactory:
         fallback_hit_level: str,
         faq_answer: str,
         faq_sources: list[dict],
+        sources: list[dict],
     ) -> StreamGenerationRun:
         return StreamGenerationRun(
             turn_factory=self.turn_factory,
@@ -47,9 +49,11 @@ class StreamAnswerGenerationFactory:
                 "persona": request.persona,
                 "audience": audience,
                 "memory": memory,
+                "active_subject": active_subject,
                 "confirmed_visual_title": confirmed_visual_title,
                 "vision_context_present": vision_context_present,
                 "faq_documents_present": faq_documents_present,
+                "evidence_ids": {source["evidence_id"] for source in sources},
                 "text_only": request.text_only,
                 "epoch_is_current": self.epoch_is_current,
                 "emotion_aware_query": self.emotion_aware_query,
@@ -63,5 +67,6 @@ class StreamAnswerGenerationFactory:
                 "faq_answer": faq_answer,
                 "persona": request.persona,
                 "faq_sources": faq_sources,
+                "sources": sources,
             },
         )

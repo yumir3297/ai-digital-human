@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.schemas.chat import ChatRequest
 from app.schemas.recommend import RecommendRequest
+from app.services.qa.intent_router import CROWD_TERMS, WEATHER_TERMS
 from app.services.qa.route_constraints import explicit_route_hours
 from app.services.qa.request_profile import extract_interests, infer_audience_type
 from app.services.recommend.engine import RecommendEngine
@@ -82,6 +83,14 @@ class StaticRouteAnswerBuilder:
         elif budget is None and ("小时" in normalized or "半天" in normalized):
             answer = "未能确定具体时间预算，请核对可用时间后再选择。" + answer
         answer += " 这是预设路线，未结合实时路况或客流，实际时长和开放情况请以现场信息为准。"
+        live_conditions = [
+            label
+            for label, terms in (("当地天气", WEATHER_TERMS), ("现场客流", CROWD_TERMS))
+            if any(term in normalized for term in terms)
+        ]
+        if live_conditions:
+            conditions = "和".join(live_conditions)
+            answer = f"我还不能确认{conditions}，先给您一条预设路线作参考。{answer}"
         sources = [{
             "evidence_id": "路线1", "title": selected.title,
             "snippet": selected.route_plan, "source": selected.source,

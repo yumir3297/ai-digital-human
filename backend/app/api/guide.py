@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -24,6 +25,7 @@ from app.core.deps import get_app_settings, get_db_session
 from app.repositories.knowledge_generation import KnowledgeGenerationRepository
 from app.schemas.chat import ChatRequest
 from app.services.knowledge.visibility import VisibilityService
+from app.services.llm.prompt_builder import SYSTEM_PROMPT_VERSION
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -47,7 +49,7 @@ class NarrationRequest(BaseModel):
 
 
 def _cache_key(attraction: str, voice: str, model: str) -> str:
-    return f"{attraction}|{voice}|{model}"
+    return f"{attraction}|{voice}|{model}|{SYSTEM_PROMPT_VERSION}"
 
 
 def _get_lock(key: str) -> asyncio.Lock:
@@ -93,20 +95,26 @@ async def _generate(
         return _degraded(attraction, "pipeline_unavailable")
 
     text = ""
+    sources = []
     try:
         request = ChatRequest(
             query=NARRATION_PROMPT.format(name=attraction),
             session_id=f"narration-{attraction}",
             text_only=True,
         )
-        async for event in pipeline.stream_chat(request):
-            if event.type == "text" and event.data.get("is_complete"):
-                text = event.data.get("text") or text
+        async with aclosing(pipeline.stream_chat(request)) as events:
+            async for event in events:
+                if event.type == "evidence_gap":
+                    return _degraded(attraction, event.data["reason"])
+                if event.type == "sources":
+                    sources = event.data.get("docs") or []
+                if event.type == "text" and event.data.get("is_complete"):
+                    text = event.data.get("text") or text
     except Exception:
         logger.exception("Narration generation failed for %s", attraction)
 
     text = _clean(text)
-    if not text:
+    if not text or not sources:
         return _degraded(attraction, "llm_unavailable")
 
     base64_audio = ""

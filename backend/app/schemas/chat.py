@@ -8,9 +8,15 @@ from app.schemas.selection import SelectionContext
 from app.schemas.guide_loop import GuideLoopContext
 
 
+class ConversationTurn(BaseModel):
+    question: str = Field(max_length=300)
+    answer: str = Field(max_length=300)
+
+
 class ConversationContext(BaseModel):
     last_subject: str | None = None
     history_summary: str | None = None
+    recent_turns: list[ConversationTurn] = Field(default_factory=list, max_length=2)
 
 
 class VisionConfirmation(BaseModel):

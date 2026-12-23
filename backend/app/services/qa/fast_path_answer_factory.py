@@ -39,9 +39,13 @@ class FastPathAnswerFactory:
         resolved: ResolvedInteraction,
         response_policy: EmotionResponsePolicy,
         expected_epoch: int | None,
+        provider: str | None = None,
+        degraded: bool = False,
+        followups_enabled: bool = True,
+        apply_prefix: bool = True,
     ) -> AsyncIterator[StreamEvent]:
         def prepare_answer(value: str, bound_sources: list[dict]) -> str:
-            styled = apply_answer_prefix(value, response_policy)
+            styled = apply_answer_prefix(value, response_policy) if apply_prefix else value
             return self.citation_binder(styled, bound_sources)
 
         async def persist_answer(value: str, latency_ms: int) -> int | None:
@@ -62,10 +66,8 @@ class FastPathAnswerFactory:
                 chat_log_id=chat_log_id,
                 hit_level=hit_level,
                 total_ms=latency_ms,
-                degraded=hit_level in {
-                    "rag_insufficient", "rag_llm_fallback", "schedule_unverified", "ticket_unverified"
-                },
-                provider=(
+                degraded=degraded,
+                provider=provider or (
                     "local"
                     if hit_level.startswith("faq_")
                     or hit_level in {
@@ -85,7 +87,10 @@ class FastPathAnswerFactory:
             start=start,
             prepare_answer=prepare_answer,
             persist_answer=persist_answer,
-            followups_event=lambda: self.followup_event_builder(resolved),
+            followups_event=lambda: (
+                self.followup_event_builder(resolved) if followups_enabled
+                else StreamEvent(type="followups", data={"items": []})
+            ),
             done_event=done_event,
         )
         async with aclosing(answer_events) as events:
