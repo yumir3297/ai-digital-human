@@ -107,6 +107,7 @@
           </el-select>
         </div>
 
+        <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
         <div class="workspace-toolbar">
           <span>{{ selectedRows.length }} 条草稿已选</span>
           <el-button type="primary" :disabled="!!error || !selectedRows.length" :loading="publishing" @click="publishSelected">发布选中草稿</el-button>
@@ -362,6 +363,7 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import {
   Collection,
   EditPen,
@@ -391,6 +393,9 @@ import { createIdempotencyKey } from "../../utils/idempotencyKey.js";
 import { createPublicationWorkflow } from "../../utils/publicationRecovery.js";
 
 const entries = ref([]);
+const route = useRoute();
+const handoffNotice = ref("");
+const openedFromBlindSpot = ref(false);
 const loading = ref(false);
 const error = ref("");
 const syncing = ref(false);
@@ -674,6 +679,15 @@ async function loadEntries() {
   try {
     const data = await fetchKnowledgeList();
     entries.value = Array.isArray(data) ? data : [];
+    const query = String(route.query.q || "").trim();
+    if (query) {
+      searchQuery.value = query;
+      handoffNotice.value = `盲区知识补录上下文：${query}${route.query.spotId ? `（盲区 ${route.query.spotId}）` : ""}。保存后仍是草稿，须人工审核并发布。`;
+      if (route.query.from === "blind-spots" && !openedFromBlindSpot.value) {
+        openedFromBlindSpot.value = true;
+        openDialog();
+      }
+    }
     lastUpdatedAt.value = formatUpdatedAt();
   } catch (e) {
     error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
@@ -737,7 +751,7 @@ function openDialog(row = null) {
   } else {
     currentId.value = null;
     form.value = {
-      title: "",
+      title: String(route.query.q || "").trim(),
       category: "",
       content: "",
       source: "管理员手动录入",

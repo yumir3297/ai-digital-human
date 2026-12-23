@@ -23,10 +23,18 @@ class KnowledgeBlindSpotRepository:
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list(self, *, status: str | None = None, limit: int = 50) -> list[KnowledgeBlindSpot]:
+    async def list(
+        self,
+        *,
+        status: str | None = None,
+        limit: int = 50,
+        normalized_query: str | None = None,
+    ) -> list[KnowledgeBlindSpot]:
         stmt = select(KnowledgeBlindSpot)
         if status is not None:
             stmt = stmt.where(KnowledgeBlindSpot.status == status)
+        if normalized_query is not None:
+            stmt = stmt.where(KnowledgeBlindSpot.normalized_query == normalized_query)
         stmt = stmt.order_by(
             KnowledgeBlindSpot.hit_count.desc(),
             KnowledgeBlindSpot.last_seen_at.desc(),

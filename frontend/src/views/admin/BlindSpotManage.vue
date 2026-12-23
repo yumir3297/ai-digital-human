@@ -10,6 +10,7 @@
       <el-tab-pane label="待处理" name="open">
         <el-skeleton v-if="loading" :rows="5" animated />
         <el-alert v-else-if="error" type="warning" :title="error" show-icon />
+        <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
         <el-empty v-else-if="!spots.length" description="暂无待处理盲区" />
         <el-table v-else :data="pagedSpots" stripe>
           <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
@@ -27,9 +28,10 @@
           </el-table-column>
           <el-table-column prop="first_seen_at" label="首次出现" width="180" />
           <el-table-column prop="last_seen_at" label="最近出现" width="180" />
-          <el-table-column label="操作" width="120" fixed="right">
+            <el-table-column label="操作" width="200" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" size="small" @click="openResolveDialog(row)">补充 FAQ</el-button>
+              <el-button size="small" @click="openKnowledge(row)">补录知识</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -106,11 +108,14 @@
 
 <script setup>
 import { ref, computed, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
 import { fetchBlindSpots, resolveBlindSpotWithFAQ } from "../../api/admin";
 import GuideLoopPilotPanel from "../../components/GuideLoopPilotPanel.vue";
 
 const guideLoopEnabled = import.meta.env.DEV && import.meta.env.VITE_GUIDE_LOOP_PILOT === "1";
+const route = useRoute();
+const router = useRouter();
 const showGuideLoop = ref(false);
 const activeTab = ref("open");
 const loading = ref(false);
@@ -118,6 +123,7 @@ const error = ref("");
 const spots = ref([]);
 
 const currentPage = ref(1);
+const handoffNotice = ref("");
 const pageSize = 15;
 
 const pagedSpots = computed(() => {
@@ -151,12 +157,20 @@ async function loadSpots() {
   error.value = "";
   currentPage.value = 1;
   try {
-    spots.value = await fetchBlindSpots(activeTab.value, 50);
+    const loaded = await fetchBlindSpots(activeTab.value, 50);
+    const spotId = Number(route.query.spotId);
+    const query = String(route.query.q || "").trim();
+    spots.value = loaded.filter((spot) => (!spotId || spot.id === spotId) && (!query || spot.normalized_query.includes(query) || spot.raw_query_samples?.some((sample) => sample.includes(query))));
+    handoffNotice.value = route.query.from === "qa" ? `已从问答记录定位：${query || "盲区"}${route.query.logId ? `（记录 ${route.query.logId}）` : ""}` : "";
   } catch (e) {
     error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
   } finally {
     loading.value = false;
   }
+}
+
+function openKnowledge(spot) {
+  router.push({ path: "/admin/knowledge", query: { q: spot.normalized_query, spotId: String(spot.id), from: "blind-spots", range: String(route.query.range || ""), logId: String(route.query.logId || "") } });
 }
 
 function handleTabChange() {
