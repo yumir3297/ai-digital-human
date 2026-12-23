@@ -31,8 +31,12 @@
                 <el-tag type="warning">{{ row.hit_count }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="first_seen_at" label="首次出现" width="180" />
-            <el-table-column prop="last_seen_at" label="最近出现" width="180" />
+            <el-table-column label="出现时间（北京）" width="164">
+              <template #default="{ row }">
+                <div>首次 {{ formatSeen(row.first_seen_at) }}</div>
+                <div>最近 {{ formatSeen(row.last_seen_at) }}</div>
+              </template>
+            </el-table-column>
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" size="small" @click="openResolveDialog(row)">补充 FAQ</el-button>
@@ -132,6 +136,10 @@ const spots = ref([]);
 const currentPage = ref(1);
 const handoffNotice = ref("");
 const pageSize = 15;
+const seenFormat = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+const formatSeen = value => Number.isNaN(Date.parse(value)) ? "—" : seenFormat.format(new Date(value));
 let loadGeneration = 0;
 const backLocation = computed(() => {
   const source = allowedSource(route.query.from);

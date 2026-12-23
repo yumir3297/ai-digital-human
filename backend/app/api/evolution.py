@@ -185,7 +185,8 @@ async def evaluate_evolution_candidate(
     return _evaluation_read(evaluation)
 
 
-@router.post("/candidates/{candidate_id}/review", response_model=EvolutionCandidateRead)
+@router.post("/candidates/{candidate_id}/review", response_model=EvolutionCandidateRead,
+             dependencies=[Depends(require_research_write_access)])
 async def review_evolution_candidate(
     candidate_id: str,
     payload: EvolutionReviewRequest,
@@ -195,7 +196,8 @@ async def review_evolution_candidate(
     return _candidate_read(candidate)
 
 
-@router.post("/candidates/{candidate_id}/publish", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT)
+@router.post("/candidates/{candidate_id}/publish", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT,
+             dependencies=[Depends(require_research_write_access)])
 async def publish_evolution_candidate(
     candidate_id: str,
     session: AsyncSession = Depends(get_db_session),
@@ -204,7 +206,8 @@ async def publish_evolution_candidate(
     raise AppError("Candidate publication is disabled.", error_code="evaluation_gate_failed", status_code=409)
 
 
-@router.post("/releases/{release_id}/rollback", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT)
+@router.post("/releases/{release_id}/rollback", response_model=EvolutionReleaseRead, status_code=status.HTTP_409_CONFLICT,
+             dependencies=[Depends(require_research_write_access)])
 async def rollback_evolution_release(
     release_id: str,
     session: AsyncSession = Depends(get_db_session),

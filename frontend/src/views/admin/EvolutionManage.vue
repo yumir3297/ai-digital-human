@@ -144,19 +144,19 @@ onMounted(load);
 </script>
 
 <style scoped>
-.evolution-page { display: grid; gap: 14px; max-width: 1360px; margin: 0 auto; color: #241d16; }
+.evolution-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1360px; margin: 0 auto; color: var(--admin-ink); }
 .hero, .panel, .metric-card { border: 1px solid #d4c8b8; border-radius: 2px; background: #fffaf2; box-shadow: 0 1px 3px rgba(23, 18, 14, .07); }
 .hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 22px; background: linear-gradient(130deg, #241d16, #3a3028); color: #fff7eb; }
 .hero h1 { margin: 6px 0; font: 700 32px "STKaiti", "KaiTi", serif; }
 .hero p { margin: 0; color: rgba(255, 247, 235, .72); font-size: 13px; line-height: 1.6; }
 .eyebrow { margin: 0; color: #d9a441 !important; font-size: 10px !important; letter-spacing: .2em; }
 .eyebrow.dark { color: #a16b24 !important; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .metric-card { padding: 16px; display: grid; gap: 7px; }
 .metric-card span, .metric-card small, .policy-panel p, .section-heading p { color: #675a4e; font-size: 12px; }
 .metric-card strong { font-size: 30px; }
-.panel { padding: 18px; }
-.policy-panel, .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.panel { min-width: 0; padding: 18px; overflow-wrap: anywhere; }
+.policy-panel, .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; }
 .policy-panel h2, .section-heading h2 { margin: 4px 0; font-size: 20px; }
 .policy-panel p, .section-heading p { margin: 6px 0 0; line-height: 1.5; }
 .section-heading { margin-bottom: 14px; }

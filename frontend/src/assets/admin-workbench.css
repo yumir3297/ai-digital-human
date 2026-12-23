@@ -106,6 +106,8 @@
 .admin-layout .display-assets-layout .assets-hero h2,
 .admin-layout .evolution-page .hero h1 { color: var(--admin-ink); font-size: 24px; letter-spacing: 0; }
 .admin-layout .display-assets-layout .assets-hero :is(p, .hero-updated),
+.admin-layout .avatar-admin-layout .avatar-hero .hero-updated,
+.admin-layout .analytics-layout .analytics-hero .hero-updated,
 .admin-layout .evolution-page .hero p { color: var(--admin-muted); }
 .admin-layout .display-assets-layout .assets-hero .hero-refresh-btn {
   --el-button-bg-color: var(--admin-surface);
