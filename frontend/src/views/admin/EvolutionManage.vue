@@ -4,9 +4,9 @@
       <div>
         <p class="eyebrow">DYNAMIC-EVOLUTION RAG</p>
         <h1>检索研究预览</h1>
-        <p>只读查看已记录的问答信号和历史策略；历史运行策略仅为兼容保留，不代表经过验证或适用于干净竞赛包。</p>
+        <p>只读查看研究观测与历史策略。历史记录不代表候选策略已通过评测。</p>
       </div>
-      <el-button type="primary" :loading="generating" @click="generate">生成候选改进</el-button>
+      <el-tag type="info">只读预览</el-tag>
     </header>
 
     <el-alert v-if="error" type="warning" :title="error" :closable="false" show-icon />
@@ -35,7 +35,7 @@
         <div><h2>候选改进</h2><p>仅展示样本统计；候选策略未执行，历史评测不能视为验证。审批与发布由后端拒绝。</p></div>
         <el-button text @click="load">刷新</el-button>
       </div>
-      <el-empty v-if="!candidates.length && !loading" description="暂无候选改进；先生成一次候选。" />
+      <el-empty v-if="!candidates.length && !loading" description="暂无已记录的研究候选。" />
       <el-table v-else :data="candidates" stripe>
         <el-table-column prop="title" label="候选" min-width="260" />
         <el-table-column prop="kind" label="类型" width="120" />
@@ -43,11 +43,6 @@
           <template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template>
         </el-table-column>
         <el-table-column prop="reviewer" label="审核人" width="120" />
-        <el-table-column label="操作" min-width="300">
-          <template #default="{ row }">
-            <el-button size="small" :loading="busyId === row.id" @click="evaluate(row)" :disabled="['published', 'withdrawn'].includes(row.status) || row.published_at || row.published_epoch != null || row.withdrawn_at">汇总已有样本</el-button>
-          </template>
-        </el-table-column>
       </el-table>
     </section>
 
@@ -90,17 +85,13 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import {
-  evaluateEvolutionCandidate,
   fetchEvolutionCandidates,
   fetchEvolutionOverview,
   fetchEvolutionReleases,
   fetchEvolutionSamples,
-  generateEvolutionCandidates,
 } from "../../api/admin";
 
 const loading = ref(false);
-const generating = ref(false);
-const busyId = ref("");
 const error = ref("");
 const candidates = ref([]);
 const samples = ref([]);
@@ -140,30 +131,6 @@ async function load() {
   }
 }
 
-async function generate() {
-  generating.value = true;
-  error.value = "";
-  try {
-    await generateEvolutionCandidates(20);
-    await load();
-  } catch (generateError) {
-    error.value = `候选生成失败：${messageFrom(generateError)}`;
-  } finally {
-    generating.value = false;
-  }
-}
-
-async function evaluate(candidate) {
-  busyId.value = candidate.id;
-  try {
-    await evaluateEvolutionCandidate(candidate.id);
-    await load();
-  } catch (evaluateError) {
-    error.value = `回放评测失败：${messageFrom(evaluateError)}`;
-  } finally {
-    busyId.value = "";
-  }
-}
 
 function statusLabel(status) {
   return { draft: "待观测汇总", evaluated: "历史通过状态（未验证）", evaluation_failed: "未验证", approved: "历史已审核（不代表有效）", rejected: "历史拒绝", published: "历史发布（仅报表）", withdrawn: "历史撤回" }[status] || status;

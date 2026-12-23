@@ -94,8 +94,29 @@
 .admin-layout .experience-hero :is(.range-switch, .refresh) { background: #fff; color: var(--admin-ink); border: 1px solid var(--admin-line); }
 .admin-layout .experience-hero .range-switch button.active { background: var(--admin-selected); color: var(--admin-accent); }
 .admin-layout .experience-hero .eyebrow { display: none; }
-.admin-layout .assets-hero { background: transparent; border: 0; border-bottom: 1px solid var(--admin-line); border-radius: 0; box-shadow: none; }
-.admin-layout .assets-hero :is(h2, p) { color: var(--admin-ink); }
+.admin-layout .display-assets-layout .assets-hero,
+.admin-layout .evolution-page .hero {
+  color: var(--admin-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--admin-line);
+  border-radius: 0;
+  padding: 0 0 18px;
+}
+.admin-layout .display-assets-layout .assets-hero h2,
+.admin-layout .evolution-page .hero h1 { color: var(--admin-ink); font-size: 24px; letter-spacing: 0; }
+.admin-layout .display-assets-layout .assets-hero :is(p, .hero-updated),
+.admin-layout .evolution-page .hero p { color: var(--admin-muted); }
+.admin-layout .display-assets-layout .assets-hero .hero-refresh-btn {
+  --el-button-bg-color: var(--admin-surface);
+  --el-button-border-color: var(--admin-line);
+  --el-button-text-color: var(--admin-ink);
+}
+.admin-layout .dashboard-layout .hero-status :is(.system-badge, .refresh-button) {
+  background: var(--admin-surface);
+  color: var(--admin-ink);
+  border-color: var(--admin-line);
+}
 .admin-layout .knowledge-layout > .stat-grid,
 .admin-layout .avatar-admin-layout > .stat-grid { display: none; }
 .admin-layout .avatar-admin-layout > .stat-grid.licensed-summary { display: grid; }

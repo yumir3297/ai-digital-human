@@ -26,7 +26,7 @@ class OpsDemoDatasetTests(unittest.TestCase):
         self.assertTrue(all(c["session_id"].startswith("ops-demo:") for c in chats.values()))
         local_times = [datetime.fromisoformat(c["created_at"]).replace(tzinfo=timezone.utc).astimezone(module.SHANGHAI) for c in chats.values()]
         self.assertTrue(all(date(2026, 11, 25) <= t.date() <= day for t in local_times))
-        self.assertTrue(all(t.hour in (5, 6) for t in local_times if t.date() == day))
+        self.assertTrue(all(t.time() == datetime.min.time() for t in local_times if t.date() == day))
         self.assertTrue(all("T" not in c["created_at"] and len(c["created_at"]) == 26 for c in chats.values()))
         counts = Counter(c["normalized_query"] for c in chats.values() if c["hit_level"] == "rag_insufficient")
         for blind in data["blind_spots"]:

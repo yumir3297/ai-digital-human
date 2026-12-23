@@ -14,8 +14,8 @@ from app.core.deps import get_app_settings, get_db_session
 from app.core.exceptions import AppError
 from app.models.avatar_config import AvatarConfig
 from app.models.chat_log import ChatLog
+from app.models.visitor import VisitorProfile
 from app.repositories.behavior_summary import BehaviorSummaryRepository
-from app.repositories.chat_log import ChatLogRepository
 from app.repositories.faq import FAQRepository
 from app.repositories.knowledge_chunk import KnowledgeChunkRepository
 from app.repositories.knowledge import KnowledgeRepository
@@ -23,7 +23,6 @@ from app.repositories.knowledge_generation import KnowledgeGenerationRepository
 from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.repositories.qa_cache import QACacheRepository
 from app.repositories.route import RouteRepository
-from app.repositories.visitor import VisitorRepository
 from app.schemas.admin import (
     AdminOverview,
     AnalyticsItem,
@@ -48,6 +47,7 @@ from app.schemas.blind_spot import (
     ResolveBlindSpotWithFAQRequest,
 )
 from app.services.data_import.importer import ProcessedDataImporter
+from app.services.operations import operations_session_scope
 from app.services.qa.runtime import get_runtime_faq_stats, reload_runtime_faq_matcher
 from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
 from app.services.rag.index_publication import rebuild_managed_index
@@ -115,16 +115,22 @@ def _to_blind_spot_read(entry) -> BlindSpotRead:
 
 
 @router.get("/overview", response_model=AdminOverview)
-async def admin_overview(session: AsyncSession = Depends(get_db_session)) -> AdminOverview:
-    avg_latency = (await session.execute(
-        select(func.avg(ChatLog.latency_ms)).where(ChatLog.latency_ms > 0)
-    )).scalar()
+async def admin_overview(
+    session: AsyncSession = Depends(get_db_session), settings: Settings = Depends(get_app_settings),
+) -> AdminOverview:
+    logs, avg_latency = (await session.execute(
+        select(func.count(ChatLog.id), func.avg(ChatLog.latency_ms).filter(ChatLog.latency_ms > 0))
+        .where(operations_session_scope(ChatLog.session_id, settings.admin_demo_mode))
+    )).one()
+    visitors = await session.scalar(select(func.count(VisitorProfile.id)).where(
+        operations_session_scope(VisitorProfile.session_id, settings.admin_demo_mode)
+    ))
 
     return AdminOverview(
         knowledge_count=await KnowledgeRepository(session).count(),
         chunk_count=await KnowledgeChunkRepository(session).count(),
-        chat_log_count=await ChatLogRepository(session).count(),
-        visitor_count=await VisitorRepository(session).count(),
+        chat_log_count=logs,
+        visitor_count=visitors,
         cache_count=await QACacheRepository(session).count(),
         faq_count=await FAQRepository(session).count(),
         route_count=await RouteRepository(session).count(),
@@ -134,15 +140,23 @@ async def admin_overview(session: AsyncSession = Depends(get_db_session)) -> Adm
 
 
 @router.get("/analytics", response_model=list[AnalyticsItem])
-async def admin_analytics(session: AsyncSession = Depends(get_db_session)) -> list[AnalyticsItem]:
+async def admin_analytics(
+    session: AsyncSession = Depends(get_db_session), settings: Settings = Depends(get_app_settings),
+) -> list[AnalyticsItem]:
     behavior_summary = await BehaviorSummaryRepository(session).get_latest()
+    log_count = await session.scalar(select(func.count(ChatLog.id)).where(
+        operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
+    ))
+    visitor_count = await session.scalar(select(func.count(VisitorProfile.id)).where(
+        operations_session_scope(VisitorProfile.session_id, settings.admin_demo_mode)
+    ))
     return [
         AnalyticsItem(label="知识条目数", value=await KnowledgeRepository(session).count()),
         AnalyticsItem(label="知识切块数", value=await KnowledgeChunkRepository(session).count()),
         AnalyticsItem(label="FAQ条目数", value=await FAQRepository(session).count()),
         AnalyticsItem(label="路线模板数", value=await RouteRepository(session).count()),
-        AnalyticsItem(label="问答日志数", value=await ChatLogRepository(session).count()),
-        AnalyticsItem(label="游客画像数", value=await VisitorRepository(session).count()),
+        AnalyticsItem(label="问答日志数", value=log_count),
+        AnalyticsItem(label="游客画像数", value=visitor_count),
         AnalyticsItem(label="行为样本行数", value=behavior_summary.row_count if behavior_summary else 0),
     ]
 

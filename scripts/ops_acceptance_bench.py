@@ -113,6 +113,8 @@ def main() -> None:
         json.dump({'phase': args.phase, 'source_sha': args.sha, 'base': args.base, 'results': results}, out, ensure_ascii=False, indent=2)
         out.write('\n')
     print(json.dumps(results, ensure_ascii=False, indent=2))
+    if any(result['cold']['error'] or result['error_rate'] for result in results):
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

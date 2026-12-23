@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKER = ".ops-demo-directory.json"
 DB = "ops-demo.sqlite3"
 MAGIC = "ops-demo-isolated-sqlite-v1"
-QUESTION = "灵山大佛通高是多少米？"
-ANSWER = "灵山大佛通高88米。"
+QUESTION = "演示咨询台的代号是什么？"
+ANSWER = "在本机演示里，咨询台代号是青松。"
 
 
 def checked_dir(path: Path) -> Path:
@@ -67,7 +67,7 @@ def lock_demo(p: Path, exclusive: bool):
 
 
 def create(path: Path) -> Path:
-    if not path.is_absolute() or path.exists() or path.is_symlink():
+    if not path.is_absolute() or path.exists() or any(part.is_symlink() for part in (path, *path.parents)):
         raise ValueError("init requires a new absolute directory")
     path.mkdir(mode=0o700)
     p = path.resolve(strict=True)
@@ -111,12 +111,23 @@ def environment(p: Path) -> dict[str, str]:
 
 
 def migrate(p: Path, database: Path | None = None) -> None:
-    code = "from app.core.config import get_settings; from app.db.deployment import migrate_database; migrate_database(get_settings())"
+    code = """
+import asyncio
+from app.core.config import get_settings
+from app.db.bootstrap import bootstrap_avatar_configs, bootstrap_quick_topics
+from app.db.deployment import migrate_database
+
+async def seed_defaults():
+    await bootstrap_avatar_configs()
+    await bootstrap_quick_topics()
+
+migrate_database(get_settings())
+asyncio.run(seed_defaults())
+"""
     env = environment(p)
     if database is not None:
         env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database}"
     subprocess.run([sys.executable, "-c", code], cwd=p, env=env, check=True)
-
 
 def populate(p: Path, day: date, scale: str, database: Path | None = None) -> None:
     data = build_dataset(day, scale)
@@ -146,8 +157,9 @@ def populate(p: Path, day: date, scale: str, database: Path | None = None) -> No
         conn.executemany("""INSERT INTO knowledge_blind_spots (normalized_query, raw_query_samples_json,
                          hit_count, status, category, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'unknown', ?, ?)""",
                          [(b["normalized_query"], json.dumps([b["normalized_query"]], ensure_ascii=False), b["hit_count"], b["status"], b["first_seen_at"], b["last_seen_at"]) for b in data["blind_spots"]])
-        conn.execute("INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at) VALUES (?, 'demo', ?, ?, '[]', ?, ?)",
-                     ("ops-demo-baseline-faq", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False), ANSWER, timestamp, timestamp))
+        conn.execute("INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at) VALUES (?, 'demo', ?, ?, ?, ?, ?)",
+                     ("ops-demo-baseline-faq", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False),
+                      ANSWER, json.dumps(["本机演示咨询台（合成资料）"], ensure_ascii=False), timestamp, timestamp))
     print(json.dumps({"database": str(p / DB), "seed_date": day.isoformat(), "scale": scale,
                       "counts": {k: len(data[k]) for k in ("chats", "visitors", "feedback", "blind_spots")}}, ensure_ascii=False))
 
@@ -201,10 +213,12 @@ def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path
                     "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
         password = secrets.token_urlsafe(18)
         env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))
-        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(api_port)], cwd=p, env=env))
+        # Children keep the same lock alive even if the supervisor is killed.
+        lock_fds = (guard.fileno(),)
+        processes.append(subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(api_port)], cwd=p, env=env, pass_fds=lock_fds))
         for app, port in (("tourist", tourist_port), ("admin", admin_port)):
             app_env = dict(env, OPS_DEMO_APP=app, OPS_DEMO_SITE_PORT=str(port))
-            processes.append(subprocess.Popen([str(vite), "--config", str(ROOT / "scripts/ops_demo_vite.mjs")], cwd=p, env=app_env))
+            processes.append(subprocess.Popen([str(vite), "--config", str(ROOT / "scripts/ops_demo_vite.mjs")], cwd=p, env=app_env, pass_fds=lock_fds))
         print(f"SQLite demo: {p / DB}; API http://127.0.0.1:{api_port}; tourist http://127.0.0.1:{tourist_port}; admin http://127.0.0.1:{admin_port}\nTemporary local admin password: {password}", flush=True)
         while all(proc.poll() is None for proc in processes):
             time.sleep(0.5)

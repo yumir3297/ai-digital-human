@@ -7,5 +7,5 @@
   {"name":"questions-filtered", "path":"/api/insights/operations/questions?range=month&path=rag_insufficient&rating=negative&limit=25", "auth":true},
   {"name":"question-detail", "path":"/api/insights/operations/questions/1", "auth":true},
   {"name":"index-status", "path":"/api/admin/knowledge-index-status", "auth":true},
-  {"name":"visitor-faq-stream", "method":"POST", "path":"/api/chat/stream", "body":{"query":"灵山大佛通高是多少米？","session_id":"ops-acceptance-synthetic","input_mode":"text","text_only":true}, "contains":"faq_exact"}
+  {"name":"visitor-faq-stream", "method":"POST", "path":"/api/chat/stream", "body":{"query":"演示咨询台的代号是什么？","session_id":"ops-acceptance-check","input_mode":"text","text_only":true}, "contains":"\"hit_level\": \"faq_exact\""}
 ]

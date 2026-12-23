@@ -7,7 +7,8 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import require_admin_token
-from app.core.deps import get_db_session
+from app.core.config import Settings
+from app.core.deps import get_app_settings, get_db_session
 from app.core.exceptions import AppError
 from app.schemas.dynamic_evolution import (
     EvolutionCandidateRead,
@@ -23,6 +24,11 @@ from app.services.evolution.service import DynamicEvolutionService
 
 
 router = APIRouter(dependencies=[Depends(require_admin_token)])
+
+
+def require_research_write_access(settings: Settings = Depends(get_app_settings)) -> None:
+    if settings.admin_demo_mode:
+        raise AppError("本机运营演示仅提供研究数据只读预览。", error_code="research_read_only", status_code=409)
 
 
 def _load(raw: str | None, fallback: Any) -> Any:
@@ -149,7 +155,8 @@ async def list_evolution_samples(
     return [_sample_read(sample) for sample in samples]
 
 
-@router.post("/candidates/generate", response_model=list[EvolutionCandidateRead], status_code=status.HTTP_201_CREATED)
+@router.post("/candidates/generate", response_model=list[EvolutionCandidateRead], status_code=status.HTTP_201_CREATED,
+             dependencies=[Depends(require_research_write_access)])
 async def generate_evolution_candidates(
     payload: EvolutionGenerateRequest,
     session: AsyncSession = Depends(get_db_session),
@@ -168,7 +175,8 @@ async def list_evolution_candidates(
     return [_candidate_read(candidate) for candidate in candidates]
 
 
-@router.post("/candidates/{candidate_id}/evaluate", response_model=EvolutionEvaluationRead)
+@router.post("/candidates/{candidate_id}/evaluate", response_model=EvolutionEvaluationRead,
+             dependencies=[Depends(require_research_write_access)])
 async def evaluate_evolution_candidate(
     candidate_id: str,
     session: AsyncSession = Depends(get_db_session),

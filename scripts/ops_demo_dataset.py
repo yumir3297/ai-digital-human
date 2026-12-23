@@ -14,11 +14,11 @@ from zoneinfo import ZoneInfo
 
 SCENARIOS = (
     ("灵山大佛有多高？", "灵山大佛通高88米。", "cache", "neutral"),
+    ("请问灵山大佛高度是多少？", "灵山大佛通高88米。", "faq_exact", "neutral"),
+    ("九龙灌浴的看点是什么？", "九龙灌浴以佛诞典故为叙事核心。", "faq_fuzzy", "positive"),
     ("九龙灌浴有什么寓意？", "九龙灌浴以佛诞典故为叙事核心。", "rag", "positive"),
     ("梵宫有什么看点？", "可以从建筑空间和佛教艺术陈设欣赏梵宫。", "rag", "positive"),
     ("带老人怎么安排游览？", "建议减少往返和台阶，先向游客中心确认当天无障碍信息。", "rag", "anxious"),
-    ("今天有什么临时活动？", "临时活动请以景区当日公告为准。", "miss", "neutral"),
-    ("停车场还有空位吗？", "我没有实时余位信息，请按现场指引停车。", "miss", "confused"),
 )
 
 SHANGHAI = ZoneInfo("Asia/Shanghai")
@@ -56,14 +56,15 @@ def build_dataset(day: date, scale: str = "full") -> dict:
             current = first + timedelta(days=rng.randrange(30))
             if current.weekday() >= 5 or rng.random() < 0.65:
                 break
-        # Today ends at 06:59 local time: stable on repeat, and not a future
-        # forecast for an ordinary morning demonstration.
-        hour = rng.choice((5, 6)) if current == day else rng.choices((8, 10, 12, 14, 16, 19), (4, 9, 6, 10, 7, 2))[0]
-        when = datetime.combine(current, datetime.min.time()) + timedelta(
-            hours=hour,
-            minutes=rng.randrange(60), seconds=rng.randrange(60),
-        )
-        query, answer, hit, emotion = rng.choice(SCENARIOS[:4])
+        # Give the seed day a deterministic timestamp that is visible even
+        # immediately after local midnight. Earlier days show a busier daytime.
+        when = datetime.combine(current, datetime.min.time())
+        if current != day:
+            hour = rng.choices((8, 10, 12, 14, 16, 19), (4, 9, 6, 10, 7, 2))[0]
+            when += timedelta(
+                hours=hour, minutes=rng.randrange(60), seconds=rng.randrange(60),
+            )
+        query, answer, hit, emotion = rng.choice(SCENARIOS)
         if i < blind_count * 3:
             query = blind_queries[i % blind_count]
             answer = "目前没有可靠的实时资料，请以景区当日公告和现场咨询为准。"
@@ -72,7 +73,7 @@ def build_dataset(day: date, scale: str = "full") -> dict:
         sources = [] if hit == "rag_insufficient" else [{"title": "合成演示资料：" + ("灵山大佛" if "大佛" in query else "景区游览说明"), "source": "synthetic-demo", "snippet": answer, "synthetic": True}]
         chats.append({"id": i + 1, "session_id": session_id, "raw_query": query,
                       "normalized_query": query, "answer": answer, "hit_level": hit,
-                      "sources": sources, "latency_ms": rng.randint(80, 420) if hit == "cache" else rng.randint(450, 2400),
+                       "sources": sources, "latency_ms": rng.randint(80, 420) if hit in {"cache", "faq_exact", "faq_fuzzy"} else rng.randint(450, 2400),
                       "fused_emotion": emotion, "created_at": created})
         if hit == "rag_insufficient":
             blind_logs[query].append(created)

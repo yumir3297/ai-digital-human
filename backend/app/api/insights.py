@@ -28,7 +28,7 @@ from app.schemas.insights import (
 )
 from app.services.experience_report import ExperienceReportService
 from app.services.insights import build_emotion_insights
-from app.services.operations import OperationsReport, synthetic_session
+from app.services.operations import OperationsReport, operations_session_scope, synthetic_session
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +111,13 @@ def _hit_level_label(level: str | None) -> str:
 
 
 @router.get("/spot-attention", response_model=list[SpotAttentionItem])
-async def get_spot_attention(_: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session)) -> list[SpotAttentionItem]:
-    logs = (await db.execute(select(ChatLog.sources))).scalars().all()
+async def get_spot_attention(
+    _: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> list[SpotAttentionItem]:
+    logs = (await db.execute(select(ChatLog.sources).where(
+        operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
+    ))).scalars().all()
 
     spot_counts: Counter[str] = Counter()
     for sources in logs:
@@ -127,9 +132,13 @@ async def get_spot_attention(_: None = Depends(require_admin_token), db: AsyncSe
 
 
 @router.get("/visitor-groups", response_model=VisitorGroups)
-async def get_visitor_groups(_: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session)) -> VisitorGroups:
+async def get_visitor_groups(
+    _: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> VisitorGroups:
     profiles = (await db.execute(
         select(VisitorProfile.audience_type, VisitorProfile.preference_tags)
+        .where(operations_session_scope(VisitorProfile.session_id, settings.admin_demo_mode))
     )).all()
 
     audience_counts: Counter[str] = Counter()
@@ -184,8 +193,11 @@ async def get_blind_spot_top(_: None = Depends(require_admin_token), db: AsyncSe
 async def get_emotion_summary(
     _: None = Depends(require_admin_token),
     db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
 ) -> EmotionInsights:
-    logs = (await db.execute(select(ChatLog).order_by(ChatLog.created_at.desc(), ChatLog.id.desc()))).scalars().all()
+    logs = (await db.execute(select(ChatLog).where(
+        operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
+    ).order_by(ChatLog.created_at.desc(), ChatLog.id.desc()))).scalars().all()
     return build_emotion_insights(list(logs))
 
 

@@ -397,10 +397,17 @@ const entries = ref([]);
 const route = useRoute();
 const router = useRouter();
 const handoffNotice = ref("");
-const openedFromBlindSpot = ref(false);
+const handoffQuery = computed(() => {
+  const source = route.query.from;
+  if (!["blind-spots", "dashboard", "analytics", "experience-report"].includes(source)) return "";
+  return typeof route.query.q === "string" ? route.query.q.trim().slice(0, 500) : "";
+});
 const returnLocation = computed(() => {
+  const routes = { dashboard: "/admin/dashboard", analytics: "/admin/analytics", "experience-report": "/admin/experience-report" };
+  const direct = Object.hasOwn(routes, route.query.from) ? routes[route.query.from] : "";
   const path = String(route.query.returnTo || "");
-  return ["/admin/dashboard", "/admin/analytics", "/admin/experience-report"].includes(path) ? path : "";
+  if (direct || Object.values(routes).includes(path)) return direct || path;
+  return route.query.from === "blind-spots" ? "/admin/blind-spots" : "";
 });
 const loading = ref(false);
 const error = ref("");
@@ -644,7 +651,9 @@ function formatNumber(value) {
 }
 
 function returnToSource() {
-  router.push({ path: returnLocation.value, query: { range: String(route.query.range || "") || undefined, path: String(route.query.path || "") || undefined, rating: String(route.query.rating || "") || undefined, logId: String(route.query.logId || "") || undefined } });
+  const { range, path, rating, logId, spotId, q } = route.query;
+  const query = returnLocation.value === "/admin/blind-spots" ? { spotId, q } : { range, path, rating, logId };
+  router.push({ path: returnLocation.value, query });
 }
 
 function formatUpdatedAt() {
@@ -689,15 +698,6 @@ async function loadEntries() {
   try {
     const data = await fetchKnowledgeList();
     entries.value = Array.isArray(data) ? data : [];
-    const query = String(route.query.q || "").trim();
-    if (query) {
-      searchQuery.value = query;
-      handoffNotice.value = `盲区知识补录上下文：${query}${route.query.spotId ? `（盲区 ${route.query.spotId}）` : ""}。保存后仍是草稿，须人工审核并发布。`;
-      if (route.query.from === "blind-spots" && !openedFromBlindSpot.value) {
-        openedFromBlindSpot.value = true;
-        openDialog();
-      }
-    }
     lastUpdatedAt.value = formatUpdatedAt();
   } catch (e) {
     error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
@@ -761,11 +761,11 @@ function openDialog(row = null) {
   } else {
     currentId.value = null;
     form.value = {
-      title: String(route.query.q || "").trim(),
+      title: handoffQuery.value.slice(0, 200),
       category: "",
       content: "",
       source: "管理员手动录入",
-      aliases: [],
+      aliases: handoffQuery.value ? [handoffQuery.value] : [],
       expected_version: null,
     };
   }
@@ -853,8 +853,10 @@ async function publishRows(rows) {
   if (!items.length) return;
   publishing.value = true;
   try {
+    await ElMessageBox.confirm(`确认已人工核对 ${items.length} 条草稿的内容和来源？发布成功后，游客可检索对应版本。`, "审核后发布", { type: "warning" });
     await publicationWorkflow.publish(items);
   } catch (error) {
+    if (error === "cancel" || error === "close") return;
     if (publicationJob.value?.state === "unknown") {
       ElMessage.warning("发布结果尚未确认。请使用“恢复查询原任务”，不要重新创建发布任务。");
     } else {
@@ -954,6 +956,14 @@ onMounted(async () => {
 });
 
 onUnmounted(() => publicationWorkflow.stop());
+
+watch(handoffQuery, (query) => {
+  handoffNotice.value = query ? `补录问题：${query}。编辑事实和来源，保存草稿，人工审核后发布。发布不等于复验，请在游客端复问并核对出处。` : "";
+  if (query) {
+    searchQuery.value = query;
+    openDialog();
+  }
+}, { immediate: true });
 </script>
 
 <style scoped>

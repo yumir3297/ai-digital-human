@@ -1,7 +1,12 @@
 <template>
   <section class="panel-card admin-panel">
     <h2 class="section-title">知识盲区处理</h2>
-    <p class="section-subtitle">游客提问但当前资料库无法回答的问题，可补充为 FAQ 后自动解决</p>
+    <p class="section-subtitle">FAQ 适合固定短答，保存并刷新后可命中；文档补录需保存草稿、人工核对并发布，再到游客端复问查出处。</p>
+    <div v-if="handoffNotice" class="handoff-actions">
+      <span>{{ handoffNotice }}</span>
+      <el-button v-if="backLocation" text @click="router.push(backLocation)">返回原筛选</el-button>
+      <el-button text @click="clearHandoff">查看全部盲区</el-button>
+    </div>
     <el-button v-if="guideLoopEnabled" @click="showGuideLoop = !showGuideLoop">{{ showGuideLoop ? "返回盲区列表" : "GuideLoop 试验" }}</el-button>
     <GuideLoopPilotPanel v-if="guideLoopEnabled && showGuideLoop" />
     <div v-else>
@@ -11,7 +16,6 @@
         <el-skeleton v-if="loading" :rows="5" animated />
         <el-alert v-else-if="error" type="warning" :title="error" show-icon />
         <template v-else>
-          <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
           <el-empty v-if="!spots.length" description="暂无符合条件的盲区" />
           <el-table v-else :data="pagedSpots" stripe>
             <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
@@ -39,15 +43,16 @@
         </template>
       </el-tab-pane>
 
-      <el-tab-pane label="已解决" name="resolved">
+      <el-tab-pane label="已补录" name="resolved">
         <el-skeleton v-if="loading" :rows="5" animated />
         <el-alert v-else-if="error" type="warning" :title="error" show-icon />
-        <el-empty v-else-if="!spots.length" description="暂无已解决盲区" />
+        <el-empty v-else-if="!spots.length" description="暂无已登记补录的盲区" />
         <el-table v-else :data="pagedSpots" stripe>
           <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
           <el-table-column prop="resolution_type" label="解决方式" width="100" />
           <el-table-column prop="resolved_faq_id" label="FAQ ID" width="200" />
-          <el-table-column prop="resolved_at" label="解决时间" width="180" />
+          <el-table-column prop="resolved_at" label="补录时间" width="180" />
+          <el-table-column label="游客复验" min-width="200"><template #default>复制原问法到游客端，核对回答和来源。</template></el-table-column>
         </el-table>
       </el-tab-pane>
     </el-tabs>
@@ -84,7 +89,7 @@
               {{ alias }}
             </el-tag>
           </div>
-          <div style="color: #64748b; font-size: 12px; margin-top: 4px">提示: 游客原始问法会自动合并</div>
+          <div style="color: #64748b; font-size: 12px; margin-top: 4px">游客原始问法会自动合并。请核对规范问法与补录内容一致。</div>
         </el-form-item>
         <el-form-item label="标准答案" prop="answer">
           <el-input v-model="form.answer" type="textarea" :rows="5" placeholder="请输入标准答案" />
@@ -101,7 +106,7 @@
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitResolve" :loading="submitting">提交</el-button>
+        <el-button type="primary" @click="submitResolve" :loading="submitting">核对后保存 FAQ</el-button>
       </template>
     </el-dialog>
     </div>
@@ -128,6 +133,16 @@ const currentPage = ref(1);
 const handoffNotice = ref("");
 const pageSize = 15;
 let loadGeneration = 0;
+const backLocation = computed(() => {
+  const source = allowedSource(route.query.from);
+  if (!source) return null;
+  const { range, path, rating, logId } = route.query;
+  return { path: source.path, query: { range, path, rating, logId } };
+});
+
+function clearHandoff() {
+  router.replace({ name: "blind-spots", query: {} });
+}
 
 const pagedSpots = computed(() => {
   const start = (currentPage.value - 1) * pageSize;
@@ -161,14 +176,18 @@ async function loadSpots() {
   error.value = "";
   currentPage.value = 1;
   try {
-    const spotId = Number(route.query.spotId);
+    const parsedId = Number(route.query.spotId);
+    const spotId = Number.isSafeInteger(parsedId) && parsedId > 0 ? parsedId : undefined;
     const query = String(route.query.q || "").trim();
     const source = allowedSource(route.query.from);
     const exact = Boolean(spotId || query);
     const loaded = await fetchBlindSpots(activeTab.value, 50, exact ? { spotId: spotId || undefined, normalizedQuery: query || undefined } : {});
     if (generation !== loadGeneration) return;
+    if (exact && loaded.length && loaded[0].status !== activeTab.value) {
+      activeTab.value = loaded[0].status;
+    }
     spots.value = loaded;
-    handoffNotice.value = source ? `已从${source.label}定位：${query || "所选盲区"}${route.query.logId ? `（记录 ${route.query.logId}）` : ""}` : "";
+    handoffNotice.value = exact ? `${source ? `已从${source.label}定位` : "定位盲区"}：${query || loaded[0]?.normalized_query || "所选盲区"}${route.query.logId ? `（记录 ${route.query.logId}）` : ""}` : "";
   } catch (e) {
     if (generation === loadGeneration) error.value = `加载失败: ${e?.response?.data?.detail || e.message}`;
   } finally {
@@ -177,7 +196,8 @@ async function loadSpots() {
 }
 
 function allowedSource(value) {
-  return ({ dashboard: { label: "管理总览", path: "/admin/dashboard" }, analytics: { label: "问答分析", path: "/admin/analytics" }, "experience-report": { label: "游客反馈", path: "/admin/experience-report" } })[String(value || "")] || null;
+  const sources = { dashboard: { label: "管理总览", path: "/admin/dashboard" }, analytics: { label: "问答分析", path: "/admin/analytics" }, "experience-report": { label: "游客反馈", path: "/admin/experience-report" } };
+  return typeof value === "string" && Object.hasOwn(sources, value) ? sources[value] : null;
 }
 
 function openKnowledge(spot) {
@@ -196,7 +216,7 @@ function openResolveDialog(spot) {
   form.value = {
     faq_id: `faq_admin_${normalized}_${timestamp}`,
     category: "实用信息",
-    aliases: [],
+    aliases: [spot.normalized_query],
     answer: "",
     sources: [],
   };
@@ -232,7 +252,7 @@ async function submitResolve() {
     submitting.value = true;
     try {
       const res = await resolveBlindSpotWithFAQ(currentSpot.value.id, form.value);
-      ElMessage.success(`已补充 FAQ，索引刷新耗时 ${res.faq_reload_ms.toFixed(1)}ms，共 ${res.faq_index_count} 条`);
+      ElMessage.success(`FAQ 已保存并刷新（${res.faq_index_count} 条）。请到游客端复问核对回答和出处。`);
       dialogVisible.value = false;
       loadSpots();
     } catch (e) {
@@ -264,4 +284,5 @@ onUnmounted(() => { loadGeneration += 1; });
   justify-content: center;
   margin-top: 20px;
 }
+.handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; background: var(--admin-selected); padding: 8px 12px; border-radius: 6px; margin: 12px 0; }
 </style>

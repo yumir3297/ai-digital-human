@@ -69,6 +69,10 @@ def _synthetic_session_sql(column):
     return or_(*(func.substr(column, 1, len(prefix)) == prefix for prefix in SYNTHETIC_PREFIXES))
 
 
+def operations_session_scope(column, demo: bool):
+    return True if demo else ~_synthetic_session_sql(column)
+
+
 def _utc_value(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
@@ -85,7 +89,7 @@ class OperationsReport:
         self.sqlite = session.get_bind().dialect.name == "sqlite"
 
     def _scope(self, window: ReportWindow | None = None):
-        clauses = [] if self.demo else [~_synthetic_session_sql(ChatLog.session_id)]
+        clauses = [operations_session_scope(ChatLog.session_id, self.demo)]
         if window:
             start = window.start.astimezone(UTC)
             end = window.end.astimezone(UTC)
