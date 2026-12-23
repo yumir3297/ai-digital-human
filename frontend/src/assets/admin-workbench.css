@@ -68,6 +68,7 @@
 .admin-layout .sidebar-back-link { border: 0; border-radius: 5px; color: var(--admin-muted); font-size: 12px; }
 .admin-layout .sidebar-back-link:hover { background: #f0f2f0; color: var(--admin-accent); }
 .admin-layout .admin-main { padding: 24px 28px; background: var(--admin-paper); }
+.admin-layout .legacy-scope { color: var(--admin-muted); font-size: 13px; margin: 4px 0; }
 
 /* Flatten repeated legacy card chrome while preserving functional grouping. */
 .admin-layout :is(.dashboard-layout, .knowledge-layout, .analytics-layout, .avatar-admin-layout) {

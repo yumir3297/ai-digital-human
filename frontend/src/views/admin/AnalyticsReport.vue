@@ -1,13 +1,13 @@
 <template>
   <section class="analytics-layout">
-    <OperationsInsights />
     <header class="panel-card analytics-hero">
       <div class="hero-copy">
         <h2>问答分析</h2>
+        <p>按回答路径和评价筛查问答，核对服务记录与知识来源。</p>
       </div>
       <div class="hero-actions">
         <span v-if="lastUpdatedAt" class="updated-at">更新于 {{ lastUpdatedAt }}</span>
-        <el-button :loading="loading.page" @click="loadAnalytics">刷新数据</el-button>
+        <el-button :loading="loading.page" @click="loadAnalytics">刷新历史统计</el-button>
       </div>
     </header>
 
@@ -22,6 +22,10 @@
         <el-button link type="primary" @click="loadAnalytics">重新加载</el-button>
       </template>
     </el-alert>
+
+    <OperationsInsights />
+
+    <p class="legacy-scope">以下为当前库的历史统计与固定近 30 日快照，不随上方时间筛选变化。</p>
 
     <div class="summary-grid">
       <article
@@ -115,8 +119,8 @@
       <article class="panel-card chart-card">
         <div class="card-heading">
           <div>
-            <h3>景点关注度排名</h3>
-            <p>基于历史问答来源统计，帮助判断游客最关注的景点内容。</p>
+            <h3>回答来源提及排名</h3>
+            <p>统计历史回答中的来源标题。提及次数不能推断景点客流。</p>
           </div>
           <span class="card-total">{{ formatNumber(spotAttentionTotal, available.spot) }} 次</span>
         </div>
@@ -131,7 +135,7 @@
             <h3>游客群体构成</h3>
             <p>来自游客画像与偏好标签，用于判断讲解内容和服务重点。</p>
           </div>
-          <span class="card-total">{{ formatNumber(visitorAudienceTotal, available.visitors) }} 人</span>
+          <span class="card-total">{{ formatNumber(visitorAudienceTotal, available.visitors) }} 份画像</span>
         </div>
         <el-skeleton v-if="loading.visitorChart" :rows="6" animated />
         <el-empty v-else-if="!visitorAudience.length" class="chart-empty" :description="available.visitors ? '暂无游客画像数据' : '游客画像数据暂不可用'" />
@@ -156,7 +160,7 @@
         <div class="card-heading">
           <div>
             <h3>近 30 天问答量趋势</h3>
-            <p>直接读取真实问答日志，用于展示近阶段服务热度与波峰变化。</p>
+            <p>固定近 30 个北京时间自然日，与上方所选范围独立。</p>
           </div>
           <span class="card-total">{{ formatNumber(trendTotal, available.trend) }} 次</span>
         </div>

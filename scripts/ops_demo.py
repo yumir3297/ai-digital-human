@@ -197,6 +197,7 @@ def serve(p: Path, api_port: int, tourist_port: int, admin_port: int, vite: Path
         env = environment(p)
         env.update({"OPS_DEMO_DIR": str(p), "OPS_DEMO_API_PORT": str(api_port),
                     "OPS_DEMO_CACHE_DIR": str(Path(env["XDG_CACHE_HOME"]) / "vite"),
+                    "VITE_TOURIST_APP_URL": f"http://127.0.0.1:{tourist_port}",
                     "CORS_ORIGINS": f"http://127.0.0.1:{tourist_port},http://127.0.0.1:{admin_port}"})
         password = secrets.token_urlsafe(18)
         env.update(ADMIN_PASSWORD=password, ADMIN_TOKEN_SECRET=secrets.token_urlsafe(32))

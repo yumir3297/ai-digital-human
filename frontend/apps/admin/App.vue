@@ -22,18 +22,54 @@
         </a>
       </footer>
     </aside>
-    <main class="admin-main" id="admin-main"><RouterView /></main>
+    <main class="admin-main" id="admin-main">
+      <div v-if="!isLogin" class="operations-context" :data-status="environmentStatus">
+        <strong>{{ environmentLabel }}</strong>
+        <span v-if="environmentStatus === 'demo'">历史合成样本与本机实测分开标记；资料以景区正式公告为准。</span>
+        <span v-else-if="environmentStatus === 'real'">当前运营数据库 · 业务日期按北京时间</span>
+        <button v-else-if="environmentStatus === 'unavailable'" type="button" @click="loadEnvironment">重新检查</button>
+      </div>
+      <RouterView />
+    </main>
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts, Search } from "@element-plus/icons-vue";
 import { touristAppUrl } from "../../src/utils/appLinks.js";
+import { fetchOperationsHealth } from "../../src/api/adminInsights.js";
 
 const route = useRoute();
 const isLogin = computed(() => route.path === "/admin/login");
+const environmentStatus = ref("loading");
+const environmentLabel = computed(() => ({
+  loading: "正在检查运营数据来源…",
+  demo: "独立演示环境",
+  real: "运营环境",
+  unavailable: "运营数据来源暂不可用",
+})[environmentStatus.value]);
+let environmentRequest = 0;
+
+async function loadEnvironment() {
+  const request = ++environmentRequest;
+  environmentStatus.value = "loading";
+  if (isLogin.value) return;
+  try {
+    const result = await fetchOperationsHealth();
+    if (request !== environmentRequest) return;
+    if (result.status === "ok" && typeof result.demo_mode === "boolean") {
+      environmentStatus.value = result.demo_mode ? "demo" : "real";
+    } else {
+      environmentStatus.value = "unavailable";
+    }
+  } catch {
+    if (request === environmentRequest) environmentStatus.value = "unavailable";
+  }
+}
+
+watch(isLogin, loadEnvironment, { immediate: true });
 const adminLinkGroups = [
   { label: "工作台", items: [{ path: "/admin/dashboard", label: "总览", icon: DataLine }] },
   { label: "内容运营", items: [
@@ -61,6 +97,23 @@ const adminLinkGroups = [
 .sidebar-back-link { display: flex; gap: 8px; padding: 9px 10px; }
 .admin-main { flex: 1; min-width: 0; overflow: auto; }
 .login-layout .admin-main { padding: 0; }
+.operations-context {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  max-width: 1440px;
+  margin: 0 auto 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-line);
+  border-radius: 8px;
+  background: var(--admin-surface);
+  color: #4b5e50;
+  font-size: 12px;
+}
+.operations-context[data-status="demo"] { background: #f1f7f2; border-color: #cbded0; }
+.operations-context[data-status="unavailable"] { color: #815019; border-color: #e7d4bd; }
+.operations-context button { color: inherit; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
 @media (max-width: 900px) {
   .admin-layout { flex-direction: column; }
   .admin-sidebar { flex: 0 0 auto; height: auto; }

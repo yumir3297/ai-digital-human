@@ -1,6 +1,8 @@
 <template>
   <section class="experience-layout">
-    <header><h1>游客感受度报告</h1><p>基于问答日志与游客主动反馈，查看满意度及待优化服务。</p></header>
+    <header class="experience-hero">
+      <div><h1>游客反馈</h1><p>按原问答发生日期归属评价。满意度只使用有效评价，覆盖率反映收到评价的问答比例。</p></div>
+    </header>
     <OperationsInsights />
   </section>
 </template>
@@ -8,5 +10,6 @@
 import OperationsInsights from "../../components/admin/OperationsInsights.vue";
 </script>
 <style scoped>
-.experience-layout{display:grid;gap:12px;max-width:1280px;margin:0 auto;color:#241d16}.experience-layout>header{padding:20px;background:linear-gradient(130deg,#241d16,#3a3028);color:#fff7eb}.experience-layout h1{margin:0 0 8px}.experience-layout p{margin:0;color:#e3d9cc}
+.experience-layout { display: grid; gap: 14px; max-width: 1440px; margin: 0 auto; }
+.experience-hero h1, .experience-hero p { margin: 0; }
 </style>

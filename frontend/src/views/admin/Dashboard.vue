@@ -1,10 +1,9 @@
 <template>
   <section class="dashboard-layout">
-    <OperationsInsights />
     <header class="dashboard-hero">
       <div>
         <h1>管理总览</h1>
-        <p>景区 AI 数字人智慧导览系统运行状态一览，实时监控知识资产、问答日志与游客画像核心指标。</p>
+        <p>先看服务趋势和待处理问题，再追溯实际问答、引用和游客评价。</p>
       </div>
       <div class="hero-status">
         <span class="system-badge">{{ healthText }}</span>
@@ -17,6 +16,8 @@
     <el-alert v-if="errorMessage" type="warning" :title="errorMessage" :closable="false" show-icon>
       <template #default><el-button link type="primary" @click="loadDashboard">重新加载</el-button></template>
     </el-alert>
+
+    <OperationsInsights />
 
     <section class="stat-grid" v-loading="loading" aria-label="核心运营指标">
       <article v-for="card in topCards" :key="card.key" class="stat-card" :style="{ '--accent': card.accent, '--accent-soft': card.soft }">
@@ -36,7 +37,7 @@
       <div class="rag-health">
         <div class="rag-copy"><div><strong>{{ indexText }}</strong><span>{{ formatNumber(overview.knowledge_count) }} 条知识 · {{ formatNumber(overview.chunk_count) }} 向量块</span></div></div>
         <div class="rag-actions">
-          <button type="button" class="outline-action" :disabled="actionLoading" @click="handleSync">{{ actionLoading === "sync" ? "同步中…" : "同步景区数据" }}</button>
+          <button v-if="demoMode === false" type="button" class="outline-action" :disabled="actionLoading" @click="handleSync">{{ actionLoading === "sync" ? "同步中…" : "同步景区数据" }}</button>
           <button type="button" class="primary-action" :disabled="actionLoading" @click="handleRebuild">{{ actionLoading === "rebuild" ? "构建中…" : "构建向量索引" }}</button>
         </div>
       </div>
@@ -52,11 +53,6 @@
         <div class="section-heading"><h2>知识资产构成</h2><p>景区导览知识库按内容类型分布统计</p></div>
         <div v-if="assetTotal > 0" ref="pieChartRef" class="chart-box" aria-label="知识资产构成环形图" />
         <el-empty v-else class="chart-empty" description="暂无知识资产数据" />
-      </article>
-      <article class="chart-card">
-        <div class="section-heading"><h2>问答趋势</h2><p>近 7 日游客 AI 问答交互量趋势</p></div>
-        <el-empty v-if="trendEmpty" class="chart-empty" description="暂无趋势数据，请先积累问答日志" />
-        <div v-else ref="barChartRef" class="chart-box" aria-label="近七天问答量趋势柱状图" />
       </article>
     </section>
 
@@ -78,34 +74,26 @@ import OperationsInsights from "../../components/admin/OperationsInsights.vue";
 import { fetchOperationsHealth, fetchKnowledgeIndexStatus } from "../../api/adminInsights.js";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import { ChatDotRound, Collection, Tickets, UserFilled } from "@element-plus/icons-vue";
-import { BarChart, PieChart } from "echarts/charts";
+import { PieChart } from "echarts/charts";
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { fetchQATrend } from "../../api/adminInsights.js";
 import { rebuildVectorIndex, syncOfficialData } from "../../api/admin";
 import { useAdminStore } from "../../stores/admin";
 
-use([AriaComponent, BarChart, CanvasRenderer, GridComponent, LegendComponent, PieChart, TooltipComponent]);
+use([AriaComponent, CanvasRenderer, GridComponent, LegendComponent, PieChart, TooltipComponent]);
 
 const adminStore = useAdminStore();
 const pieChartRef = ref(null);
-const barChartRef = ref(null);
 const loading = ref(false);
 const actionLoading = ref("");
 const errorMessage = ref("");
 const lastUpdatedAt = ref("");
 const healthText = ref("运营服务状态未知");
 const indexText = ref("索引状态未知");
-const trendDays = ref([]);
-const trendValues = ref([]);
-const trendEmpty = computed(() => {
-  if (!trendDays.value.length) return true;
-  return trendValues.value.every((v) => v === 0);
-});
+const demoMode = ref(null);
 const numberFormatter = new Intl.NumberFormat("zh-CN");
 let pieChart = null;
-let barChart = null;
 let resizeObserver = null;
 
 const overview = computed(() => adminStore.overview || {});
@@ -142,19 +130,7 @@ function renderPieChart() {
     series: [{ name: "知识资产", type: "pie", radius: ["55%", "79%"], center: ["50%", "43%"], itemStyle: { borderColor: "#fffaf2", borderWidth: 3 }, label: { show: false }, data: pieData.value }],
   }, true);
 }
-function renderBarChart() {
-  if (!barChartRef.value || trendEmpty.value) { barChart?.dispose(); barChart = null; return; }
-  barChart ||= init(barChartRef.value);
-  barChart.setOption({
-    animationDuration: 700,
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: (value) => `${formatNumber(value)} 次` },
-    grid: { top: 18, right: 12, bottom: 34, left: 40 },
-    xAxis: { type: "category", data: trendDays.value, axisTick: { show: false }, axisLine: { lineStyle: { color: "#8c8174" } }, axisLabel: { color: "#675a4e", fontSize: 11 } },
-    yAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: "#e8dfd2" } }, axisLabel: { color: "#675a4e", fontSize: 11 } },
-    series: [{ name: "问答量", type: "bar", data: trendValues.value, barMaxWidth: 38, itemStyle: { color: "#241d16", borderRadius: [8, 8, 0, 0] } }],
-  }, true);
-}
-async function renderCharts() { await nextTick(); renderPieChart(); renderBarChart(); }
+async function renderCharts() { await nextTick(); renderPieChart(); }
 async function loadDashboard() {
   if (loading.value) return;
   loading.value = true; errorMessage.value = "";
@@ -162,16 +138,15 @@ async function loadDashboard() {
   indexText.value = "索引状态检查中";
   const [healthResult, indexResult] = await Promise.allSettled([fetchOperationsHealth(), fetchKnowledgeIndexStatus()]);
   healthText.value = healthResult.status === "fulfilled" && healthResult.value?.status === "ok" ? "运营服务正常" : "运营服务状态不可用";
-  indexText.value = indexResult.status !== "fulfilled" ? "索引状态不可用" : indexResult.value?.current === true ? "索引已更新" : indexResult.value?.current === false ? "索引需要更新" : "索引状态未知";
+  demoMode.value = healthResult.status === "fulfilled" ? healthResult.value.demo_mode : null;
+  if (indexResult.status !== "fulfilled") {
+    indexText.value = "索引状态不可用";
+  } else {
+    const index = indexResult.value;
+    indexText.value = index.current ? "索引正常" : index.indexed_generation !== index.knowledge_generation ? "索引待更新" : "索引未通过校验";
+  }
   try {
     await adminStore.loadDashboard();
-    const trendData = await fetchQATrend();
-    const recentTrend = Array.isArray(trendData?.daily_trend) ? trendData.daily_trend.slice(-7) : [];
-    trendDays.value = recentTrend.map((item) => {
-      const date = new Date(item.date);
-      return Number.isNaN(date.getTime()) ? item.date : new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" }).format(date);
-    });
-    trendValues.value = recentTrend.map((item) => Number(item.count) || 0);
     lastUpdatedAt.value = formatUpdatedAt();
     await renderCharts();
   } catch (error) { errorMessage.value = `数据加载失败：${error?.response?.data?.detail || error.message || "请检查后端服务"}`; }
@@ -186,15 +161,14 @@ async function runRagAction(type, action) {
 }
 function handleSync() { return runRagAction("sync", syncOfficialData); }
 function handleRebuild() { return runRagAction("rebuild", rebuildVectorIndex); }
-function handleResize() { pieChart?.resize(); barChart?.resize(); }
+function handleResize() { pieChart?.resize(); }
 function observeCharts() {
   if (typeof ResizeObserver === "undefined") { window.addEventListener("resize", handleResize); return; }
   resizeObserver = new ResizeObserver(handleResize);
   if (pieChartRef.value) resizeObserver.observe(pieChartRef.value);
-  if (barChartRef.value) resizeObserver.observe(barChartRef.value);
 }
 onMounted(async () => { await loadDashboard(); await nextTick(); observeCharts(); });
-onBeforeUnmount(() => { resizeObserver?.disconnect(); window.removeEventListener("resize", handleResize); pieChart?.dispose(); barChart?.dispose(); pieChart = null; barChart = null; });
+onBeforeUnmount(() => { resizeObserver?.disconnect(); window.removeEventListener("resize", handleResize); pieChart?.dispose(); pieChart = null; });
 </script>
 
 <style scoped>
