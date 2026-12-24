@@ -16,10 +16,11 @@
           </RouterLink>
         </div>
       </nav>
-      <footer v-if="touristAppUrl" class="sidebar-footer">
-        <a class="sidebar-back-link" :href="touristAppUrl" target="_blank" rel="noopener noreferrer">
+      <footer class="sidebar-footer">
+        <a v-if="touristAppUrl" class="sidebar-back-link" :href="touristAppUrl" target="_blank" rel="noopener noreferrer">
           <el-icon><ArrowLeft /></el-icon><span>打开游客端</span>
         </a>
+        <button type="button" class="sidebar-back-link sidebar-logout" @click="logout">退出登录</button>
       </footer>
     </aside>
     <main ref="main" class="admin-main" id="admin-main">
@@ -36,12 +37,15 @@
 
 <script setup>
 import { computed, ref, watch } from "vue";
-import { RouterLink, RouterView, useRoute } from "vue-router";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { DataLine, Document, Warning, Monitor, UserFilled, PictureFilled, ArrowLeft, TrendCharts, Search } from "@element-plus/icons-vue";
 import { touristAppUrl } from "../../src/utils/appLinks.js";
 import { fetchOperationsHealth } from "../../src/api/adminInsights.js";
+import { useAuthStore } from "../../src/stores/auth.js";
 
 const route = useRoute();
+const router = useRouter();
+const auth = useAuthStore();
 const main = ref(null);
 const isLogin = computed(() => route.path === "/admin/login");
 const environmentStatus = ref("loading");
@@ -52,6 +56,11 @@ const environmentLabel = computed(() => ({
   unavailable: "运营数据来源暂不可用",
 })[environmentStatus.value]);
 let environmentRequest = 0;
+
+function logout() {
+  auth.logout();
+  return router.replace("/admin/login");
+}
 
 async function loadEnvironment() {
   const request = ++environmentRequest;
@@ -97,6 +106,7 @@ const adminLinkGroups = [
 .sidebar-nav-link, .sidebar-back-link { align-items: center; text-decoration: none; }
 .sidebar-nav-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .sidebar-back-link { display: flex; gap: 8px; padding: 9px 10px; }
+.sidebar-logout { width: 100%; background: transparent; cursor: pointer; }
 .admin-main { flex: 1; min-width: 0; overflow: auto; }
 .login-layout .admin-main { padding: 0; }
 .operations-context {
@@ -121,7 +131,8 @@ const adminLinkGroups = [
   .admin-sidebar { flex: 0 0 auto; height: auto; }
   .sidebar-nav { flex-direction: row; overflow-x: auto; }
   .sidebar-nav-group { display: contents; }
-  .sidebar-footer { display: none; }
+  .sidebar-footer { flex: none; margin: 0; }
+  .sidebar-footer a { display: none; }
   .admin-main { overflow-x: hidden; }
 }
 </style>

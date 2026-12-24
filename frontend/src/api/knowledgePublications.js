@@ -14,6 +14,11 @@ export async function fetchKnowledgePublication(id) {
   return data;
 }
 
+export async function findKnowledgePublication(key) {
+  const { data } = await http.get(`/knowledge-publications/by-request/${encodeURIComponent(key)}`);
+  return data;
+}
+
 export async function retryKnowledgePublication(id) {
   const { data } = await http.post(`/knowledge-publications/${id}/retry`);
   return data;

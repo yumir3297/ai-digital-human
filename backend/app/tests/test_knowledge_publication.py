@@ -464,6 +464,10 @@ def test_publication_api_creates_and_reads_persistent_job(tmp_path) -> None:
     assert read.status_code == 200
     assert read.json() == job
 
+    lookup = "/api/knowledge-publications/by-request/api-publication"
+    assert client.get(lookup).status_code == 401
+    assert client.get(lookup, headers={"Authorization": f"Bearer {token}"}).json() == job
+
     idempotent = client.post(
         "/api/knowledge-publications/",
         headers={"Authorization": f"Bearer {token}"},

@@ -929,6 +929,12 @@ class KnowledgePublicationService:
             raise NotFoundError("Publication job not found.")
         return job
 
+    async def get_publication_by_request(self, key: str) -> PublicationJob:
+        job = await self._job_by_idempotency_key(key)
+        if job is None:
+            raise NotFoundError("Publication job not found.")
+        return job
+
     async def retry_publication(self, job_id: str) -> PublicationJob:
         job = await self.get_publication(job_id)
         if job.state != "failed":

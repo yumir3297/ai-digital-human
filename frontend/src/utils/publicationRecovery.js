@@ -69,7 +69,11 @@ export function createPublicationRecovery({ storage, createKey, submit }) {
     try { return await inFlight; } finally { inFlight = null; }
   }
 
-  return { begin, getPending, submitPending, clear: () => save(null), isDurable: () => durable };
+  function rememberJob(id) {
+    save({ ...load(), jobId: id });
+  }
+
+  return { begin, getPending, submitPending, rememberJob, clear: () => save(null), isDurable: () => durable };
 }
 
 export function createPublicationWorkflow({
@@ -77,6 +81,7 @@ export function createPublicationWorkflow({
   createKey,
   submit,
   fetch,
+  findByRequest,
   retry,
   onJob = () => {},
   onSuccess = () => {},
@@ -156,9 +161,8 @@ export function createPublicationWorkflow({
       }
       throw error;
     }
-    showJob(created);
-    // A failed lookup does not negate the successful create response. Keep the
-    // persisted job ID so a later GET can recover the publication state.
+    // Replaying a lost POST can already return a terminal job. Confirm its
+    // current state by GET before clearing the saved recovery record.
     return observe(created.id);
   }
 
@@ -187,7 +191,7 @@ export function createPublicationWorkflow({
       }
       showJob({
         state: "unknown",
-        error: "上次发布请求没有收到确认。请恢复查询原任务；不会自动重发。",
+          error: "上次发布请求没有收到确认。请恢复查询原任务；刷新页面不会自动提交。",
       });
       return pending;
     }
@@ -204,6 +208,20 @@ export function createPublicationWorkflow({
     if (!pending) return null;
     if (pending.jobId) return observe(pending.jobId);
     if (!recovery.isDurable()) throw new Error("浏览器会话存储不可用，无法安全恢复发布请求。");
+    if (findByRequest) {
+      let job;
+      try {
+        job = await findByRequest(pending.key);
+      } catch (error) {
+        if (error?.response?.status !== 404) throw error;
+        // No job has been recorded. An explicit recovery can resend the same
+        // request key; a concurrently accepted POST still deduplicates it.
+        return submitPending();
+      }
+      recovery.rememberJob(job.id);
+      showJob(job);
+      return job;
+    }
     return submitPending();
   }
 

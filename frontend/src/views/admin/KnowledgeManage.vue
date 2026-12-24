@@ -390,7 +390,7 @@ import {
   updateKnowledge,
 } from "../../api/knowledge";
 import { rebuildVectorIndex, syncOfficialData, refreshFaq } from "../../api/admin";
-import { createKnowledgePublication, fetchKnowledgePublication, retryKnowledgePublication } from "../../api/knowledgePublications";
+import { createKnowledgePublication, fetchKnowledgePublication, findKnowledgePublication, retryKnowledgePublication } from "../../api/knowledgePublications";
 import { createIdempotencyKey } from "../../utils/idempotencyKey.js";
 import { createPublicationWorkflow } from "../../utils/publicationRecovery.js";
 
@@ -435,6 +435,7 @@ const publicationWorkflow = createPublicationWorkflow({
   createKey: createIdempotencyKey,
   submit: createKnowledgePublication,
   fetch: fetchKnowledgePublication,
+  findByRequest: findKnowledgePublication,
   retry: retryKnowledgePublication,
   onJob: (job) => { publicationJob.value = job; },
   onSuccess: async () => {

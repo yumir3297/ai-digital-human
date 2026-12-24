@@ -297,3 +297,40 @@ test('a status lookup rejection after successful creation preserves the known jo
   assert.equal(lookups, 2);
   assert.equal(visibleJob.state, 'queued');
 });
+
+test('a terminal POST replay keeps the job recoverable if its status lookup fails', async () => {
+  const storage = memoryStorage();
+  const terminal = { id: 'job-10', state: 'succeeded' };
+  let submissions = 0;
+  let lookups = 0;
+  let completions = 0;
+  let visibleJob;
+  const workflow = createPublicationWorkflow({
+    storage,
+    createKey: () => 'request-10',
+    submit: async () => {
+      if (++submissions === 1) throw new Error('lost POST response');
+      return terminal;
+    },
+    fetch: async (id) => {
+      assert.equal(id, terminal.id);
+      if (++lookups === 1) throw new Error('temporary status failure');
+      return terminal;
+    },
+    onJob: (job) => { visibleJob = job; },
+    onSuccess: () => { completions++; },
+  });
+
+  await assert.rejects(workflow.publish([{ entry_id: 10, revision_id: 'rev-10', expected_version: 1 }]));
+  await assert.rejects(workflow.recover(), /temporary status failure/);
+  assert.equal(workflow.getPending().jobId, terminal.id);
+  assert.equal(visibleJob.state, 'unknown');
+  assert.equal(completions, 0);
+
+  await workflow.recover();
+  assert.equal(submissions, 2);
+  assert.equal(lookups, 2);
+  assert.equal(visibleJob.state, 'succeeded');
+  assert.equal(completions, 1);
+  assert.equal(workflow.getPending(), null);
+});

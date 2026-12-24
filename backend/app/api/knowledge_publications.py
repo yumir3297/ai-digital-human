@@ -32,6 +32,15 @@ async def create_publication(
     return _to_read(job)
 
 
+@router.get("/by-request/{key}", response_model=PublicationRead)
+async def get_publication_by_request(
+    key: str,
+    session: AsyncSession = Depends(get_db_session),
+) -> PublicationRead:
+    service = KnowledgePublicationService(session)
+    return _to_read(await service.get_publication_by_request(key))
+
+
 @router.get("/{job_id}", response_model=PublicationRead)
 async def get_publication(
     job_id: str,
