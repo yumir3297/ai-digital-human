@@ -14,7 +14,11 @@ from app.models.knowledge_workspace import (
     DocumentBlock, KnowledgeRevision, RevisionEvidence, SourceDocument, SourceDocumentVersion,
 )
 from app.models.knowledge_workspace import RevisionSubjectLink
-from app.services.knowledge.claim_review import ClaimReviewRequest, record_claim_review, visible_claim_reviews
+from app.core.config import Settings
+from app.services.knowledge.claim_review import (
+    ClaimReviewRequest, _record_claim_review_in_transaction as record_claim_review, visible_claim_reviews,
+)
+from app.services.knowledge.claim_review import record_claim_review as authenticated_claim_review
 from app.services.knowledge.workspace import KnowledgeWorkspaceService
 from app.tests.async_db import open_test_session
 
@@ -203,6 +207,30 @@ def test_discard_unpublished_draft_removes_review_receipts():
                                       confirmed_by_human=True)
             await KnowledgeWorkspaceService(session).discard_draft(71)
             assert await session.get(KnowledgeEntry, 71, populate_existing=True) is None
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(scenario())
+
+
+def test_writer_is_disabled_by_default_and_rejects_unsupported_sqlite():
+    async def scenario():
+        engine, session, entry, _ = await setup()
+        try:
+            entry.draft_revision_id = "rev-old"
+            await session.commit()
+            with pytest.raises(PermissionError):
+                await authenticated_claim_review(session, Settings(), reviewer_id="reviewer-1",
+                                                 reviewer_key="not-provisioned", request=request(),
+                                                 confirmed_by_human=True)
+            secret = "only-a-synthetic-long-secret-for-this-test"
+            credentials = '{"reviewer-1":"' + sha256(secret.encode()).hexdigest() + '"}'
+            settings = Settings(claim_review_reviewer_key_sha256_json=credentials)
+            with pytest.raises(RuntimeError, match="PostgreSQL READ COMMITTED"):
+                await authenticated_claim_review(session, settings, reviewer_id="reviewer-1",
+                                                 reviewer_key=secret, request=request(),
+                                                 confirmed_by_human=True)
+            assert await visible_claim_reviews(session, revision_id="rev-old") == []
         finally:
             await session.close()
             await engine.dispose()

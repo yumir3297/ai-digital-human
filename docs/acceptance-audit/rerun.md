@@ -123,6 +123,16 @@ DATABASE_URL=sqlite:////path/to/private/new-review-check.sqlite \
 
 本地全新离线 SQLite 迁移已通过；审核结论本身仍由获授权审核员负责，接口与生产前门禁尚未接入。详细边界及下一条件见 `claim-review-contract.md`。
 
+内部审核写入的**非冻结合成并发用例**（独立的一次性本地 PostgreSQL 数据库；切勿指向正式库。须先在 `backend/` 中以 `DATABASE_URL=postgresql+psycopg://.../guide_test_...` 执行 `alembic upgrade head`，再回到仓库根目录运行）：
+
+```sh
+GUIDE_TEST_POSTGRES_URL='postgresql+asyncpg://<local-user>@/guide_test_<disposable>?host=/tmp/' \
+ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend \
+ "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_claim_review_writer_postgres.py -q
+```
+
+本次独立本地库 `guide_test_claim_24a1fa08cf` 经全量迁移至 `b4e6c819d250`，执行上述三项场景 **3 passed**。资料、审核人 ID 和密钥均为合成；该结果不是实际人工事实审核，也不改变冻结题统计。
+
 前端来源展示的合成 SSE 回归：在 `frontend/` 安装已有项目依赖后，运行 `node --test tests/chat-stream.test.mjs`（定向）或 `npm test`（前端全部单测）。测试涵盖来源先于成功、错误、未完成或游客停止到达的行为；不是浏览器页面截图或真实生成的事实支持审核。
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。

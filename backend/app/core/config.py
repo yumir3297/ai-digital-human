@@ -217,6 +217,8 @@ class Settings(BaseSettings):
     admin_password: str = Field(default="admin123")
     admin_token_secret: str = Field(default="a5-scenic-admin-secret-key")
     admin_token_ttl_seconds: int = Field(default=8 * 60 * 60, ge=60, le=24 * 60 * 60)
+    # No reviewer is enabled by default. Configure only through a private environment variable.
+    claim_review_reviewer_key_sha256_json: str = Field(default="{}", repr=False)
 
     model_config = SettingsConfigDict(
         env_file=".env",

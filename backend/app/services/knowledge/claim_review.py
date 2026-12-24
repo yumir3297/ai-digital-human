@@ -8,6 +8,7 @@ whether a quote really supports the submitted value or condition.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge import KnowledgeEntry
+from app.core.config import Settings
 from app.models.knowledge_workspace import (
     ClaimReview, DocumentBlock, KnowledgeRevision, RevisionEvidence, RevisionSubjectLink,
     SourceDocumentVersion,
@@ -39,17 +41,13 @@ def _digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-async def record_claim_review(
+async def _record_claim_review_in_transaction(
     session: AsyncSession, *, reviewer_id: str, request: ClaimReviewRequest,
     confirmed_by_human: bool,
 ) -> str:
-    """Persist a draft-only review receipt; never infer approval from a quote.
+    """Internal insert/validation for synthetic tests and the locked writer.
 
-    This is an internal primitive, not an authenticated endpoint. Callers must
-    enforce reviewer identity and entitlement before use. The transaction is
-    committed only after current best-effort provenance checks pass. This
-    experimental API does not guarantee an atomic review snapshot under
-    concurrent publication; do not wire it to a production approval endpoint.
+    This helper does not authenticate or lock. Never expose it as a write route.
     """
     reviewer_id = reviewer_id.strip()
     if not confirmed_by_human or not reviewer_id or len(reviewer_id) > 120:
@@ -103,6 +101,84 @@ async def record_claim_review(
     session.add(receipt)
     await session.commit()
     return receipt.id
+
+
+def _authenticate_reviewer(settings: Settings, reviewer_id: str, reviewer_key: str) -> None:
+    """Separate, explicitly provisioned reviewer credentials; admin token is not enough."""
+    try:
+        credentials = json.loads(settings.claim_review_reviewer_key_sha256_json)
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("invalid claim reviewer credential configuration") from exc
+    if not isinstance(credentials, dict) or any(
+        not isinstance(name, str) or not name.strip() or not isinstance(key, str)
+        or len(key) != 64 or any(char not in "0123456789abcdef" for char in key)
+        for name, key in credentials.items()
+    ):
+        raise RuntimeError("invalid claim reviewer credential configuration")
+    expected = credentials.get(reviewer_id, "0" * 64)
+    # Equal work for missing reviewer; do not reveal whether a name is provisioned.
+    if not reviewer_id or len(reviewer_key) < 32 or reviewer_id not in credentials or not hmac.compare_digest(
+        hashlib.sha256(reviewer_key.encode()).hexdigest(), expected,
+    ):
+        raise PermissionError("claim reviewer authorization failed")
+
+
+async def record_claim_review(
+    session: AsyncSession, settings: Settings, *, reviewer_id: str, reviewer_key: str,
+    request: ClaimReviewRequest, confirmed_by_human: bool,
+) -> str:
+    """Experimental authenticated writer; PostgreSQL READ COMMITTED only.
+
+    Must be called with a clean session and private reviewer credentials, not
+    merely a shared admin token. No HTTP route or production QA consumer exists.
+    The reviewer, not the program, judges whether the complete claim is true.
+    """
+    if session.in_transaction() or session.new or session.dirty or session.deleted:
+        raise RuntimeError("claim review requires a clean session")
+    _authenticate_reviewer(settings, reviewer_id, reviewer_key)
+    if not confirmed_by_human:
+        raise ValueError("explicit human confirmation required")
+    try:
+        connection = await session.connection()
+        if connection.dialect.name != "postgresql" or await connection.get_isolation_level() != "READ COMMITTED":
+            raise RuntimeError("claim review requires PostgreSQL READ COMMITTED")
+        # Find the owner for lock ordering, then re-read it under the lock. The
+        # parent entry lock fences revisions/draft changes while we review.
+        owner_id = await session.scalar(select(KnowledgeRevision.knowledge_entry_id).where(
+            KnowledgeRevision.id == request.revision_id))
+        if owner_id is None:
+            raise ValueError("revision does not exist")
+        entry_ids = sorted({owner_id, request.subject_entry_id})
+        locked_entries = (await session.scalars(select(KnowledgeEntry.id).where(
+            KnowledgeEntry.id.in_(entry_ids)).order_by(KnowledgeEntry.id).with_for_update())).all()
+        if locked_entries != entry_ids:
+            raise ValueError("subject or owner entry does not exist")
+        revision = await session.scalar(select(KnowledgeRevision).where(
+            KnowledgeRevision.id == request.revision_id).with_for_update().execution_options(populate_existing=True))
+        if revision is None or revision.knowledge_entry_id != owner_id:
+            raise ValueError("revision owner changed")
+        if revision.source_document_version_id:
+            await session.execute(select(SourceDocumentVersion.id).where(
+                SourceDocumentVersion.id == revision.source_document_version_id).with_for_update())
+        await session.execute(select(DocumentBlock.id).where(
+            DocumentBlock.id == request.document_block_id).with_for_update())
+        await session.execute(select(RevisionEvidence.id).where(
+            RevisionEvidence.revision_id == revision.id,
+            RevisionEvidence.document_block_id == request.document_block_id,
+        ).order_by(RevisionEvidence.id).with_for_update())
+        if request.subject_entry_id != owner_id:
+            await session.execute(select(RevisionSubjectLink.id).where(
+                RevisionSubjectLink.revision_id == revision.id,
+                RevisionSubjectLink.subject_entry_id == request.subject_entry_id,
+            ).with_for_update())
+        # The helper performs all provenance and live-draft checks again after
+        # any lock wait and commits receipt and snapshot as a single transaction.
+        return await _record_claim_review_in_transaction(
+            session, reviewer_id=reviewer_id, request=request, confirmed_by_human=True,
+        )
+    except BaseException:
+        await session.rollback()
+        raise
 
 
 async def visible_claim_reviews(session: AsyncSession, *, revision_id: str) -> list[ClaimReview]:
