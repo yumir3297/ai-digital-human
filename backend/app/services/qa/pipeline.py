@@ -60,6 +60,7 @@ from app.services.qa.queued_speech_publisher import QueuedSpeechPublisher
 from app.services.qa.fast_path_answer_factory import FastPathAnswerFactory
 from app.services.qa.no_evidence_answer_handler import NoEvidenceAnswerHandler
 from app.services.qa.ambiguous_subject import AmbiguousSubjectResolver
+from app.services.qa.live_inventory_evidence import requires_live_inventory
 from app.services.qa.stream_evidence_run import StreamEvidenceRun
 from app.services.qa.chat_interaction_persister import ChatInteractionPersister
 from app.services.rag.base import BaseRAGService, RetrievalScope
@@ -342,8 +343,10 @@ class QAPipeline:
         navigation_query = is_navigation_query(request.query)
 
         guide_loop_result = None
+        live_inventory_query = requires_live_inventory(request.query)
         skip_guide_loop = bool(
             clarification_answer is not None
+            or live_inventory_query
             or navigation_query
             or intent_decision.intent == "static_route"
             or is_comparison_query(request.query)
@@ -431,6 +434,24 @@ class QAPipeline:
                     answer=clarification_answer,
                     sources=[],
                     hit_level="rag_insufficient",
+                    start=start,
+                    resolved=resolved,
+                    response_policy=self._active_response_policy,
+                    expected_epoch=request_epoch,
+                )
+            ) as answer_events:
+                async for event in answer_events:
+                    yield event
+            return
+
+        # FAQ, GuideLoop and cached answers also use published static facts.
+        # A real-time remaining stock count cannot be certified by any of
+        # these paths, so enforce the same no-source decision before routing.
+        if live_inventory_query:
+            async with SSEClosing(
+                self.no_evidence_answer_handler.events(
+                    request=request,
+                    normalized_query=normalized_query,
                     start=start,
                     resolved=resolved,
                     response_policy=self._active_response_policy,
