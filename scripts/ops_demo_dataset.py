@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import sys
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -112,6 +113,12 @@ def source_for(title: str, snippet: str, *, faq: bool = False) -> dict:
     return {"title": f"本机合成{kind} · {title}", "source": "synthetic-demo", "snippet": snippet, "synthetic": True}
 
 
+def normalized_question(raw: str) -> str:
+    # Match the punctuation handling for these authored inputs so asking the
+    # canonical sample again can refer to the same stored blind-spot key.
+    return re.sub(r"[？?！!，,。]+", " ", raw).strip()
+
+
 def build_chat(rng, sid, when, query, normalized, answer, hit, emotion, sources) -> dict:
     voice = rng.random() < 0.29
     audio = None
@@ -161,11 +168,12 @@ def build_slots(rng, day, session_count):
 
 
 def schedule_blind_spots(rng, day, blind_count, slots):
-    # Only middle turns can be blind; the arrival and departure still belong
-    # to the same visitor journey. Keep same-day slots available for live demo.
+    # Use at most one middle turn per session; arrival and departure still
+    # belong to the same visitor journey.
     cutoff = datetime.combine(day - timedelta(days=12), time.min)
-    past = [slot for slot in slots if 0 < slot[2] < slot[3] - 1 and slot[0] < cutoff]
-    recent = [slot for slot in slots if 0 < slot[2] < slot[3] - 1 and cutoff < slot[0] and slot[0].date() < day]
+    middle = [slot for slot in slots if slot[2] == slot[3] // 2]
+    past = [slot for slot in middle if slot[0] < cutoff]
+    recent = [slot for slot in middle if cutoff < slot[0] and slot[0].date() < day]
     rng.shuffle(past)
     rng.shuffle(recent)
     plans, spots, faqs = {}, [], []
@@ -175,33 +183,38 @@ def schedule_blind_spots(rng, day, blind_count, slots):
         sources = [source_for(canonical, answer, faq=True)]
         spotted = [past.pop() for _ in range(count)]
         resolved_at = utc_text(cutoff)
-        faqs.append({"id": faq_id, "category": category, "aliases": [canonical, alternate], "answer": answer,
+        aliases = [canonical, alternate, normalized_question(canonical), normalized_question(alternate)]
+        faqs.append({"id": faq_id, "category": category, "aliases": aliases, "answer": answer,
                      "sources": [source["title"] for source in sources], "created_at": resolved_at})
         for raw, slot in zip((canonical, alternate), (recent.pop(), recent.pop())):
-            plans[slot] = (raw, canonical, answer, "faq_exact", "neutral", sources)
+            plans[slot] = (raw, normalized_question(canonical), answer, "faq_exact", "neutral", sources)
         spots.append(blind_record(plans, spotted, canonical, alternate, category, faq_id=faq_id, resolved_at=resolved_at))
 
     candidates = past + recent
     rng.shuffle(candidates)
-    cases = list(FIXED_QUESTIONS[:1])
-    cases.extend((f"{context}{q}？", f"{context}，{alternate}？", category)
-                 for context in CONTEXTS for q, alternate, category in LIVE_QUESTIONS)
+    cases = [(f"{context}{q}？", f"{context}，{alternate}？", category)
+             for context in CONTEXTS for q, alternate, category in LIVE_QUESTIONS]
+    cases.insert(0, FIXED_QUESTIONS[0])
     cases.insert(3, FIXED_QUESTIONS[1])
     for index, (canonical, alternate, category) in enumerate(cases[:blind_count - len(spots)]):
         count = (8, 5, 3, 1)[index] if blind_count == 6 else max(1, 64 // (1 + index // 2))
-        spots.append(blind_record(plans, [candidates.pop() for _ in range(count)], canonical, alternate, category))
+        spotted = [candidates.pop() for _ in range(count - (index == 0))]
+        if index == 0:
+            spotted.append(next(slot for slot in middle if slot[0].date() == day))
+        spots.append(blind_record(plans, spotted, canonical, alternate, category))
     return plans, spots, faqs
 
 
 def blind_record(plans, spotted, canonical, alternate, category, *, faq_id=None, resolved_at=None):
     spotted.sort()
     raw_queries = (canonical, alternate)
+    normalized = normalized_question(canonical)
     for index, slot in enumerate(spotted):
         raw = raw_queries[index % len(raw_queries)]
         emotion = ("neutral", "confused", "anxious", "dissatisfied")[index % 4]
-        plans[slot] = (raw, canonical, "现有资料不能确认您问的情况，请以游客中心或现场公告为准。",
+        plans[slot] = (raw, normalized, "现有资料不能确认您问的情况，请以游客中心或现场公告为准。",
                        "rag_insufficient", emotion, [])
-    return {"normalized_query": canonical, "raw_query_samples": list(raw_queries[:len(spotted)]),
+    return {"normalized_query": normalized, "raw_query_samples": list(raw_queries[:len(spotted)]),
             "status": "resolved" if faq_id else "open", "category": category, "hit_count": len(spotted),
             "first_seen_at": utc_text(spotted[0][0]), "last_seen_at": utc_text(spotted[-1][0]),
             "resolution_type": "faq" if faq_id else None, "resolved_faq_id": faq_id,
@@ -275,7 +288,7 @@ def build_dataset(day: date, scale: str = "full") -> dict:
             emotion = ("confused" if "没听明白" in query or "有点复杂" in query else
                        "anxious" if "担心" in query else "positive" if "有意思" in query else "neutral")
             sources = [source_for(subject, answer, faq=hit.startswith("faq"))]
-            chat = build_chat(rng, sid, when, query, query, answer, hit, emotion, sources)
+            chat = build_chat(rng, sid, when, query, normalized_question(query), answer, hit, emotion, sources)
         chat["id"] = log_id
         chats.append(chat)
         if turn == count - 1 and session < profile_count:
