@@ -76,7 +76,9 @@ def main():
         "intercepted_false_reuse": sum(row["raw"] == "reuse" and row["system"] != "reuse" for row in negative),
         "correct_reuse": sum(row["system"] == "reuse" for row in positive),
         "reusable_but_not_reused": sum(row["system"] != "reuse" for row in positive),
-        "correct_fallback_or_clarify": sum(row["system"] != "reuse" for row in negative),
+        # A decision label is not evidence that the downstream retriever ran.
+        "nonreuse_decisions_on_negative_pairs": sum(row["system"] != "reuse" for row in negative),
+        "actual_retrieval_fallbacks_observed": None,
         "reason_counts": dict(Counter(row["reason"] for row in scored)),
     }
     output = {"metadata": {"source_sha": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
