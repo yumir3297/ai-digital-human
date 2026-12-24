@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 
 from app.services.qa.evidence_retrieval import retrieve_evidence
+from app.services.qa.live_inventory_evidence import requires_live_inventory
 from app.services.qa.stream_events import StreamEvent
 from app.services.rag.base import BaseRAGService, RetrievedDocument, RetrievalScope
 
@@ -64,6 +65,14 @@ class StreamEvidenceRun:
                 self.outcome = StreamEvidenceOutcome(documents=[], sources=[], error_event=self._stale_event())
                 yield self.outcome.error_event
                 return
+
+            # Static published articles can state timetables, but not certify
+            # the instantaneous number of unsold tickets or free parking bays.
+            # Filter before SSE so the displayed sources and generation inputs
+            # always agree; this does not judge other unsupported facts.
+            if requires_live_inventory(self.query):
+                documents = []
+                sources = []
 
             # An explicit multi-target scope is only usable if every requested
             # published entry survived retrieval and visibility filtering. Do
