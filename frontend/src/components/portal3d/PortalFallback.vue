@@ -29,7 +29,7 @@
       <header class="fallback-head">
         <span class="fallback-icon" aria-hidden="true"><GuideIcon name="landmark" /></span>
         <div>
-          <h1>{{ brandName }} · 灵山入境</h1>
+          <h1>{{ brandName }}</h1>
           <p>{{ brandTagline }}</p>
         </div>
       </header>

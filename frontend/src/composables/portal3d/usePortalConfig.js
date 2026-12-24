@@ -56,11 +56,11 @@ export function usePortalConfig() {
   const resolved = computed(() => resolvePortalEntries(touristSettings.value));
   const brandName = computed(() => {
     const configured = touristSettings.value.brand_name?.trim();
-    if (!configured || configured === "数字人导览") return "灵山胜境";
+    if (!configured || configured === "数字人导览") return "AI 数字人智能导览平台";
     return configured;
   });
   const brandTagline = computed(
-    () => touristSettings.value.landing_tagline?.trim() || "一幅可以走进去的山水画 · AI 数字人导览",
+    () => touristSettings.value.landing_tagline?.trim() || "灵山入境 · 一幅可以走进去的山水画",
   );
 
   return {
