@@ -122,7 +122,13 @@ try {
     const local = await context.newPage();
     try {
       await local.goto(`${adminUrl}/admin/blind-spots?spotId=${id}`);
-      await local.getByRole('button', { name: '核对游客复问', exact: true }).click();
+      const [preview] = await Promise.all([
+        local.waitForResponse(r => new URL(r.url()).pathname === `/api/admin/blind-spots/${id}/verify` && r.request().method() === 'POST'),
+        local.getByRole('button', { name: '核对游客复问', exact: true }).click(),
+      ]);
+      assert.ok(preview.ok(), `Verification preview: HTTP ${preview.status()}`);
+      const candidate = await preview.json();
+      if (expectedSource) assert.equal(candidate.result, 'passed');
       const dialog = local.getByRole('dialog', { name: '游客复验结果' });
       await dialog.getByText(expected, { exact: false }).waitFor();
       if (answer) await dialog.getByText(answer, { exact: false }).waitFor();
@@ -224,7 +230,7 @@ try {
   await admin.getByRole('button', { name: '返回来源' }).click();
   await admin.waitForURL(url => url.pathname === '/admin/analytics' && url.searchParams.get('range') === 'today' && url.searchParams.get('logId') === String(initial.chat_log_id));
   await admin.goto(`${adminUrl}/admin/blind-spots?spotId=${first.blind_spot_id}`);
-  await admin.getByText('未发布或已撤回', { exact: true }).waitFor();
+  await admin.getByRole('tabpanel', { name: '待处理' }).getByText('已撤回 · 待重新补录', { exact: true }).waitFor();
   await capture('05-withdrawal');
 
   const missingFaq = await ask(faqQuery);
@@ -240,11 +246,27 @@ try {
   await sourceInput.press('Enter');
   await faqDialog.getByRole('button', { name: '核对后保存 FAQ' }).click();
   await faqDialog.waitFor({ state: 'hidden' });
-  await admin.getByText('已发布 · 待复验', { exact: true }).waitFor();
+  await admin.getByRole('tabpanel', { name: '待处理' }).getByText('已发布 · 待复验', { exact: true }).waitFor();
+  // Exercise a completed real tourist request that bypasses FAQ under scoped
+  // image context. The browser changes the request only; the server must still
+  // produce and persist the answer and refuse it as evidence for this FAQ.
+  const failedVisitor = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const failed = await failedVisitor.request.post(`${touristUrl}/api/chat/stream`, { data: {
+      query: faqQuery, session_id: 'knowledge-browser-unverified-image', text_only: true,
+      vision_context: { scene_summary: '只用于隔离演示的未确认照片' },
+    } });
+    assert.ok(failed.ok());
+    const failedDone = event(await failed.text(), 'done');
+    assert.ok(failedDone?.chat_log_id > 0 && !failedDone.hit_level.startsWith('faq_'));
+    assert.equal((await recheck(faqSpot, '复验未通过', { screenshot: '06-faq-failure' })).verification_log_id, failedDone.chat_log_id);
+  } finally {
+    await failedVisitor.close();
+  }
   const faq = await ask(faqQuery, { citation: faqSource });
   assert.equal(faq.hit_level, 'faq_exact');
   assert.match(faq.text, /东侧服务台/);
-  assert.equal((await recheck(faqSpot, '出处核验通过', { answer: '东侧服务台', source: faqSource, screenshot: '06-faq-pass' })).verification_log_id, faq.chat_log_id);
+  assert.equal((await recheck(faqSpot, '出处核验通过', { answer: '东侧服务台', source: faqSource, screenshot: '07-faq-pass' })).verification_log_id, faq.chat_log_id);
   const research = await request('/api/evolution/overview', { headers });
   assert.equal(research.sample_count, 0);
   console.log(`PASS: browser blind spot ${first.blind_spot_id} → review → ${v1} → ${v2} → withdrawal; FAQ ${faqSpot}; feedback excluded from research.`);

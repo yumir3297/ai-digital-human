@@ -12,6 +12,7 @@ from app.models.chat_log import ChatLog
 from app.models.faq import FAQEntryRecord
 from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
+from app.models.knowledge_workspace import KnowledgeRevision
 from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.schemas.blind_spot import ConfirmBlindSpotVerification
 from app.services.knowledge.visibility import VisibilityService
@@ -30,7 +31,7 @@ async def update_document_target(session: AsyncSession, entry_id: int, revision_
     ).values(
         status="open", resolved_at=None, verification_version=revision_id,
         verification_after=datetime.now(UTC) if revision_id else None,
-        verification_result=None, verification_log_id=None,
+        verification_result=None if revision_id else "withdrawn", verification_log_id=None,
     ))
 
 
@@ -116,13 +117,23 @@ class BlindSpotVerificationService:
         # if the answer explicitly cited the candidate and its exact chunk is
         # still visible under the linked, currently published revision.
         cited = set(_CITATIONS.findall(log.answer))
-        references = [
-            (item["chunk_id"], entry.id, entry.published_revision_id) for item in sources
+        cited_items = [
+            item for item in sources
             if item.get("entry_id") == entry.id and item.get("revision_id") == entry.published_revision_id
-            and isinstance(item.get("chunk_id"), str) and f"[{item.get('evidence_id')}]" in cited
+            and f"[{item.get('evidence_id')}]" in cited
             and isinstance(item.get("source"), str) and item["source"].strip()
         ]
+        references = [(item["chunk_id"], entry.id, entry.published_revision_id) for item in cited_items
+                      if isinstance(item.get("chunk_id"), str)]
         chunks = await VisibilityService(self.session).get_published_chunks(references)
         if chunks:
             return "passed", list(dict.fromkeys(chunk.source for chunk in chunks.values()))
+        # SQL retrieval may use the whole immutable revision instead of a
+        # vector chunk. Require the exact source and revision snippet it sent;
+        # an arbitrary candidate with only the same revision ID is insufficient.
+        revision = await self.session.get(KnowledgeRevision, entry.published_revision_id)
+        if (revision is not None and revision.knowledge_entry_id == entry.id and revision.content.strip()
+                and any("chunk_id" in item and item["chunk_id"] is None and item.get("source") == revision.source
+                        and item.get("snippet") == revision.content[:160] for item in cited_items)):
+            return "passed", [revision.source]
         return "missing_evidence", []

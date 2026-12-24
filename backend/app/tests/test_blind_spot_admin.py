@@ -456,6 +456,7 @@ def test_document_verification_rejects_uncited_candidates_cache_fallback_and_old
                 ("用了不同出处[证据2]", {}, "missing_evidence"),
                 ("引用对象不存在[证据1]", {"sources": [good | {"chunk_id": "unknown"}]}, "missing_evidence"),
                 ("引用旧版[证据1]", {"sources": [good | {"revision_id": "old"}]}, "missing_evidence"),
+                ("同版本但内容不匹配[证据1]", {"sources": [good | {"chunk_id": None, "snippet": "另一个片段"}]}, "missing_evidence"),
                 ("服务失败[证据1]", {"hit": "rag_llm_fallback"}, "answer_failed"),
                 ("回答中断[证据1]", {"completion": "incomplete"}, "incomplete"),
             ):
@@ -469,6 +470,11 @@ def test_document_verification_rejects_uncited_candidates_cache_fallback_and_old
             await answer("发布前已开始[证据1]", answer_started_at=datetime.now(UTC) - timedelta(days=1))
             current, chosen, result, origins = await check.recheck(spot_id)
             assert (current.status, chosen.id, result, origins) == ("open", log.id, "passed", ["合成公告"])
+            full_revision = await answer("19:30 开门[证据1]", sources=[good | {
+                "chunk_id": None, "snippet": "本地合成写明 19:30 开门。",
+            }])
+            current, chosen, result, origins = await check.recheck(spot_id)
+            assert (current.status, chosen.id, result, origins) == ("open", full_revision.id, "passed", ["合成公告"])
         finally:
             await session.close()
             await engine.dispose()

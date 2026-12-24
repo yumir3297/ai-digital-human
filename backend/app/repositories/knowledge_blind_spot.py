@@ -70,7 +70,13 @@ class KnowledgeBlindSpotRepository:
         category: str = "unknown",
         sample_limit: int = 5,
     ) -> KnowledgeBlindSpot:
-        entry = await self.get_by_normalized_query(normalized_query)
+        # Serialize the read/modify/write of hit counters and query samples.
+        await self.session.execute(update(KnowledgeBlindSpot).where(
+            KnowledgeBlindSpot.normalized_query == normalized_query,
+        ).values(status=KnowledgeBlindSpot.status))
+        entry = await self.session.scalar(select(KnowledgeBlindSpot).where(
+            KnowledgeBlindSpot.normalized_query == normalized_query,
+        ).execution_options(populate_existing=True))
         now = datetime.now(timezone.utc)
         if entry is None:
             entry = KnowledgeBlindSpot(

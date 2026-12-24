@@ -15,9 +15,10 @@ defineEmits(["verify"]);
 
 const label = computed(() => {
   if (props.spot.verification_result === "passed") return "复验通过";
+  if (props.spot.verification_result === "withdrawn") return "已撤回 · 待重新补录";
   if (props.spot.verification_result) return "复验未通过";
   if (props.spot.verification_version) return "已发布 · 待复验";
   if (props.spot.status === "resolved") return "历史补录 · 未复验";
-  return "未发布或已撤回";
+  return "文档尚未发布";
 });
 </script>
