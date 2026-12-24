@@ -59,6 +59,7 @@ from app.services.qa.stream_turn_factory import StreamTurnFactory
 from app.services.qa.queued_speech_publisher import QueuedSpeechPublisher
 from app.services.qa.fast_path_answer_factory import FastPathAnswerFactory
 from app.services.qa.no_evidence_answer_handler import NoEvidenceAnswerHandler
+from app.services.qa.ambiguous_subject import AmbiguousSubjectResolver
 from app.services.qa.stream_evidence_run import StreamEvidenceRun
 from app.services.qa.chat_interaction_persister import ChatInteractionPersister
 from app.services.rag.base import BaseRAGService, RetrievalScope
@@ -326,6 +327,12 @@ class QAPipeline:
         intent_decision = query_context.intent_decision
 
         clarification_answer = resolved.clarification
+        session = getattr(self.knowledge_repository, "session", None)
+        if (clarification_answer is None and session is not None
+                and (resolved.scope is None or resolved.scope.is_empty())):
+            clarification_answer = await AmbiguousSubjectResolver(
+                session
+            ).clarification(request.query, resolved.scope)
         if clarification_answer is None and _requires_unconfirmed_visual_confirmation(
             request,
             resolved,
