@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from "vue-router";
 
 const TouristView = () => import("../../src/views/tourist/TouristView.vue");
+const Portal3DView = () => import("../../src/views/tourist/Portal3DView.vue");
+
+const enablePortalHome = import.meta.env.VITE_ENABLE_PORTAL_3D_HOME === "true";
 
 function guideRedirect(to, tool) {
   const query = { ...to.query };
@@ -15,7 +18,8 @@ export default createRouter({
   history: createWebHistory(),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
-    { path: "/", redirect: "/tourist" },
+    { path: "/", redirect: enablePortalHome ? "/portal-3d" : "/tourist" },
+    { path: "/portal-3d", name: "portal-3d", component: Portal3DView },
     { path: "/tourist/welcome", redirect: (to) => guideRedirect(to) },
     { path: "/tourist/select", redirect: (to) => guideRedirect(to) },
     { path: "/tourist", name: "chat", component: TouristView },

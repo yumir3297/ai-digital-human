@@ -4,6 +4,8 @@ import { useAuthStore } from "../stores/auth";
 
 // Every visitor entry opens one persistent guide; legacy routes open its tools.
 const TouristView = () => import("../views/tourist/TouristView.vue");
+const Portal3DView = () => import("../views/tourist/Portal3DView.vue");
+const enablePortalHome = import.meta.env.VITE_ENABLE_PORTAL_3D_HOME === "true";
 const Dashboard = () => import("../views/admin/Dashboard.vue");
 const AdminLogin = () => import("../views/admin/AdminLogin.vue");
 const KnowledgeManage = () => import("../views/admin/KnowledgeManage.vue");
@@ -32,7 +34,12 @@ const router = createRouter({
     {
       path: "/",
       name: "home",
-      redirect: "/tourist",
+      redirect: enablePortalHome ? "/portal-3d" : "/tourist",
+    },
+    {
+      path: "/portal-3d",
+      name: "portal-3d",
+      component: Portal3DView,
     },
     {
       path: "/tourist/welcome",
