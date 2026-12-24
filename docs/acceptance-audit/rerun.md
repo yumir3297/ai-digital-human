@@ -71,14 +71,14 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
   "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_actual_fallback.py -q
 ```
 
-补充 **GuideLoop 日期冲突与 FAQ 询问目标冲突**的当前发布版本检索→SSE→内建 stub 兜底片段展示、以及各自近义问法复用（内存 SQLite、生产 GuidedSelectionResolver/GuideLoop/RepositoryBackedRAGService/QAPipeline；FAQ 候选选择器在测试里固定，GuideMatch 判定为预置过度复用的测试替身，LLM 为本地 stub；没有付费调用，非历史 23 对）：
+补充 **GuideLoop 日期冲突与 FAQ 询问目标冲突**的当前发布版本检索→SSE→内建 stub 兜底片段展示、各自近义问法复用，且对两组冲突问句各运行无 FAQ/GuideLoop 快路径的**合理普通 RAG 配对**（相同内存 SQLite、生产 GuidedSelectionResolver/RepositoryBackedRAGService/QAPipeline、同请求与同 stub；FAQ 候选选择器在完整系统测试里固定，GuideMatch 判定为预置过度复用的测试替身；无付费调用，非历史 23 对）：
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
   "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_published_fallback.py -q
 ```
 
-合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。执行源码身份以本分支 HEAD 为准，见下文验证记录与 Git 提交。
+合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。执行源码身份以本分支 HEAD 为准，见下文验证记录与 Git 提交。
 
 非冻结事实支持结构诊断（合成题、替身检索／生成，不修改上述 50 题输入或判据）：
 

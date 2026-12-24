@@ -116,6 +116,28 @@ def test_date_conflict_falls_back_to_current_published_evidence_and_paraphrase_r
             assert done["hit_level"] == "rag_llm_fallback"
             assert gate.calls == []
 
+            # Paired ordinary RAG, not a disabled-reuse ablation: same published
+            # DB, real selector/retriever, LLM stub, query and request, but no
+            # FAQ/GuideLoop shortcut. A competent RAG should also retrieve the
+            # current notice; the full system must not claim a win for this tie.
+            baseline_rag = RecordingPublishedRAG(repository)
+            baseline = _build_test_pipeline(
+                rag_service=baseline_rag, faq_matcher=FAQMatcher(),
+                llm_service=OpenAICompatibleLLMService(Settings(_env_file=None, llm_provider="stub")),
+                knowledge_repository=repository,
+                guided_selector=GuidedSelectionResolver(
+                    repository, QuickTopicRepository(session), RouteRepository(session),
+                ),
+            )
+            ordinary_events = [event async for event in baseline.stream_chat(ChatRequest(
+                query="明天寄存规则是什么", session_id="date-conflict-ordinary-rag", text_only=True,
+                selection=SelectionContext(mode="attraction", attraction_id=71),
+            ))]
+            ordinary_sources, ordinary_text, ordinary_done = _observed(ordinary_events)
+            assert baseline_rag.calls == rag.calls
+            assert ordinary_sources == sources and ordinary_text == text
+            assert ordinary_done["hit_level"] == done["hit_level"]
+
             allowed = await ask("今天寄存规则是什么呀", "date-paraphrase-current")
             allowed_sources, allowed_text, allowed_done = _observed(allowed)
             assert len(rag.calls) == 1  # No new retrieval on reviewed reuse.
@@ -176,6 +198,23 @@ def test_faq_target_conflict_falls_back_to_published_evidence_and_paraphrase_reu
             assert "[证据1]" in text and "旧的改票快捷答案" not in text
             assert done["hit_level"] == "rag_llm_fallback"
             assert gate.calls == []
+
+            baseline_rag = RecordingPublishedRAG(repository)
+            baseline = _build_test_pipeline(
+                rag_service=baseline_rag, faq_matcher=FAQMatcher(),
+                llm_service=OpenAICompatibleLLMService(Settings(_env_file=None, llm_provider="stub")),
+                knowledge_repository=repository,
+                guided_selector=GuidedSelectionResolver(
+                    repository, QuickTopicRepository(session), RouteRepository(session),
+                ),
+            )
+            ordinary_events = [event async for event in baseline.stream_chat(ChatRequest(
+                query="门票能退吗", session_id="refund-ordinary-rag", text_only=True,
+            ))]
+            ordinary_sources, ordinary_text, ordinary_done = _observed(ordinary_events)
+            assert baseline_rag.calls == rag.calls
+            assert ordinary_sources == sources and ordinary_text == text
+            assert ordinary_done["hit_level"] == done["hit_level"]
 
             allowed = await ask("门票能改吗呀", "change-paraphrase")
             allowed_sources, allowed_text, allowed_done = _observed(allowed)
