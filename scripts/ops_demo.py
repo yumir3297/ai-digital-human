@@ -143,22 +143,31 @@ def populate(p: Path, day: date, scale: str, database: Path | None = None) -> No
         # sessions as well as historical data; never use it for a business DB.
         for table in ("visitor_feedbacks", "visitor_profiles", "chat_logs", "knowledge_blind_spots", "faq_entries"):
             conn.execute(f"DELETE FROM {table}")
-        for c in data["chats"]:
-            conn.execute("""INSERT INTO chat_logs
-                (id, session_id, raw_query, normalized_query, answer, sources, hit_level, latency_ms,
-                 input_mode, text_emotion, fused_emotion, emotion_confidence, emotion_intensity,
-                 emotion_conflict, emotion_modalities, response_strategy, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'text', ?, ?, 0.8, 0.3, 0, '[\"text\"]', 'neutral', ?)""",
-                (c["id"], c["session_id"], c["raw_query"], c["normalized_query"], c["answer"],
-                 json.dumps(c["sources"], ensure_ascii=False), c["hit_level"], c["latency_ms"], c["fused_emotion"], c["fused_emotion"], c["created_at"]))
-        conn.executemany("INSERT INTO visitor_profiles (session_id, audience_type, preference_tags, last_seen_at) VALUES (?, ?, '[]', ?)",
-                         [(v["session_id"], v["audience_type"], v["last_seen_at"]) for v in data["visitors"]])
-        conn.executemany("INSERT INTO visitor_feedbacks (chat_log_id, session_id, rating, reason_code, is_demo, created_at) VALUES (?, ?, ?, ?, 1, ?)",
-                         [(f["chat_log_id"], f["session_id"], f["rating"], f["reason_code"], f["created_at"]) for f in data["feedback"]])
+        conn.executemany("""INSERT INTO chat_logs
+            (id, session_id, raw_query, normalized_query, answer, sources, hit_level, latency_ms,
+             input_mode, text_emotion, audio_emotion, fused_emotion, emotion_confidence, emotion_intensity,
+             emotion_conflict, emotion_modalities, response_strategy, created_at)
+             VALUES (:id, :session_id, :raw_query, :normalized_query, :answer, :sources, :hit_level, :latency_ms,
+             :input_mode, :text_emotion, :audio_emotion, :fused_emotion, :emotion_confidence, :emotion_intensity,
+             :emotion_conflict, :emotion_modalities, :response_strategy, :created_at)""",
+            (dict(c, sources=json.dumps(c["sources"], ensure_ascii=False),
+                  emotion_modalities=json.dumps(c["emotion_modalities"])) for c in data["chats"]))
+        conn.executemany("""INSERT INTO visitor_profiles (session_id, audience_type, preference_tags, last_seen_at)
+                         VALUES (:session_id, :audience_type, :preference_tags, :last_seen_at)""",
+                         (dict(v, preference_tags=json.dumps(v["preference_tags"], ensure_ascii=False)) for v in data["visitors"]))
+        conn.executemany("""INSERT INTO visitor_feedbacks (chat_log_id, session_id, rating, reason_code, comment, is_demo, created_at)
+                         VALUES (:chat_log_id, :session_id, :rating, :reason_code, :comment, :is_demo, :created_at)""", data["feedback"])
         timestamp = utc_text(datetime.combine(day, datetime.min.time()))
         conn.executemany("""INSERT INTO knowledge_blind_spots (normalized_query, raw_query_samples_json,
-                         hit_count, status, category, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'unknown', ?, ?)""",
-                         [(b["normalized_query"], json.dumps([b["normalized_query"]], ensure_ascii=False), b["hit_count"], b["status"], b["first_seen_at"], b["last_seen_at"]) for b in data["blind_spots"]])
+                         hit_count, status, category, first_seen_at, last_seen_at, resolution_type,
+                         resolved_faq_id, resolved_knowledge_id, resolved_at)
+                         VALUES (:normalized_query, :raw_query_samples_json, :hit_count, :status, :category,
+                         :first_seen_at, :last_seen_at, :resolution_type, :resolved_faq_id, :resolved_knowledge_id, :resolved_at)""",
+                         (dict(b, raw_query_samples_json=json.dumps(b["raw_query_samples"], ensure_ascii=False)) for b in data["blind_spots"]))
+        conn.executemany("""INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at)
+                         VALUES (:id, :category, :aliases_json, :answer, :sources_json, :created_at, :created_at)""",
+                         (dict(f, aliases_json=json.dumps(f["aliases"], ensure_ascii=False),
+                               sources_json=json.dumps(f["sources"], ensure_ascii=False)) for f in data["faqs"]))
         conn.execute("INSERT INTO faq_entries (id, category, aliases_json, answer, sources_json, created_at, updated_at) VALUES (?, 'demo', ?, ?, ?, ?, ?)",
                      ("ops-demo-baseline-faq", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False),
                       ANSWER, json.dumps(["本机演示咨询台（合成资料）"], ensure_ascii=False), timestamp, timestamp))

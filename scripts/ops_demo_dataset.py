@@ -1,108 +1,297 @@
-"""Deterministic synthetic operations records; does not access any database.
-
-This module deliberately has no application imports and never reads .env.
-It is a dataset building block, not a database initializer or a launcher.
-"""
+"""Build deterministic synthetic operations records without opening any files or database."""
 from __future__ import annotations
 
 import argparse
 import json
 import random
-from datetime import date, datetime, timedelta, timezone
+import sys
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 
-SCENARIOS = (
-    ("灵山大佛有多高？", "灵山大佛通高88米。", "cache", "neutral"),
-    ("请问灵山大佛高度是多少？", "灵山大佛通高88米。", "faq_exact", "neutral"),
-    ("九龙灌浴的看点是什么？", "九龙灌浴以佛诞典故为叙事核心。", "faq_fuzzy", "positive"),
-    ("九龙灌浴有什么寓意？", "九龙灌浴以佛诞典故为叙事核心。", "rag", "positive"),
-    ("梵宫有什么看点？", "可以从建筑空间和佛教艺术陈设欣赏梵宫。", "rag", "positive"),
-    ("带老人怎么安排游览？", "建议减少往返和台阶，先向游客中心确认当天无障碍信息。", "rag", "anxious"),
+SHANGHAI = ZoneInfo("Asia/Shanghai")
+SCALES = {"light": (40, 20, 10, 6), "full": (4000, 2000, 1000, 80)}
+
+# Each scenario has a stable subject, a route through the visit, and grounded
+# excerpts from fictional demonstration material. No live service claims.
+JOURNEYS = (
+    ("family", ("亲子", "九龙灌浴"), "九龙灌浴", (
+        ("我们带孩子来，想看九龙灌浴，怎么安排比较轻松？", "把九龙灌浴当作主站，前后只选一个就近景点，把休息时间留出来。"),
+        ("快到九龙灌浴了，要怎么跟小朋友解释这个名字？", "可以先让孩子找出龙形喷水装置，再用一句话讲这是佛诞故事的场景。"),
+        ("小朋友觉得九龙灌浴很有意思，还能给我讲讲画面里的故事吗？", "整个场景以佛诞典故为线索，可以顺着水景和莲花的变化观察叙事。"),
+        ("看完九龙灌浴孩子累了，后面怎么少走一点？", "把休息和返程放在前面，是否继续游览以孩子体力和现场导览为准。"),
+    )),
+    ("senior", ("慢游", "无障碍"), "长辈慢游", (
+        ("带长辈来，想走平缓一点，出发前先确认什么？", "先向游客中心确认无障碍通行条件，再按长辈体力决定今天的站点数。"),
+        ("老人走不动了，我有点担心，接下来怎么走比较稳妥？", "先停下休息，再请现场人员指引可通行的平缓路线。"),
+        ("我没听明白，去看大佛非得走台阶吗？", "先区分远观和近距离参观，再向现场人员确认当天可走的路线。"),
+        ("我们打算早点回去，怎么安排比较省体力？", "不再增加景点，找就近工作人员确认返程动线及可用设施。"),
+    )),
+    ("culture", ("灵山梵宫", "建筑艺术"), "梵宫建筑", (
+        ("我对灵山梵宫的建筑感兴趣，进去先看哪里？", "先看整体空间，再观察装饰细部与陈设。"),
+        ("到了梵宫，观察穹顶时有什么线索？", "抬头观察穹顶构图，再比较光线和装饰层次。"),
+        ("梵宫里的陈设该怎么欣赏？", "结合展签看作品的材质、题材与摆放位置。"),
+        ("刚看完梵宫，怎么给同行的人总结这段讲解？", "用空间、光线和陈设三个关键词回顾，具体说明以现场展签为准。"),
+    )),
+    ("general", ("灵山大佛", "摄影"), "灵山大佛", (
+        ("我想看灵山大佛，第一次看有什么观察顺序？", "先远看整体轮廓，再留意手势与衣纹。"),
+        ("灵山大佛有多高？", "灵山大佛通高88米。"),
+        ("大佛的手势有什么看点？", "可观察两手的姿势与方向，具体解释以现场说明为准。"),
+        ("看完大佛想和家人合影，取景时要注意什么？", "找不阻碍游览通行的开阔位置，并遵守现场拍摄提示。"),
+    )),
+    ("leisure", ("五灯湖", "散步"), "五灯湖慢游", (
+        ("我们想去五灯湖附近散步，怎样留足休息时间？", "少排一个站点，把湖边散步和休息放在同一个行程段。"),
+        ("到五灯湖了，可以怎么欣赏周围的布景？", "顺着水面观察倒影与周边空间，在允许停留处慢慢看。"),
+        ("散步后想找地方坐一下，应该留意什么？", "看看现场是否有开放的休息区，不在通道上停留。"),
+        ("走累了想结束今天的行程，怎样少绕路？", "先看目前所在位置，再按现场导览选择返程方向。"),
+    )),
+    ("culture", ("五印坛城", "建筑艺术"), "五印坛城", (
+        ("我想看五印坛城，参观之前先了解什么？", "先从整体造型入手，再结合现场导览理解建筑主题。"),
+        ("到五印坛城后，可以从哪些角度看装饰？", "观察外部轮廓、色彩和装饰图案之间的关系。"),
+        ("刚才讲得有点复杂，能简单说说怎么看五印坛城吗？", "先看外形，再看图案；想知道图案的含义时再读展签。"),
+        ("离开五印坛城前，还有什么值得回头看一眼？", "从允许停留的地方回看整体轮廓，对照刚才观察到的细部。"),
+    )),
+)
+FOLLOW_UPS = (
+    (("到九龙灌浴前，怎么让孩子先猜一猜会看到什么？", "让孩子先找龙和莲花，看看它们在故事里怎样出现。"),
+     ("小朋友只顾着看水，怎么把他的注意力拉回故事？", "请孩子选一个最喜欢的画面，再问他觉得那个画面发生了什么。"),
+     ("准备离开九龙灌浴了，有什么适合一家人一起回顾的问题？", "可以各选一个印象最深的画面，比较大家看到的细节。")),
+    (("长辈想慢慢走，什么时候该把后面的景点减掉？", "一旦感到疲劳就减少后续站点，把时间留给休息与返程。"),
+     ("我们休息过了，怎么判断要不要再去看大佛？", "先问长辈是否愿意继续，选择能随时折返的线路。"),
+     ("不打算继续走了，向工作人员问路时怎么描述位置？", "报出最近的导览牌、路口或建筑标志，并说明需要少台阶的路线。")),
+    (("进梵宫前，怎么向朋友解释为什么要先看整体？", "先了解空间怎样组织，再看局部装饰才容易理解它和整体的关系。"),
+     ("刚才看到的两处装饰，怎么比较它们的做法？", "分别看材质、纹样和位置，最后结合展签核对。"),
+     ("想把梵宫的参观笔记写短些，该记下哪几项？", "记下空间印象、一个装饰细节和相应的展签线索。")),
+    (("远看灵山大佛，先找哪些轮廓细节？", "先看衣纹、站姿和双手的轮廓，再留意各部分的比例。"),
+     ("离大佛近一些以后，还值得看哪些细节？", "可以对照先前远看到的轮廓，进一步观察衣纹和手势。"),
+     ("想留一张能记住游览过程的照片，该拍什么？", "可以选择一个印象最深的细部，同时留意参观区域的拍摄提示。")),
+    (("在五灯湖想多待一会儿，该从行程里删掉什么？", "优先删去绕路且并非必看的站点，保留足够返程时间。"),
+     ("我们看到湖面倒影了，接下来想慢慢走，怎么安排？", "沿现场允许通行的区域慢走，遇到拥堵就提前折返。"),
+     ("在湖边休息完，需要确认哪些返程信息？", "先确认当前位置和出口方向，再向现场人员核对可用动线。")),
+    (("参观五印坛城前，怎么分辨整体造型和局部装饰？", "先看建筑的外轮廓，再把视线移到局部色彩与图案。"),
+     ("五印坛城的颜色和纹样一起看，有什么简单方法？", "先选一处装饰，分别记下主色和重复出现的图案。"),
+     ("离开前想留一条关于五印坛城的游览笔记，怎么写？", "用一句话记下整体造型，再补一个印象深的局部细节。")),
 )
 
-SHANGHAI = ZoneInfo("Asia/Shanghai")
-BLIND_TOPICS = ("临时演出安排", "园区接驳车班次", "停车场实时余位", "雨天活动调整", "无障碍设施维护", "游客中心临时服务", "现场寄存空位", "节庆预约政策", "餐饮临时营业", "团队入园临时安排")
-BLIND_VARIANTS = ("今天的信息", "本周的信息", "周末的信息", "最新通知", "临时调整", "现场安排", "预约说明", "服务情况")
+LIVE_QUESTIONS = (
+    ("接驳车下一班几点发车", "接驳车还要等多久", "实用信息"),
+    ("九龙灌浴会临时取消吗", "九龙灌浴现在正常演出吗", "实用信息"),
+    ("还有可以借用的轮椅吗", "轮椅现在还能借到吗", "实用信息"),
+    ("停车场还有空位吗", "现在车停在哪个停车场还有位", "实用信息"),
+    ("梵宫需要排多久的队", "梵宫目前等候时间是多久", "实用信息"),
+    ("现场行李寄存柜还有空位吗", "现在还能现场寄存行李吗", "实用信息"),
+    ("游客中心的饮水点还能用吗", "现在还可以到游客中心接水吗", "实用信息"),
+    ("无障碍通道有临时施工吗", "无障碍通道现在还开放吗", "实用信息"),
+)
+CONTEXTS = ("今天", "这个周末", "下雨时", "上午入园时", "午饭后", "傍晚", "节假日", "带孩子入园时", "和长辈同行时", "团队抵达时")
+FIXED_QUESTIONS = (
+    ("本机演练的亲子集章卡在哪里领取？", "演练用的亲子集章卡到哪里拿？", "实用信息"),
+    ("本机演练的建筑观察卡怎么使用？", "演练用的建筑观察卡有哪些步骤？", "景点信息"),
+)
+RESOLVED_QUESTIONS = (
+    ("rain-route", "下雨时怎样调整室内游览路线？", "碰上下雨怎么安排室内游览？", "游览路线",
+     "先核对室内场馆开放和预约规则，再沿开放动线游览；遇到临时调整向现场工作人员确认。都不开放时不要在户外勉强赶路。"),
+    ("guide-booking", "怎样咨询人工讲解预约？", "想约人工讲解要先准备什么？", "实用信息",
+     "准备到访日期、人数、预计停留时长和语言需求，向游客中心咨询人工讲解的预约方式及当天可用时段。"),
+)
+POLICY_PREFIX = {
+    "confused": "我换个简单的说法。", "anxious": "先别着急。",
+    "dissatisfied": "理解您希望有更明确的答复。",
+}
+LATENCY = {"cache": (40, 150), "faq_exact": (85, 230), "faq_fuzzy": (130, 390),
+           "rag": (500, 2600), "rag_insufficient": (420, 1450)}
 
 
 def utc_text(local: datetime) -> str:
     return local.replace(tzinfo=SHANGHAI).astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" ", timespec="microseconds")
 
 
-def build_dataset(day: date, scale: str = "full") -> dict:
-    """Build the same synthetic records for the same date and scale.
+def source_for(title: str, snippet: str, *, faq: bool = False) -> dict:
+    kind = "答疑卡" if faq else "游览手册"
+    return {"title": f"本机合成{kind} · {title}", "source": "synthetic-demo", "snippet": snippet, "synthetic": True}
 
-    The window includes the supplied date and 29 preceding calendar days;
-    no preceding-period records are manufactured.
-    """
-    if scale not in ("light", "full"):
-        raise ValueError("scale must be light or full")
-    rng = random.Random(f"ops-demo-v1:{day.isoformat()}:{scale}")
-    sessions, turns, profiles, feedback, blind_count = (
-        (4000, 20000, 2000, 1000, 80) if scale == "full" else (40, 200, 20, 10, 6)
-    )
-    chats = []
-    visitors = []
-    ratings = []
+
+def build_chat(rng, sid, when, query, normalized, answer, hit, emotion, sources) -> dict:
+    voice = rng.random() < 0.29
+    audio = None
+    if voice and rng.random() < 0.82:
+        audio = ("confused" if emotion == "neutral" else "anxious") if rng.random() < 0.18 else emotion
+    conflict = audio not in (None, emotion, "neutral") and emotion != "neutral"
+    fused = audio if emotion == "neutral" and audio is not None else emotion
+    intensity = {"neutral": (0.12, 0.28), "positive": (0.42, 0.67), "confused": (0.40, 0.68),
+                 "anxious": (0.56, 0.83), "dissatisfied": (0.49, 0.78)}
+    if fused in POLICY_PREFIX and hit in ("rag", "rag_insufficient"):
+        answer = POLICY_PREFIX[fused] + answer
+    confidence_range = (0.42, 0.69) if conflict else (0.72, 0.97)
+    return {"session_id": sid, "raw_query": query, "normalized_query": normalized, "answer": answer,
+            "hit_level": hit, "sources": sources,
+            "latency_ms": rng.randint(*LATENCY[hit]) + (rng.randint(100, 470) if voice else 0),
+            "input_mode": "voice" if voice else "text", "text_emotion": emotion, "audio_emotion": audio,
+            "fused_emotion": fused, "emotion_confidence": round(rng.uniform(*confidence_range), 3),
+            "emotion_intensity": round(rng.uniform(*intensity[fused]), 3), "emotion_conflict": conflict,
+            "emotion_modalities": ["text", "audio"] if audio is not None else ["text"],
+            "response_strategy": fused, "created_at": utc_text(when)}
+
+
+def build_slots(rng, day, session_count):
     first = day - timedelta(days=29)
-    blind_queries = [f"{topic}的{variant}是什么" for variant in BLIND_VARIANTS for topic in BLIND_TOPICS][:blind_count]
-    blind_logs = {query: [] for query in blind_queries}
-    for i in range(turns):
-        session = i % sessions
-        session_id = f"ops-demo:{session:05d}"
-        # Weekends receive more observations without creating future timestamps.
-        while True:
-            current = first + timedelta(days=rng.randrange(30))
-            if current.weekday() >= 5 or rng.random() < 0.65:
-                break
-        # Give the seed day a deterministic timestamp that is visible even
-        # immediately after local midnight. Earlier days show a busier daytime.
-        when = datetime.combine(current, datetime.min.time())
-        if current != day:
-            hour = rng.choices((8, 10, 12, 14, 16, 19), (4, 9, 6, 10, 7, 2))[0]
-            when += timedelta(
-                hours=hour, minutes=rng.randrange(60), seconds=rng.randrange(60),
-            )
-        query, answer, hit, emotion = rng.choice(SCENARIOS)
-        if i < blind_count * 3:
-            query = blind_queries[i % blind_count]
-            answer = "目前没有可靠的实时资料，请以景区当日公告和现场咨询为准。"
-            hit, emotion = "rag_insufficient", rng.choice(("neutral", "confused", "anxious"))
-        created = utc_text(when)
-        sources = [] if hit == "rag_insufficient" else [{"title": "合成演示资料：" + ("灵山大佛" if "大佛" in query else "景区游览说明"), "source": "synthetic-demo", "snippet": answer, "synthetic": True}]
-        chats.append({"id": i + 1, "session_id": session_id, "raw_query": query,
-                      "normalized_query": query, "answer": answer, "hit_level": hit,
-                       "sources": sources, "latency_ms": rng.randint(80, 420) if hit in {"cache", "faq_exact", "faq_fuzzy"} else rng.randint(450, 2400),
-                      "fused_emotion": emotion, "created_at": created})
-        if hit == "rag_insufficient":
-            blind_logs[query].append(created)
-        if i < feedback:
-            negative = hit == "rag_insufficient" or rng.random() < 0.12
-            ratings.append({"chat_log_id": i + 1, "session_id": session_id,
-                            "rating": "negative" if negative else "positive",
-                            "reason_code": rng.choice(("accuracy", "detail", "recommendation", "latency", "other")) if negative else None,
-                            "is_demo": True, "created_at": created})
-    last_seen = {}
+    days = [first + timedelta(days=i) for i in range(30)]
+    counts = []
+    for _ in range(session_count // 2):
+        size = rng.choice((3, 4, 5, 5, 5))
+        counts.extend((size, 10 - size))
+    rng.shuffle(counts)
+    # Cover the full window, then add weighted traffic. Seed-day records all
+    # share midnight so it is safe to use today's date just after 00:00.
+    visits = days + rng.choices(days, [1.8 if d.weekday() >= 5 else 1 for d in days], k=session_count - len(days))
+    rng.shuffle(visits)
+    slots = []
+    for i, (visit, count) in enumerate(zip(visits, counts)):
+        start = datetime.combine(visit, time.min)
+        if visit != day:
+            hour = rng.choices((8, 10, 12, 14, 16, 18), (4, 12, 7, 11, 8, 2))[0]
+            start += timedelta(hours=hour, minutes=rng.randrange(60), seconds=rng.randrange(60))
+        when = start
+        for turn in range(count):
+            if turn and visit != day:
+                when += timedelta(seconds=rng.randint(43, 375))
+            slots.append((when, i, turn, count))
+    return sorted(slots)
+
+
+def schedule_blind_spots(rng, day, blind_count, slots):
+    # Only middle turns can be blind; the arrival and departure still belong
+    # to the same visitor journey. Keep same-day slots available for live demo.
+    cutoff = datetime.combine(day - timedelta(days=12), time.min)
+    past = [slot for slot in slots if 0 < slot[2] < slot[3] - 1 and slot[0] < cutoff]
+    recent = [slot for slot in slots if 0 < slot[2] < slot[3] - 1 and cutoff < slot[0] and slot[0].date() < day]
+    rng.shuffle(past)
+    rng.shuffle(recent)
+    plans, spots, faqs = {}, [], []
+    for index, (key, canonical, alternate, category, answer) in enumerate(RESOLVED_QUESTIONS):
+        count = ((4, 2) if blind_count == 6 else (34, 19))[index]
+        faq_id = f"ops-demo-history-{key}"
+        sources = [source_for(canonical, answer, faq=True)]
+        spotted = [past.pop() for _ in range(count)]
+        resolved_at = utc_text(cutoff)
+        faqs.append({"id": faq_id, "category": category, "aliases": [canonical, alternate], "answer": answer,
+                     "sources": [source["title"] for source in sources], "created_at": resolved_at})
+        for raw, slot in zip((canonical, alternate), (recent.pop(), recent.pop())):
+            plans[slot] = (raw, canonical, answer, "faq_exact", "neutral", sources)
+        spots.append(blind_record(plans, spotted, canonical, alternate, category, faq_id=faq_id, resolved_at=resolved_at))
+
+    candidates = past + recent
+    rng.shuffle(candidates)
+    cases = list(FIXED_QUESTIONS[:1])
+    cases.extend((f"{context}{q}？", f"{context}，{alternate}？", category)
+                 for context in CONTEXTS for q, alternate, category in LIVE_QUESTIONS)
+    cases.insert(3, FIXED_QUESTIONS[1])
+    for index, (canonical, alternate, category) in enumerate(cases[:blind_count - len(spots)]):
+        count = (8, 5, 3, 1)[index] if blind_count == 6 else max(1, 64 // (1 + index // 2))
+        spots.append(blind_record(plans, [candidates.pop() for _ in range(count)], canonical, alternate, category))
+    return plans, spots, faqs
+
+
+def blind_record(plans, spotted, canonical, alternate, category, *, faq_id=None, resolved_at=None):
+    spotted.sort()
+    raw_queries = (canonical, alternate)
+    for index, slot in enumerate(spotted):
+        raw = raw_queries[index % len(raw_queries)]
+        emotion = ("neutral", "confused", "anxious", "dissatisfied")[index % 4]
+        plans[slot] = (raw, canonical, "现有资料不能确认您问的情况，请以游客中心或现场公告为准。",
+                       "rag_insufficient", emotion, [])
+    return {"normalized_query": canonical, "raw_query_samples": list(raw_queries[:len(spotted)]),
+            "status": "resolved" if faq_id else "open", "category": category, "hit_count": len(spotted),
+            "first_seen_at": utc_text(spotted[0][0]), "last_seen_at": utc_text(spotted[-1][0]),
+            "resolution_type": "faq" if faq_id else None, "resolved_faq_id": faq_id,
+            "resolved_knowledge_id": None, "resolved_at": resolved_at}
+
+
+def build_feedback(rng, chats, day, count):
+    # Sample from each hit path across the full window, not by insertion order.
+    # Blind responses can be useful; slower or irrelevant successful answers
+    # can still be rated poorly. Leave other answers unrated.
+    cutoff = utc_text(datetime.combine(day, time.min))
+    by_path = defaultdict(list)
     for chat in chats:
-        sid = chat["session_id"]
-        last_seen[sid] = max(last_seen.get(sid, ""), chat["created_at"])
-    for i in range(profiles):
-        sid = f"ops-demo:{i:05d}"
-        visitors.append({"session_id": sid, "audience_type": ("family", "senior", "general")[i % 3],
-                         "last_seen_at": last_seen[sid]})
-    blind_spots = [{"normalized_query": query, "status": "open", "hit_count": len(times),
-                    "first_seen_at": min(times), "last_seen_at": max(times)} for query, times in blind_logs.items()]
+        if chat["created_at"] < cutoff:
+            by_path[chat["hit_level"]].append(chat)
+    negative_reasons = {
+        "accuracy": "希望再核对一下资料。", "detail": "还想知道具体该去哪里确认。",
+        "recommendation": "建议没太贴合我们的游览安排。", "latency": "这次等得有点久。",
+    }
+    sampled = []
+    for hit, fraction in (("rag_insufficient", 0.18), ("cache", 0.10), ("faq_exact", 0.20), ("faq_fuzzy", 0.15)):
+        sampled.extend(rng.sample(by_path[hit], max(1, round(count * fraction))))
+    sampled.extend(rng.sample(by_path["rag"], count - len(sampled)))
+    # Give even the smallest scale a useful feedback filter: high-friction
+    # misses merit a review, alongside at least one successful response.
+    least_helpful = max((chat for chat in sampled if chat["hit_level"] == "rag_insufficient"),
+                        key=lambda chat: chat["latency_ms"])
+    most_helpful = min((chat for chat in sampled if chat["sources"]), key=lambda chat: chat["latency_ms"])
+    ratings = []
+    for chat in sorted(sampled, key=lambda c: c["id"]):
+        hit = chat["hit_level"]
+        slow = chat["latency_ms"] > 1900
+        probability = 0.60 if hit == "rag_insufficient" else 0.25 if slow else 0.11
+        negative = rng.random() < probability
+        if chat is least_helpful or chat is most_helpful:
+            negative = chat is least_helpful
+        reason = None
+        if negative:
+            reasons = ("detail", "recommendation") if hit == "rag_insufficient" else ("accuracy", "detail", "recommendation")
+            reason = "latency" if slow and rng.random() < 0.65 else rng.choice(reasons)
+        comment = negative_reasons[reason] if negative else ("知道下一步该到哪里确认了。" if hit == "rag_insufficient" else "信息清楚，方便接着游览。")
+        created = datetime.fromisoformat(chat["created_at"]) + timedelta(seconds=rng.randint(8, 240))
+        ratings.append({"chat_log_id": chat["id"], "session_id": chat["session_id"], "rating": "negative" if negative else "positive",
+                        "reason_code": reason, "comment": comment, "is_demo": True,
+                        "created_at": created.isoformat(sep=" ", timespec="microseconds")})
+    return ratings
+
+
+def build_dataset(day: date, scale: str = "full") -> dict:
+    """Build the same 30 Shanghai calendar days for the same date and scale."""
+    if scale not in SCALES:
+        raise ValueError("scale must be light or full")
+    rng = random.Random(f"ops-demo-v2:{day.isoformat()}:{scale}")
+    sessions, profile_count, feedback_count, blind_count = SCALES[scale]
+    slots = build_slots(rng, day, sessions)
+    plans, spots, faqs = schedule_blind_spots(rng, day, blind_count, slots)
+    journey_choices = [rng.randrange(len(JOURNEYS)) for _ in range(sessions)]
+    chats, visitors = [], []
+    for log_id, slot in enumerate(slots, 1):
+        when, session, turn, count = slot
+        sid = f"ops-demo:{session:05d}"
+        journey = journey_choices[session]
+        audience, tags, subject, steps = JOURNEYS[journey]
+        if slot in plans:
+            chat = build_chat(rng, sid, when, *plans[slot])
+        else:
+            early, middle, late = FOLLOW_UPS[journey]
+            expanded = (steps[0], early, steps[1], middle, steps[2], late, steps[3])
+            query, answer = expanded[turn * (len(expanded) - 1) // (count - 1)]
+            hit = rng.choices(("cache", "faq_exact", "faq_fuzzy", "rag"), (15, 23, 14, 48))[0]
+            emotion = ("confused" if "没听明白" in query or "有点复杂" in query else
+                       "anxious" if "担心" in query else "positive" if "有意思" in query else "neutral")
+            sources = [source_for(subject, answer, faq=hit.startswith("faq"))]
+            chat = build_chat(rng, sid, when, query, query, answer, hit, emotion, sources)
+        chat["id"] = log_id
+        chats.append(chat)
+        if turn == count - 1 and session < profile_count:
+            visitors.append({"session_id": sid, "audience_type": audience, "preference_tags": list(tags),
+                             "last_seen_at": chat["created_at"]})
     return {"synthetic": True, "seed_date": day.isoformat(), "previous_period": None,
-            "chats": chats, "visitors": visitors, "feedback": ratings, "blind_spots": blind_spots}
+            "chats": chats, "visitors": visitors, "feedback": build_feedback(rng, chats, day, feedback_count),
+            "blind_spots": spots, "faqs": faqs}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--date", required=True, type=date.fromisoformat)
-    parser.add_argument("--scale", choices=("light", "full"), default="light")
+    parser.add_argument("--scale", choices=SCALES, default="light")
     args = parser.parse_args()
-    json.dump(build_dataset(args.date, args.scale), __import__("sys").stdout, ensure_ascii=False)
+    json.dump(build_dataset(args.date, args.scale), sys.stdout, ensure_ascii=False)
     print()
 
 
