@@ -53,6 +53,8 @@ try {
   assert.equal(await summary.isVisible(), true);
   assert.equal(await summary.getByText("活泼女声", { exact: true }).isVisible(), true);
   assert.equal(await summary.getByText("服务端已保存角色").isVisible(), true);
+  await page.getByRole("heading", { name: "分发版形象预览", exact: true }).waitFor();
+  assert.equal(await page.getByRole("img", { name: /原创二维数字人导游/ }).count(), 1);
   assert.equal(await page.getByText("保存后应用到游客端回答语音", { exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "保存数字人配置" }).count(), 0);
   avatarConfigs = [];
@@ -63,6 +65,8 @@ try {
   await page.getByRole("heading", { name: "页面与素材", exact: true }).waitFor();
   assert.equal(await page.getByText("统一管理游客端视觉资源，支持风景背景与轮播配图的上传替换。").count(), 0);
   assert.equal(await page.locator('input[type="file"]').count(), 0);
+  await page.getByRole("heading", { name: "游客端功能模块", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "添加常用提问", exact: true }).count(), 0);
   assert.deepEqual(writes, []);
   assert.deepEqual(errors, []);
   console.log("PASS licensed synthetic visitor names, desktop summary, empty config and readonly assets");

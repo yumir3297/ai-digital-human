@@ -67,7 +67,7 @@ npm run dev:admin -- --host 127.0.0.1
 | 管理端入口和独立站点 | `frontend/apps/admin/`、`frontend/vite.admin.config.js` |
 | 运营页面及问答下钻 | `frontend/src/views/admin/`、`frontend/src/api/adminInsights.js` |
 | 指标、明细和运营时间口径 | `backend/app/api/insights.py`、`backend/app/services/operations.py` |
-| 知识盲区及知识版本 | `backend/app/api/admin.py`、`backend/app/api/knowledge.py`、`frontend/tests/e2e/blind-spot-tourist-lifecycle.mjs` |
+| 知识盲区及知识版本 | `backend/app/api/admin.py`、`backend/app/api/knowledge.py`、`backend/app/api/knowledge_publications.py`、`frontend/tests/e2e/blind-spot-tourist-lifecycle.mjs` |
 | 合成数据和双站演示 | `scripts/ops_demo.py`、`scripts/ops_demo_dataset.py`、`scripts/ops_demo_vite.mjs` |
 | 性能与三窗口截图 | `scripts/ops_acceptance_bench.py`、`scripts/ops_acceptance_capture.mjs` |
 

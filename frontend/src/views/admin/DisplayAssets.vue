@@ -70,7 +70,34 @@
         </div>
         <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "只读：沿用已配置内容" : "游客页即时生效" }}</el-tag>
       </div>
-      <div class="card-body" v-loading="!initialized">
+      <div v-if="licensedBuild" class="card-body asset-readonly" v-loading="!initialized">
+        <dl class="asset-facts">
+          <div><dt>品牌名称</dt><dd>{{ touristSettings.brand_name }}</dd></div>
+          <div><dt>首页导览文案</dt><dd>{{ touristSettings.landing_tagline }}</dd></div>
+          <div><dt>数字人姓名（留空使用小灵）</dt><dd>{{ touristSettings.guide_name || '小灵（默认）' }}</dd></div>
+          <div><dt>游客端字体</dt><dd>{{ touristSettings.font_style === 'serif' ? '文化衬线字体' : '清晰无衬线字体' }}</dd></div>
+          <div v-if="touristSettings.guide_subtitle"><dt>数字人副标题</dt><dd>{{ touristSettings.guide_subtitle }}</dd></div>
+          <div v-if="touristSettings.footer_text"><dt>页脚说明</dt><dd>{{ touristSettings.footer_text }}</dd></div>
+          <div><dt>主题强调色</dt><dd>{{ touristSettings.primary_color }}</dd></div>
+          <div><dt>背景渐隐</dt><dd>{{ touristSettings.background_tint }} · 宽 {{ touristSettings.edge_fade_width }}% · 深 {{ Math.round(touristSettings.background_tint_opacity * 100) }}% · 模糊 {{ touristSettings.edge_blur }}px</dd></div>
+        </dl>
+        <div class="asset-facts">
+          <section>
+            <h4>游客端功能模块</h4>
+            <ul><li v-for="module in touristSettings.modules" :key="module.id">{{ module.title }} · {{ module.enabled ? '已启用' : '未启用' }}</li></ul>
+          </section>
+          <section>
+            <h4>服务热线</h4>
+            <ul><li v-for="hotline in touristSettings.hotlines" :key="hotline.id">{{ hotline.label }} · {{ hotline.number || '未录入号码' }} · {{ hotline.enabled ? '已启用' : '未启用' }}</li></ul>
+          </section>
+          <section>
+            <h4>常用提问</h4>
+            <ul v-if="touristSettings.quick_questions.length"><li v-for="(question, index) in touristSettings.quick_questions" :key="index">{{ question }}</li></ul>
+            <p v-else>暂无已保存的常用提问。</p>
+          </section>
+        </div>
+      </div>
+      <div v-else class="card-body" v-loading="!initialized">
         <div class="settings-grid">
           <label class="settings-field"><span>品牌名称</span><el-input v-model="touristSettings.brand_name" maxlength="40" show-word-limit :disabled="licensedBuild" /></label>
           <label class="settings-field"><span>首页导览文案</span><el-input v-model="touristSettings.landing_tagline" maxlength="80" :disabled="licensedBuild" /></label>
@@ -130,7 +157,7 @@
           <h3>游客端风景背景</h3>
           <p>{{ licensedBuild ? "分发展示版本使用内置原创 SVG 背景；后台自定义背景不发送、不预览。" : "替换游客页面的整页风景图。按钮使用固定底色，明暗照片都不会改变按钮颜色。" }}</p>
         </div>
-        <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "分发包不可用" : "已接入" }}</el-tag>
+        <el-tag size="small" :type="licensedBuild ? 'info' : 'success'" effect="plain">{{ licensedBuild ? "内置背景" : "已接入" }}</el-tag>
       </div>
 
       <div v-if="!licensedBuild" class="card-body">
@@ -565,6 +592,27 @@ onBeforeUnmount(() => { revokeBackgroundPreview(); });
 </script>
 
 <style scoped>
+.asset-readonly { color: #30463c; }
+.asset-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.asset-facts > * {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d9e2da;
+  border-radius: 6px;
+  background: #f5f8f5;
+  overflow-wrap: anywhere;
+}
+.asset-facts dt { color: #596960; font-size: 12px; }
+.asset-facts dd { margin: 5px 0 0; font-weight: 600; }
+.asset-facts h4 { margin: 0 0 7px; }
+.asset-facts ul { margin: 0; padding-left: 18px; }
+.asset-facts li + li { margin-top: 4px; }
+
 .display-assets-layout {
   display: grid;
   gap: 12px;

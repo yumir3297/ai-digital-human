@@ -10,7 +10,9 @@ test("licensed avatar distinguishes saved server configuration from the local st
   assert.match(admin, /服务端已保存角色/);
   assert.match(admin, /服务端已保存音色/);
   assert.match(admin, /未读取到启用角色/);
-  assert.match(admin, /licensedBuild \? "服务端已保存音色见上方摘要" : "保存后应用到游客端回答语音"/);
+  assert.match(admin, /v-if="licensedBuild"[^>]*licensed-preview[\s\S]*?分发版形象预览/);
+  assert.equal(admin.match(/<AvatarDisplay\b/g)?.length, 1);
+  assert.match(admin, /<article v-else class="panel-card avatar-workbench">[\s\S]*?保存后应用到游客端回答语音/);
   assert.match(css, /\.avatar-admin-layout > \.stat-grid\.licensed-summary\s*\{\s*display:\s*grid/);
 });
 

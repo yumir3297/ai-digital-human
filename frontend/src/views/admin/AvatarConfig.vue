@@ -25,11 +25,20 @@
       </article>
     </div>
 
-    <article class="panel-card avatar-workbench">
+    <article v-if="licensedBuild" class="panel-card avatar-workbench licensed-preview">
+      <div class="licensed-preview-portrait"><AvatarDisplay state="idle" /></div>
+      <div>
+        <h3>分发版形象预览</h3>
+        <p>这里展示的是随分发包提供的原创二维形象。游客端称呼可在「页面与素材」核对，回答语音沿用服务端配置。</p>
+        <p>本页可刷新查看配置，角色绑定和音色设置由服务端管理。</p>
+      </div>
+    </article>
+
+    <article v-else class="panel-card avatar-workbench">
       <div class="section-heading">
         <div>
           <h3>数字人工作台</h3>
-          <p>{{ licensedBuild ? "下方展示原创二维替身，与服务端已保存角色不是同一形象；游客端称呼可沿用已配置名称。" : "调整游客端当前使用的形象、语音音色和演示状态，保存后可直接应用到导览页。" }}</p>
+          <p>调整游客端当前使用的形象、语音音色和演示状态，保存后可应用到导览页。</p>
         </div>
       </div>
 
@@ -38,11 +47,10 @@
           <div class="sub-block">
             <div class="block-head">
               <strong>外观形象</strong>
-              <small>{{ licensedBuild ? "原创二维数字人展示，不提供未授权模型选择" : "三套数字人导览气质可切换" }}</small>
+              <small>三套数字人导览气质可切换</small>
             </div>
-            <AvatarDisplay v-if="licensedBuild" state="idle" />
             <div class="model-grid">
-              <button v-if="!licensedBuild"
+              <button
                 v-for="model in modelList"
                 :key="model.key"
                 type="button"
@@ -65,7 +73,7 @@
           <div class="sub-block">
             <div class="block-head">
               <strong>语音音色</strong>
-              <small>{{ licensedBuild ? "服务端已保存音色见上方摘要" : "保存后应用到游客端回答语音" }}</small>
+              <small>保存后应用到游客端回答语音</small>
             </div>
 
             <el-form label-width="84px" class="voice-form">
@@ -105,8 +113,7 @@
                 <div v-if="previewError && !licensedBuild" class="preview-error-overlay">
                   <span>模型加载失败</span>
                 </div>
-                <AvatarDisplay v-if="licensedBuild" state="idle" />
-                <ThreeAvatar v-else
+                <ThreeAvatar
                   v-if="!previewError"
                   :preset="selectedPreset"
                   :emotion="previewEmotion"
@@ -193,7 +200,6 @@
               <el-button type="primary" size="large" :loading="saving" @click="handleSave">保存数字人配置</el-button>
               <el-button size="large" :disabled="saving" @click="handleReset">恢复默认</el-button>
             </template>
-            <span v-else class="voice-provider-note">分发版只展示内置 2D 形象；服务端角色与音色配置沿用现状，不支持在此编辑。</span>
           </div>
         </div>
       </div>
@@ -455,6 +461,24 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.licensed-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.licensed-preview h3 { margin: 0 0 8px; }
+.licensed-preview p { margin: 0 0 6px; color: #50635a; line-height: 1.6; }
+.licensed-preview-portrait {
+  display: grid;
+  place-items: center;
+  width: 156px;
+  min-height: 128px;
+  border-radius: 8px;
+  background: #ecf3ed;
+}
+
 .avatar-admin-layout {
   display: grid;
   gap: 12px;
