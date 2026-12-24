@@ -22,7 +22,7 @@ from importlib.metadata import version
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from score_existing import check, digest, load_runners, normalize as normalize_v1, pointer  # noqa: E402
+from score_existing import digest, evaluate_assertion, load_runners, normalize as normalize_v1  # noqa: E402
 
 
 CASES = Path(__file__).with_name("cases-v2.json")
@@ -152,7 +152,7 @@ async def run(args):
                            "historical_backend_tree": expected_tree, "supplemental_backend_tree": current_tree,
                            "supplemental_branch": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                            "supplemental_modules_modified": current_tree != expected_tree,
-                           "execution": "RC workflow and retrieval historical outputs, CASS/FAQ/evolution current reruns, supplemental production functions current rerun",
+                           "execution": "RC workflow and retrieval historical outputs; CASS/FAQ/evolution rerun on RC commit; supplemental production functions execute at current worktree HEAD",
                            "all_inputs": "synthetic", "no_paid_providers": True}, "cases": []}
     for case in frozen["cases"]:
         result = {"id": case["id"], "category": case["category"], "expected_label": case["expected_label"],
@@ -163,12 +163,7 @@ async def run(args):
             result["observed"] = arms
             result["execution_provenance"] = provenance
             for assertion in case["checks"]:
-                try:
-                    value = pointer(arms[assertion["arm"]], assertion["path"])
-                    passed = check(value, assertion)
-                except (KeyError, TypeError, ValueError) as exc:
-                    passed = False
-                    value = {"error": str(exc)}
+                passed, value = evaluate_assertion(arms, assertion)
                 result["checks"].append({"assertion": assertion, "observed": value, "passed": passed})
             result["passed"] = all(x["passed"] for x in result["checks"])
         except Exception as exc:

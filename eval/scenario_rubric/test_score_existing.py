@@ -2,7 +2,7 @@
 
 import unittest
 
-from score_existing import check, rag_metrics, pointer
+from score_existing import check, evaluate_assertion, rag_metrics, pointer
 
 
 class ScoreExistingTests(unittest.TestCase):
@@ -21,6 +21,12 @@ class ScoreExistingTests(unittest.TestCase):
         self.assertEqual(rag_metrics(["wrong", "target", "wrong"], ["target"]), {
             "precision_at_5": 0.2, "recall_at_5": 1.0, "mrr_at_5": 0.5,
         })
+
+    def test_absent_requires_existing_arm_and_missing_property(self):
+        assertion = {"arm": "full", "path": "/missing", "op": "absent"}
+        self.assertTrue(evaluate_assertion({"full": {"present": None}}, assertion)[0])
+        self.assertFalse(evaluate_assertion({"full": {"missing": None}}, assertion)[0])
+        self.assertFalse(evaluate_assertion({}, assertion)[0])
 
 
 if __name__ == "__main__":

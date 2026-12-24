@@ -50,7 +50,24 @@ def check(actual, item):
         return isinstance(actual, str) and isinstance(expected, str) and expected not in actual
     if op == "set_eq":
         return isinstance(actual, list) and len(actual) == len(set(actual)) and set(actual) == set(expected)
+    if op == "absent":
+        return False  # present pointer; absent is handled before pointer resolution
     raise ValueError(f"Unsupported frozen operation: {op}")
+
+
+def evaluate_assertion(arms, assertion):
+    try:
+        value = pointer(arms[assertion["arm"]], assertion["path"])
+    except KeyError as exc:
+        if assertion["op"] == "absent" and assertion["arm"] in arms:
+            return True, {"property": "absent"}
+        return False, {"error": str(exc)}
+    except (TypeError, ValueError) as exc:
+        return False, {"error": str(exc)}
+    try:
+        return check(value, assertion), value
+    except (KeyError, TypeError, ValueError) as exc:
+        return False, {"error": str(exc)}
 
 
 def rag_metrics(ids, relevant):
@@ -203,12 +220,7 @@ def main():
             arms = normalize(case, data)
             result["observed"] = arms
             for assertion in case["checks"]:
-                try:
-                    value = pointer(arms[assertion["arm"]], assertion["path"])
-                    passed = check(value, assertion)
-                except (KeyError, TypeError, ValueError) as exc:
-                    passed = False
-                    value = {"error": str(exc)}
+                passed, value = evaluate_assertion(arms, assertion)
                 result["checks"].append({"assertion": assertion, "observed": value, "passed": passed})
             result["passed"] = all(x["passed"] for x in result["checks"])
             if case["scenario"] == "retrieval":
