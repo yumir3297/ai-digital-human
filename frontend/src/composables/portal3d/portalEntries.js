@@ -53,7 +53,7 @@ export const PORTAL_LANDMARK_META = Object.freeze({
     defaultTitle: "文化故事",
     landmarkName: "五印坛城",
     landmarkSub: "湖心藏式圣殿",
-    description: "聆听千年古刹典故、建筑礼制与趣味问答，读懂灵山胜境的文化脉络。",
+    description: "聆听千年古刹典故、建筑礼制与趣味问答，读懂东方园林的文化脉络。",
     actionLabel: "探索文化故事",
     icon: "scroll",
     accent: "#8e352f",

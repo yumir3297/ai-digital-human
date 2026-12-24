@@ -1,5 +1,5 @@
 <template>
-  <section class="portal-fallback" aria-label="灵山胜境快捷导览入口">
+  <section class="portal-fallback" aria-label="AI 数字人智能导览平台快捷入口">
     <div class="fallback-backdrop" aria-hidden="true">
       <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="fallback-art">
         <defs>

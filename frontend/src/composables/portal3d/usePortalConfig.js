@@ -60,7 +60,7 @@ export function usePortalConfig() {
     return configured;
   });
   const brandTagline = computed(
-    () => touristSettings.value.landing_tagline?.trim() || "灵山入境 · 一幅可以走进去的山水画",
+    () => touristSettings.value.landing_tagline?.trim() || "一幅可以走进去的山水画",
   );
 
   return {

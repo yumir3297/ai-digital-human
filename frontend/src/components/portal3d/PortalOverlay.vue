@@ -1,60 +1,50 @@
 <template>
   <div class="portal-overlay" :class="{ 'is-intro': mode === 'intro', 'is-entering': mode === 'entering' }">
-    <!-- Top Editorial Bar -->
+    <!-- Top Editorial Monograph Bar -->
     <header class="portal-topbar">
-      <!-- Monumental Flagship Work Title Masthead -->
-      <div class="hero-masthead" aria-label="作品名称与导览主题">
-        <span class="masthead-rail" aria-hidden="true">
-          <i class="masthead-diamond"></i>
-          <i class="masthead-line"></i>
-        </span>
-
-        <div class="masthead-body">
-          <div class="masthead-eyebrow">
-            <GuideIcon name="landmark" class="eyebrow-icon" />
-            <span>无锡灵山胜境</span>
-            <i class="eyebrow-dot" aria-hidden="true"></i>
-            <span class="eyebrow-tag">3D 沉浸导览</span>
-          </div>
-
-          <div class="masthead-title-row">
-            <h1 class="masthead-title" :data-text="brandName">{{ brandName }}</h1>
-            <span class="masthead-seal" aria-hidden="true">灵山</span>
-          </div>
-
-          <p class="masthead-subtitle">{{ brandTagline }}</p>
+      <!-- Architectural Typography Masthead (No AI glow/gradient gimmicks, pure print-editorial presence) -->
+      <div class="hero-masthead" aria-label="作品名称">
+        <div class="masthead-kicker">
+          <span class="kicker-dot" aria-hidden="true"></span>
+          <span>三维空间导览入口</span>
+          <span class="kicker-slash" aria-hidden="true">/</span>
+          <span>数字人文</span>
         </div>
+        <h1 class="masthead-title">{{ brandName }}</h1>
+        <p class="masthead-subtitle">{{ brandTagline }}</p>
       </div>
 
-      <!-- Unified Smoked-Jade & Champagne-Gold Utility Pill -->
-      <div class="portal-header-actions">
+      <!-- Crisp Matte Paper Segmented Utility Bar -->
+      <div class="portal-header-actions" role="toolbar" aria-label="视图与音效控制">
         <button
           type="button"
-          class="music-toggle"
+          class="util-btn music-toggle"
+          :class="{ 'is-active': audioPlaying }"
           :aria-label="audioPlaying ? '关闭入场雅乐' : '开启入场雅乐'"
           :aria-pressed="audioPlaying"
-          :title="audioPlaying ? '关闭入场雅乐' : audioWaitingGesture ? '点击开启东方入场雅乐' : '开启入场雅乐'"
+          :title="audioPlaying ? '关闭入场雅乐' : audioWaitingGesture ? '点击开启入场雅乐' : '开启入场雅乐'"
           @click="$emit('toggle-audio')"
         >
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round">
+          <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
             <path d="M8 14V5l8-2v9M8 14a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Zm8-2a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Z" />
             <path v-if="!audioPlaying" d="m3 3 14 14" />
           </svg>
-          <span class="music-label">{{ audioPlaying ? '雅乐' : '静音' }}</span>
+          <span class="util-label">{{ audioPlaying ? '雅乐' : '静音' }}</span>
         </button>
 
-        <span v-if="weatherCaption" class="header-sep" aria-hidden="true"></span>
-        <div v-if="weatherCaption" class="header-weather" :title="weatherColorLabel || undefined">
-          <i class="weather-dot" :style="{ background: scenicColorHex }" aria-hidden="true"></i>
-          <span>{{ weatherCaption }}</span>
-          <span v-if="weatherColorLabel" class="weather-extra">· {{ weatherColorLabel }}</span>
-        </div>
+        <template v-if="weatherCaption">
+          <span class="util-divider" aria-hidden="true"></span>
+          <div class="header-weather" :title="weatherColorLabel || undefined">
+            <i class="weather-dot" :style="{ background: scenicColorHex }" aria-hidden="true"></i>
+            <span>{{ weatherCaption }}</span>
+          </div>
+        </template>
 
-        <span class="header-sep" aria-hidden="true"></span>
+        <span class="util-divider" aria-hidden="true"></span>
         <button
           v-if="mode === 'intro'"
           type="button"
-          class="header-action-btn"
+          class="util-btn"
           @click="$emit('skip-intro')"
         >
           跳过开场
@@ -62,15 +52,16 @@
         <template v-else-if="mode === 'interactive'">
           <button
             type="button"
-            class="header-action-btn"
+            class="util-btn"
             title="重置全景视角"
             @click="$emit('reset-view')"
           >
             全景复位
           </button>
+          <span class="util-divider util-desktop-only" aria-hidden="true"></span>
           <button
             type="button"
-            class="header-action-btn header-action-btn--desktop"
+            class="util-btn util-desktop-only"
             title="重播开场入境镜头"
             @click="$emit('replay-intro')"
           >
@@ -80,8 +71,8 @@
       </div>
     </header>
 
-    <!-- 3D Projected Spatial Landmark Pins -->
-    <nav class="spatial-pins-layer" aria-label="灵山三维地标导览入口">
+    <!-- 3D Projected Spatial Museum Tags -->
+    <nav class="spatial-pins-layer" aria-label="三维地标导览入口">
       <button
         v-for="pin in renderedPins"
         :key="pin.id"
@@ -102,8 +93,9 @@
         @click="$emit('pin-click', pin.id)"
       >
         <span class="pin-card">
+          <i v-if="pin.isPrimary" class="pin-seal-dot" aria-hidden="true"></i>
           <span class="pin-landmark">{{ pin.landmarkName }}</span>
-          <span class="pin-sep" aria-hidden="true">·</span>
+          <span class="pin-sep" aria-hidden="true">/</span>
           <span class="pin-module">{{ pin.title }}</span>
         </span>
         <span class="pin-stem" aria-hidden="true"></span>
@@ -111,60 +103,58 @@
       </button>
     </nav>
 
-    <!-- Luxury Smoked-Jade Glass Focus Card (Compact, High-Contrast, Non-Intrusive) -->
+    <!-- Museum Exhibition Placard Card (Matte Xuanzhi Paper + Fine 1px Sumi Ink Rules) -->
     <transition name="card-fade">
       <aside
         v-if="activeEntry && mode !== 'entering'"
         class="focus-brief"
-        :class="{ 'is-offline': activeEntry.isOfflineGame }"
         aria-live="polite"
       >
-        <div class="focus-brief-top">
-          <div class="focus-title-group">
-            <span class="focus-kicker">{{ activeEntry.landmarkSub }}</span>
-            <h2 class="focus-title">{{ activeEntry.landmarkName }}</h2>
+        <div class="placard-meta">
+          <div class="placard-meta-left">
+            <span class="placard-index">{{ activeIndexLabel }}</span>
+            <span class="placard-category">{{ activeEntry.title }}</span>
+            <span class="placard-dot" aria-hidden="true">·</span>
+            <span class="placard-sub">{{ activeEntry.landmarkSub }}</span>
           </div>
-          <div class="focus-top-right">
-            <span class="focus-badge" :class="{ 'focus-badge--offline': activeEntry.isOfflineGame }">
-              {{ activeEntry.title }}
-            </span>
-            <button
-              type="button"
-              class="focus-dismiss"
-              aria-label="关闭地标简介"
-              @click="$emit('focus', '')"
-            >
-              <GuideIcon name="close" class="dismiss-icon" />
-            </button>
-          </div>
-        </div>
-
-        <div class="focus-brief-bottom">
-          <p class="focus-desc">{{ activeEntry.description }}</p>
           <button
             type="button"
-            class="focus-enter-btn"
-            @click="$emit('enter', activeEntry.id)"
+            class="placard-close"
+            aria-label="关闭地标简介"
+            @click="$emit('focus', '')"
           >
-            <span>{{ activeEntry.actionLabel }}</span>
-            <span class="enter-arrow" aria-hidden="true">→</span>
+            <GuideIcon name="close" class="close-icon" />
           </button>
         </div>
+
+        <div class="placard-body">
+          <h2 class="placard-title">{{ activeEntry.landmarkName }}</h2>
+          <p class="placard-desc">{{ activeEntry.description }}</p>
+        </div>
+
+        <button
+          type="button"
+          class="placard-action"
+          @click="$emit('enter', activeEntry.id)"
+        >
+          <span>{{ activeEntry.actionLabel }}</span>
+          <span class="placard-arrow" aria-hidden="true">⟶</span>
+        </button>
       </aside>
     </transition>
 
-    <!-- Luxury Floating Smoked-Jade & Champagne-Gold Bottom Console -->
+    <!-- Architectural Floorplan Index Dock (Matte Paper + Deep Sumi-Pine Focal Block) -->
     <footer class="portal-dock-wrap" :class="{ 'has-focus-brief': Boolean(activeEntry) }">
       <p class="scene-cue" aria-hidden="true">
-        <span class="cue-desktop">拖拽环视山水 · 点击地标或下方控制台开启导览 · 艺术示意非测绘地图</span>
-        <span class="cue-mobile">滑动环视灵山 · 点选地标进入导览</span>
+        <span class="cue-desktop">拖拽环视山水 · 点击地标或下方导览索引进入 · 艺术示意非测绘地图</span>
+        <span class="cue-mobile">滑动环视山水 · 点选地标开启导览</span>
       </p>
 
       <div class="portal-dock" role="navigation" aria-label="核心功能入口">
-        <!-- Secondary Sculpted Module Medallions -->
+        <!-- Secondary Editorial Index Columns (Zero nested boxes, clean hairline grid) -->
         <div class="dock-tools">
           <button
-            v-for="tool in toolEntries"
+            v-for="(tool, idx) in toolEntries"
             :key="tool.id"
             type="button"
             class="dock-tool-btn"
@@ -174,9 +164,8 @@
             @focus="$emit('focus', tool.id)"
             @click="$emit('dock-tool-click', tool.id)"
           >
-            <span class="tool-medallion" aria-hidden="true">
-              <GuideIcon :name="tool.icon" class="dock-icon" />
-            </span>
+            <span class="tool-index" aria-hidden="true">0{{ idx + 1 }}</span>
+            <GuideIcon :name="tool.icon" class="dock-icon" />
             <span class="dock-tool-copy">
               <strong>{{ tool.title }}</strong>
               <small>{{ tool.landmarkName }}</small>
@@ -184,9 +173,7 @@
           </button>
         </div>
 
-        <span class="dock-gold-divider" aria-hidden="true"></span>
-
-        <!-- Signature Brushed Champagne-Gold Flagship CTA -->
+        <!-- Primary Matte Deep Sumi-Pine Entry Block (Quiet Authority, Zero Fake Gradients) -->
         <button
           type="button"
           class="dock-primary"
@@ -196,17 +183,12 @@
           @focus="$emit('focus', primaryEntry.id)"
           @click="$emit('enter', primaryEntry.id)"
         >
-          <span class="primary-emblem" aria-hidden="true">
-            <GuideIcon :name="primaryEntry.icon" class="dock-icon" />
-          </span>
+          <GuideIcon :name="primaryEntry.icon" class="primary-icon" />
           <span class="dock-primary-text">
             <strong>{{ primaryEntry.ctaTitle }}</strong>
             <small>灵山大佛 · 实时语音伴游</small>
           </span>
-          <span class="dock-go" aria-hidden="true">
-            <span>开启导览</span>
-            <span class="dock-go-arrow">→</span>
-          </span>
+          <span class="dock-go-arrow" aria-hidden="true">⟶</span>
         </button>
       </div>
     </footer>
@@ -248,6 +230,13 @@ const entryMap = computed(() => new Map(props.allEntries.map((item) => [item.id,
 
 const activeEntry = computed(() => (props.focusedId ? entryMap.value.get(props.focusedId) || null : null));
 
+const activeIndexLabel = computed(() => {
+  if (!activeEntry.value) return "00";
+  if (activeEntry.value.isPrimary) return "主";
+  const idx = props.toolEntries.findIndex((item) => item.id === activeEntry.value.id);
+  return idx >= 0 ? `0${idx + 1}` : "00";
+});
+
 const renderedPins = computed(() => {
   return props.markers
     .filter((m) => m.visible && entryMap.value.has(m.id))
@@ -266,13 +255,19 @@ const renderedPins = computed(() => {
 
 <style scoped>
 .portal-overlay {
-  --portal-display-font: "Guide Name Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
-  --jade-glass: linear-gradient(155deg, rgba(16, 34, 26, 0.84) 0%, rgba(10, 22, 17, 0.9) 100%);
-  --jade-glass-soft: linear-gradient(125deg, rgba(18, 37, 29, 0.84) 0%, rgba(11, 24, 18, 0.72) 100%);
-  --gold-border: rgba(232, 200, 132, 0.3);
-  --gold-border-strong: rgba(242, 212, 146, 0.62);
-  --gold-foil: linear-gradient(135deg, #f8eac6 0%, #e4c175 52%, #cda04c 100%);
-  --gold-text: #f3dca4;
+  --font-serif: "Guide Name Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --paper: #f7f4ec;
+  --paper-soft: rgba(247, 244, 236, 0.94);
+  --paper-hover: #efeae0;
+  --ink: #18231e;
+  --ink-secondary: #4e5d55;
+  --ink-muted: #76847d;
+  --pine: #1b362d;
+  --pine-hover: #142a22;
+  --vermilion: #9f392c;
+  --rule: rgba(24, 35, 30, 0.13);
+  --rule-strong: rgba(24, 35, 30, 0.24);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -280,9 +275,9 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  font-family: "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
-  color: #f4f6ef;
-  transition: opacity 420ms ease;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  transition: opacity 400ms ease;
 }
 
 .portal-overlay.is-entering {
@@ -296,202 +291,121 @@ const renderedPins = computed(() => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  padding: max(18px, env(safe-area-inset-top)) clamp(18px, 2.6vw, 34px) 0;
+  gap: 20px;
+  padding: max(20px, env(safe-area-inset-top)) clamp(18px, 2.8vw, 36px) 0;
 }
 
-/* Monumental Flagship Work Masthead */
+/* Pure Architectural Print-Editorial Masthead */
 .hero-masthead {
   position: relative;
   isolation: isolate;
   display: flex;
-  align-items: stretch;
-  gap: 13px;
+  flex-direction: column;
+  gap: 5px;
   pointer-events: auto;
 }
 
-/* Wide seamless radial atmospheric mist backing — zero visible box edges */
 .hero-masthead::before {
   content: "";
   position: absolute;
-  inset: -42px -150px -76px -54px;
+  inset: -44px -140px -74px -52px;
   z-index: -1;
   background: radial-gradient(
-    ellipse 72% 68% at 24% 38%,
-    rgba(11, 24, 18, 0.68) 0%,
-    rgba(11, 24, 18, 0.32) 45%,
+    ellipse 70% 66% at 24% 38%,
+    rgba(16, 28, 23, 0.56) 0%,
+    rgba(16, 28, 23, 0.22) 48%,
     transparent 74%
   );
   pointer-events: none;
 }
 
-.masthead-rail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 4px;
-  gap: 5px;
-  flex: 0 0 auto;
-}
-
-.masthead-diamond {
-  width: 7px;
-  height: 7px;
-  transform: rotate(45deg);
-  background: var(--gold-foil);
-  box-shadow: 0 0 10px rgba(240, 206, 130, 0.65);
-}
-
-.masthead-line {
-  width: 1.5px;
-  flex: 1;
-  min-height: 36px;
-  background: linear-gradient(180deg, rgba(240, 206, 130, 0.85) 0%, rgba(212, 175, 55, 0.12) 100%);
-}
-
-.masthead-body {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.masthead-eyebrow {
+.masthead-kicker {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.18em;
-  color: rgba(235, 242, 234, 0.9);
-  text-shadow: 0 1px 6px rgba(7, 17, 12, 0.85);
+  letter-spacing: 0.2em;
+  color: rgba(247, 244, 236, 0.84);
+  text-shadow: 0 1px 6px rgba(10, 18, 14, 0.72);
 }
 
-.eyebrow-icon {
-  width: 15px;
-  height: 15px;
-  color: #e8c77b;
-  filter: drop-shadow(0 1px 4px rgba(7, 17, 12, 0.7));
-}
-
-.eyebrow-dot {
-  width: 3px;
-  height: 3px;
+.kicker-dot {
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: rgba(236, 202, 128, 0.85);
+  background: #c85845;
+  flex: 0 0 auto;
 }
 
-.eyebrow-tag {
-  color: #f0d79c;
-  letter-spacing: 0.16em;
-}
-
-.masthead-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.kicker-slash {
+  opacity: 0.45;
 }
 
 .masthead-title {
   margin: 0;
-  font-family: var(--portal-display-font);
-  font-size: clamp(22px, 2.35vw, 33px);
-  font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: 0.08em;
-  background: linear-gradient(
-    112deg,
-    #fffdf7 0%,
-    #f8e5b7 32%,
-    #ffffff 48%,
-    #e5be6c 72%,
-    #fff7e2 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 10px rgba(7, 18, 13, 0.78)) drop-shadow(0 1px 2px rgba(7, 18, 13, 0.92));
-  animation: gold-foil-sweep 9s ease-in-out infinite;
-}
-
-@keyframes gold-foil-sweep {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-.masthead-seal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(154, 46, 38, 0.82);
-  border: 1px solid rgba(246, 214, 150, 0.45);
-  color: #fdf3dc;
-  font-family: var(--portal-display-font);
-  font-size: 11px;
+  font-family: var(--font-serif);
+  font-size: clamp(22px, 2.4vw, 34px);
   font-weight: 600;
-  letter-spacing: 0.14em;
-  line-height: 1.3;
-  box-shadow: 0 4px 12px rgba(15, 22, 18, 0.35);
-  flex: 0 0 auto;
+  line-height: 1.16;
+  letter-spacing: 0.11em;
+  color: #fbf9f3;
+  text-shadow: 0 2px 14px rgba(10, 20, 15, 0.62), 0 1px 2px rgba(10, 20, 15, 0.78);
 }
 
 .masthead-subtitle {
-  margin: 1px 0 0;
+  margin: 0;
   font-size: 12.5px;
-  letter-spacing: 0.12em;
-  color: rgba(226, 236, 228, 0.86);
-  text-shadow: 0 1px 8px rgba(7, 18, 12, 0.88);
+  letter-spacing: 0.14em;
+  color: rgba(244, 241, 233, 0.84);
+  text-shadow: 0 1px 8px rgba(10, 20, 15, 0.7);
 }
 
-/* Unified Smoked-Jade Top-Right Utility Capsule */
+/* Crisp Matte Paper Segmented Utility Toolbar */
 .portal-header-actions {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--gold-border);
-  background: var(--jade-glass-soft);
-  color: #f4f6ef;
-  font-size: 13px;
-  box-shadow: 0 12px 30px rgba(7, 17, 13, 0.32), inset 0 1px 0 rgba(255, 250, 236, 0.1);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  height: 38px;
+  background: var(--paper-soft);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(14, 24, 20, 0.12);
+  color: var(--ink);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.music-toggle {
+.util-btn {
   appearance: none;
   border: 0;
   background: transparent;
-  color: #cbd8ce;
+  color: var(--ink);
+  height: 100%;
+  padding: 0 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 9px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease;
 }
 
-.music-toggle[aria-pressed="true"] {
-  color: var(--gold-text);
+.util-btn:hover {
+  background: var(--paper-hover);
 }
 
-.music-toggle:hover {
-  background: rgba(232, 200, 132, 0.12);
+.music-toggle.is-active {
+  color: var(--pine);
 }
 
-.header-sep {
+.util-divider {
   width: 1px;
-  height: 15px;
-  background: linear-gradient(180deg, transparent, rgba(232, 200, 132, 0.36), transparent);
+  height: 16px;
+  background: var(--rule);
   flex: 0 0 auto;
 }
 
@@ -499,44 +413,25 @@ const renderedPins = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 4px;
-  font-size: 12.5px;
-  color: #dde8de;
+  padding: 0 11px;
+  font-size: 12px;
+  color: var(--ink-secondary);
   white-space: nowrap;
 }
 
 .weather-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex: 0 0 auto;
 }
 
-.header-action-btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: #f4f6ef;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
-}
-
-.header-action-btn:hover {
-  background: rgba(232, 200, 132, 0.14);
-  color: #fff8e6;
-}
-
-/* ==================== 3D Projected Spatial Pins ==================== */
+/* ==================== 3D Projected Spatial Diorama Tags ==================== */
 .spatial-pins-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transition: opacity 600ms ease;
+  transition: opacity 550ms ease;
 }
 
 .portal-overlay.is-intro .spatial-pins-layer {
@@ -559,294 +454,248 @@ const renderedPins = computed(() => {
   flex-direction: column;
   align-items: center;
   translate: -50% -100%;
-  transition: opacity 220ms ease;
+  transition: opacity 200ms ease;
 }
 
 .spatial-pin.is-dimmed {
-  opacity: 0.44;
+  opacity: 0.42;
 }
 
 .pin-card {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(13, 29, 22, 0.82);
-  border: 1px solid rgba(232, 200, 132, 0.32);
-  color: #f5f7f0;
-  box-shadow: 0 10px 24px rgba(7, 18, 13, 0.32), inset 0 1px 0 rgba(255, 250, 236, 0.09);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 5px 10px;
+  border-radius: 3px;
+  background: rgba(247, 244, 236, 0.94);
+  border: 1px solid rgba(24, 35, 30, 0.16);
+  color: var(--ink);
+  box-shadow: 0 6px 18px rgba(14, 24, 20, 0.14);
   white-space: nowrap;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  transition: transform 180ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .spatial-pin.is-primary .pin-card {
-  background: linear-gradient(135deg, rgba(16, 36, 27, 0.92), rgba(24, 51, 39, 0.9));
-  border-color: rgba(240, 206, 130, 0.7);
-  padding: 7px 14px;
+  background: var(--pine);
+  border-color: var(--pine);
+  color: var(--paper);
+  padding: 6px 12px;
 }
 
-.spatial-pin.is-offline .pin-card {
-  border-color: rgba(236, 166, 128, 0.56);
+.pin-seal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d56552;
+  flex: 0 0 auto;
 }
 
 .pin-landmark {
-  font-family: var(--portal-display-font);
-  font-size: 13.5px;
+  font-family: var(--font-serif);
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #fffdf5;
+  letter-spacing: 0.07em;
 }
 
 .pin-sep {
-  opacity: 0.42;
-  font-size: 11px;
+  opacity: 0.32;
+  font-size: 10.5px;
 }
 
 .pin-module {
-  font-size: 12px;
+  font-size: 11.5px;
   letter-spacing: 0.04em;
-  color: #cce0d2;
+  color: var(--ink-secondary);
 }
 
 .spatial-pin.is-primary .pin-module {
-  color: var(--gold-text);
-}
-
-.spatial-pin.is-offline .pin-module {
-  color: #f5c9a8;
+  color: rgba(247, 244, 236, 0.78);
 }
 
 .pin-stem {
   width: 1px;
-  height: 22px;
-  background: linear-gradient(180deg, rgba(236, 204, 134, 0.85), rgba(236, 204, 134, 0.12));
-  transition: height 200ms ease;
+  height: 20px;
+  background: rgba(247, 244, 236, 0.85);
+  box-shadow: 0 0 2px rgba(16, 28, 23, 0.45);
+  transition: height 180ms ease;
 }
 
 .spatial-pin.is-primary .pin-stem {
-  height: 26px;
-  background: linear-gradient(180deg, #efd087, rgba(239, 208, 135, 0.14));
+  height: 24px;
 }
 
 .pin-anchor {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #f8eac6;
-  border: 2px solid #2b5446;
-  box-shadow: 0 0 0 3px rgba(242, 214, 148, 0.28);
+  background: var(--paper);
+  border: 1.5px solid var(--pine);
+  box-shadow: 0 1px 4px rgba(14, 24, 20, 0.35);
 }
 
 .spatial-pin:hover .pin-card,
 .spatial-pin.is-focused .pin-card {
-  transform: translateY(-4px);
-  background: var(--gold-foil);
-  border-color: #fff2ce;
-  box-shadow: 0 14px 30px rgba(8, 20, 15, 0.4), 0 0 20px rgba(232, 196, 118, 0.25);
-}
-
-.spatial-pin:hover .pin-landmark,
-.spatial-pin.is-focused .pin-landmark {
-  color: #13281f;
+  transform: translateY(-3px);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 
 .spatial-pin:hover .pin-module,
 .spatial-pin.is-focused .pin-module {
-  color: #2c4a3d;
+  color: rgba(247, 244, 236, 0.76);
 }
 
 .spatial-pin:hover .pin-stem,
 .spatial-pin.is-focused .pin-stem {
-  height: 28px;
+  height: 25px;
 }
 
-/* ==================== Luxury Smoked-Jade Glass Focus Card ==================== */
+/* ==================== Museum Exhibition Placard Card (De-AI'd!) ==================== */
 .focus-brief {
   position: absolute;
-  left: clamp(18px, 2.6vw, 34px);
-  bottom: 136px;
+  left: clamp(18px, 2.8vw, 36px);
+  bottom: 122px;
   z-index: 28;
-  width: min(400px, calc(100vw - 36px));
-  padding: 15px 18px 16px;
-  border-radius: 18px;
-  background: var(--jade-glass);
-  border: 1px solid var(--gold-border);
-  box-shadow:
-    0 24px 54px rgba(6, 15, 11, 0.48),
-    inset 0 1px 0 rgba(255, 250, 236, 0.12);
-  backdrop-filter: blur(22px) saturate(1.25);
-  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+  width: min(336px, calc(100vw - 36px));
+  border-radius: 5px;
+  background: var(--paper-soft);
+  border: 1px solid var(--rule);
+  box-shadow: 0 16px 40px rgba(14, 24, 20, 0.18);
   pointer-events: auto;
   overflow: hidden;
 }
 
-/* Top brushed champagne-gold specular accent hairline */
-.focus-brief::before {
-  content: "";
-  position: absolute;
-  inset: 0 18px auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(246, 220, 158, 0.78), transparent);
-  pointer-events: none;
-}
-
-.focus-brief-top {
+.placard-meta {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 9px;
+  gap: 8px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--rule);
 }
 
-.focus-title-group {
+.placard-meta-left {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.focus-kicker {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  color: var(--gold-text);
-  opacity: 0.92;
-}
-
-.focus-title {
-  margin: 0;
-  font-family: var(--portal-display-font);
-  font-size: 18px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: #fffdf5;
-  line-height: 1.25;
-}
-
-.focus-top-right {
-  display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
-}
-
-.focus-badge {
   font-size: 11px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: rgba(232, 200, 132, 0.14);
-  border: 1px solid rgba(232, 200, 132, 0.34);
-  color: #f4dfa8;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  min-width: 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.focus-badge--offline {
-  background: rgba(214, 118, 76, 0.18);
-  border-color: rgba(238, 166, 128, 0.42);
-  color: #fbd1b4;
+.placard-index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--vermilion);
+  letter-spacing: 0.04em;
 }
 
-.focus-dismiss {
+.placard-category {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.placard-dot {
+  opacity: 0.4;
+}
+
+.placard-close {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: #cad8ce;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  width: 24px;
+  height: 24px;
+  margin-right: -4px;
+  border-radius: 3px;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
 }
 
-.focus-dismiss:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+.placard-close:hover {
+  background: var(--paper-hover);
+  color: var(--ink);
 }
 
-.dismiss-icon {
+.close-icon {
   width: 13px;
   height: 13px;
 }
 
-.focus-brief-bottom {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
+.placard-body {
+  padding: 13px 16px 14px;
 }
 
-.focus-desc {
+.placard-title {
+  margin: 0 0 6px;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.placard-desc {
   margin: 0;
-  font-size: 12.8px;
-  line-height: 1.62;
-  color: rgba(226, 236, 229, 0.86);
+  font-size: 12.6px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
 }
 
-.focus-enter-btn {
-  position: relative;
-  overflow: hidden;
+.placard-action {
   appearance: none;
-  border: 1px solid rgba(255, 245, 214, 0.52);
-  border-radius: 999px;
-  background: var(--gold-foil);
-  color: #13281f;
-  padding: 8px 16px;
-  display: inline-flex;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  width: 100%;
+  padding: 11px 16px;
+  display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
   font-size: 12.8px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  color: var(--pine);
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, filter 200ms ease;
+  transition: background 160ms ease, color 160ms ease;
 }
 
-.focus-enter-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 -110%;
-  width: 75%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-20deg);
-  transition: left 520ms ease;
+.placard-action:hover {
+  background: var(--pine);
+  color: var(--paper);
 }
 
-.focus-enter-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), 0 0 18px rgba(232, 198, 122, 0.28);
-  filter: brightness(1.04);
-}
-
-.focus-enter-btn:hover::after {
-  left: 140%;
-}
-
-.focus-enter-btn:hover .enter-arrow {
-  transform: translateX(3px);
-}
-
-.enter-arrow {
+.placard-arrow {
+  font-size: 14px;
   transition: transform 180ms ease;
+}
+
+.placard-action:hover .placard-arrow {
+  transform: translateX(3px);
 }
 
 .card-fade-enter-active,
 .card-fade-leave-active {
-  transition: opacity 220ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 180ms ease, transform 180ms ease;
 }
 
 .card-fade-enter-from,
 .card-fade-leave-to {
   opacity: 0;
-  transform: translateY(10px) scale(0.985);
+  transform: translateY(6px);
 }
 
-/* ==================== Luxury Floating Smoked-Jade Bottom Console ==================== */
+/* ==================== Architectural Matte-Paper Bottom Index Bar ==================== */
 .portal-dock-wrap {
   position: relative;
   isolation: isolate;
@@ -854,32 +703,26 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 16px clamp(14px, 2vw, 24px) max(18px, env(safe-area-inset-bottom));
+  gap: 8px;
+  padding: 12px clamp(14px, 2vw, 24px) max(18px, env(safe-area-inset-bottom));
 }
 
 .portal-dock-wrap::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -32px 0 0;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(8, 19, 14, 0.42) 34%,
-    rgba(8, 19, 14, 0.76) 76%,
-    rgba(7, 16, 12, 0.9) 100%
-  );
+  inset: -24px 0 0;
+  background: linear-gradient(to bottom, transparent 0%, rgba(12, 22, 18, 0.34) 68%, rgba(12, 22, 18, 0.52) 100%);
   pointer-events: none;
 }
 
 .scene-cue {
   margin: 0;
-  font-size: 11.8px;
+  font-size: 11.5px;
   letter-spacing: 0.1em;
-  color: rgba(226, 236, 228, 0.82);
-  text-shadow: 0 1px 6px rgba(6, 16, 11, 0.85);
-  transition: opacity 180ms ease;
+  color: rgba(247, 244, 236, 0.88);
+  text-shadow: 0 1px 6px rgba(10, 18, 14, 0.72);
+  transition: opacity 160ms ease;
 }
 
 .cue-mobile {
@@ -887,95 +730,42 @@ const renderedPins = computed(() => {
 }
 
 .portal-dock {
-  position: relative;
   pointer-events: auto;
   display: flex;
   flex-direction: row-reverse;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 22px;
-  background: var(--jade-glass);
-  border: 1px solid var(--gold-border);
-  box-shadow:
-    0 22px 54px rgba(5, 14, 10, 0.5),
-    inset 0 1px 0 rgba(255, 250, 236, 0.12);
-  backdrop-filter: blur(22px) saturate(1.25);
-  -webkit-backdrop-filter: blur(22px) saturate(1.25);
-  max-width: min(1040px, calc(100vw - 28px));
-}
-
-/* Subtle metallic top specular rim across the console */
-.portal-dock::before {
-  content: "";
-  position: absolute;
-  inset: 0 28px auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(246, 220, 158, 0.62), transparent);
-  pointer-events: none;
-}
-
-.dock-gold-divider {
-  width: 1px;
-  height: 36px;
-  background: linear-gradient(180deg, transparent, rgba(232, 200, 132, 0.42), transparent);
-  flex: 0 0 auto;
-}
-
-/* Signature Brushed Champagne-Gold Primary Flagship CTA */
-.dock-primary {
-  position: relative;
+  align-items: stretch;
+  background: var(--paper-soft);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  box-shadow: 0 16px 40px rgba(12, 22, 18, 0.22);
   overflow: hidden;
+  max-width: min(980px, calc(100vw - 28px));
+}
+
+/* Primary Matte Deep Pine Focal Action */
+.dock-primary {
   appearance: none;
-  border: 1px solid rgba(255, 245, 214, 0.62);
-  border-radius: 15px;
-  background: var(--gold-foil);
-  color: #12261d;
-  min-height: 54px;
-  padding: 8px 14px 8px 10px;
+  border: 0;
+  background: var(--pine);
+  color: var(--paper);
+  padding: 11px 18px;
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   cursor: pointer;
   flex: 0 0 auto;
-  box-shadow:
-    0 10px 26px rgba(6, 16, 11, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease, filter 200ms ease;
-}
-
-.dock-primary::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 -110%;
-  width: 72%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
-  transform: skewX(-20deg);
-  transition: left 580ms ease;
+  transition: background 160ms ease;
 }
 
 .dock-primary:hover,
 .dock-primary.is-focused {
-  transform: translateY(-2px);
-  box-shadow:
-    0 14px 32px rgba(6, 16, 11, 0.44),
-    0 0 24px rgba(236, 202, 126, 0.3);
-  filter: brightness(1.04);
+  background: var(--pine-hover);
 }
 
-.dock-primary:hover::after {
-  left: 145%;
-}
-
-.primary-emblem {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #1b3f32 0%, #10261d 100%);
-  color: #f4dca2;
-  box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.25), 0 4px 10px rgba(10, 22, 17, 0.28);
+.primary-icon {
+  width: 20px;
+  height: 20px;
+  color: rgba(247, 244, 236, 0.86);
   flex: 0 0 auto;
 }
 
@@ -983,153 +773,132 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.2;
+  line-height: 1.24;
 }
 
 .dock-primary-text strong {
-  font-family: var(--portal-display-font);
-  font-size: 15.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #11241b;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--paper);
 }
 
 .dock-primary-text small {
   font-size: 11px;
-  color: #2f4d3f;
-  letter-spacing: 0.03em;
-}
-
-.dock-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(17, 36, 27, 0.9);
-  color: #f5dfaa;
-  font-size: 11.8px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  margin-left: 4px;
-  transition: transform 200ms ease, background 200ms ease;
-}
-
-.dock-primary:hover .dock-go-arrow {
-  transform: translateX(2px);
+  color: rgba(247, 244, 236, 0.68);
+  letter-spacing: 0.04em;
 }
 
 .dock-go-arrow {
+  font-size: 15px;
+  color: rgba(247, 244, 236, 0.82);
+  margin-left: 6px;
   transition: transform 180ms ease;
 }
 
-/* Secondary Sculpted Module Medallions */
+.dock-primary:hover .dock-go-arrow {
+  transform: translateX(3px);
+}
+
+/* Clean Hairline Architectural Module Strip */
 .dock-tools {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
 }
 
 .dock-tool-btn {
   position: relative;
   appearance: none;
-  border: 1px solid transparent;
+  border: 0;
+  border-left: 1px solid var(--rule);
   background: transparent;
-  color: #eef3ee;
-  border-radius: 14px;
-  min-height: 52px;
-  padding: 7px 11px;
+  color: var(--ink);
+  padding: 10px 15px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), background 180ms ease, border-color 180ms ease;
+  transition: background 150ms ease, color 150ms ease;
 }
 
 .dock-tool-btn::after {
   content: "";
   position: absolute;
-  left: 18%;
-  right: 18%;
-  bottom: 2px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: 2px;
-  border-radius: 2px;
-  background: var(--gold-foil);
-  opacity: 0;
-  transform: scaleX(0.4);
-  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--pine);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms ease;
 }
 
-.tool-medallion {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(226, 238, 228, 0.14);
-  color: #c8e2d1;
-  flex: 0 0 auto;
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
-}
-
-.dock-tool-btn.is-offline .tool-medallion {
-  color: #f3c6a3;
-  border-color: rgba(243, 198, 163, 0.22);
+.dock-tool-btn.is-offline::after {
+  background: var(--vermilion);
 }
 
 .dock-tool-btn:hover,
 .dock-tool-btn.is-focused {
-  background: rgba(232, 200, 132, 0.1);
-  border-color: rgba(232, 200, 132, 0.32);
-  transform: translateY(-2px);
+  background: var(--paper-hover);
 }
 
-.dock-tool-btn:hover .tool-medallion,
-.dock-tool-btn.is-focused .tool-medallion {
-  background: rgba(232, 200, 132, 0.18);
-  border-color: rgba(242, 212, 146, 0.54);
-  color: #fae6b4;
-  box-shadow: 0 0 14px rgba(232, 200, 132, 0.2);
-}
-
+.dock-tool-btn:hover::after,
 .dock-tool-btn.is-focused::after {
-  opacity: 1;
   transform: scaleX(1);
+}
+
+.tool-index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: var(--ink-muted);
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.dock-tool-btn.is-focused .tool-index {
+  color: var(--vermilion);
+}
+
+.dock-icon {
+  width: 17px;
+  height: 17px;
+  color: var(--pine);
+  flex: 0 0 auto;
+}
+
+.dock-tool-btn.is-offline .dock-icon {
+  color: var(--vermilion);
 }
 
 .dock-tool-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.22;
+  line-height: 1.24;
 }
 
 .dock-tool-copy strong {
-  font-size: 13.2px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #f8faf6;
+  color: var(--ink);
 }
 
 .dock-tool-copy small {
   font-size: 11px;
-  color: rgba(206, 224, 211, 0.72);
-}
-
-.dock-icon {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 auto;
+  color: var(--ink-muted);
 }
 
 /* ==================== Tablet & Compact Desktop ==================== */
-@media (max-width: 1140px) {
+@media (max-width: 1080px) {
   .dock-tool-btn {
-    padding: 6px 8px;
+    padding: 10px 11px;
   }
 
+  .tool-index,
   .dock-tool-copy small {
     display: none;
   }
@@ -1139,7 +908,7 @@ const renderedPins = computed(() => {
   }
 }
 
-/* ==================== Dedicated Luxury Mobile Portrait Layout (390x844 / 430x932) ==================== */
+/* ==================== Mobile Portrait Layout (390x844 / 430x932) ==================== */
 @media (max-width: 767px) {
   .portal-topbar {
     padding: max(12px, env(safe-area-inset-top)) 12px 0;
@@ -1147,79 +916,47 @@ const renderedPins = computed(() => {
   }
 
   .hero-masthead {
-    gap: 8px;
-    max-width: calc(100vw - 128px);
+    gap: 2px;
+    max-width: calc(100vw - 118px);
   }
 
-  .masthead-rail {
-    padding-top: 3px;
+  .masthead-kicker {
+    font-size: 10px;
+    letter-spacing: 0.14em;
   }
 
-  .masthead-diamond {
-    width: 6px;
-    height: 6px;
-  }
-
-  .masthead-line {
-    min-height: 28px;
-  }
-
-  .masthead-eyebrow {
-    font-size: 10.5px;
-    letter-spacing: 0.12em;
-    gap: 5px;
-  }
-
-  .eyebrow-icon {
-    width: 13px;
-    height: 13px;
-  }
-
-  .eyebrow-tag,
-  .eyebrow-dot,
-  .masthead-seal,
+  .kicker-slash,
+  .masthead-kicker span:last-child,
   .masthead-subtitle,
   .header-weather,
-  .weather-extra,
-  .music-label,
-  .header-action-btn--desktop,
+  .util-label,
+  .util-desktop-only,
   .cue-desktop {
     display: none;
   }
 
   .masthead-title {
-    font-size: 18.5px;
-    letter-spacing: 0.05em;
+    font-size: 18px;
+    letter-spacing: 0.06em;
   }
 
   .portal-header-actions {
-    min-height: 38px;
-    padding: 2px 6px;
-    gap: 2px;
-    flex-shrink: 0;
+    height: 34px;
   }
 
-  .music-toggle {
-    min-width: 34px;
-    min-height: 34px;
-    justify-content: center;
-    padding: 0 5px;
+  .util-btn {
+    padding: 0 9px;
+    font-size: 11.5px;
   }
 
-  .header-action-btn {
-    min-height: 34px;
-    padding: 0 8px;
-    font-size: 11.8px;
-  }
-
-  /* Compact spatial pins on mobile */
+  /* Compact spatial pins on narrow viewports */
   .pin-card {
-    padding: 4px 9px;
+    padding: 4px 8px;
     gap: 4px;
   }
 
   .spatial-pin.is-primary .pin-card {
-    padding: 5px 11px;
+    padding: 5px 10px;
   }
 
   .pin-landmark {
@@ -1247,43 +984,35 @@ const renderedPins = computed(() => {
     height: 18px;
   }
 
-  /* Sleek compact smoked-jade focus card positioned cleanly above mobile console */
+  /* Crisp compact Xuanzhi museum placard above bottom dock */
   .focus-brief {
     left: 12px;
     right: 12px;
     width: auto;
-    bottom: 176px;
-    padding: 13px 14px;
-    border-radius: 16px;
+    bottom: 148px;
   }
 
-  .focus-brief-top {
-    margin-bottom: 7px;
+  .placard-meta {
+    padding: 7px 12px;
   }
 
-  .focus-title {
-    font-size: 16px;
+  .placard-body {
+    padding: 10px 12px 11px;
   }
 
-  .focus-brief-bottom {
-    flex-direction: row;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 10px;
+  .placard-title {
+    font-size: 16.5px;
+    margin-bottom: 4px;
   }
 
-  .focus-desc {
+  .placard-desc {
     font-size: 12px;
-    line-height: 1.5;
-    flex: 1;
-    min-width: 0;
+    line-height: 1.55;
   }
 
-  .focus-enter-btn {
-    padding: 8px 13px;
-    font-size: 12px;
-    white-space: nowrap;
-    flex-shrink: 0;
+  .placard-action {
+    padding: 9px 12px;
+    font-size: 12.2px;
   }
 
   .cue-mobile {
@@ -1291,7 +1020,7 @@ const renderedPins = computed(() => {
   }
 
   .portal-dock-wrap {
-    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 6px 12px max(12px, env(safe-area-inset-bottom));
     gap: 6px;
   }
 
@@ -1300,48 +1029,41 @@ const renderedPins = computed(() => {
     pointer-events: none;
   }
 
-  /* Two-tier sculpted luxury mobile console: smoked-jade medallion dock + gold flagship CTA */
   .portal-dock {
     width: 100%;
     max-width: 100%;
     flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 8px;
-    border-radius: 20px;
-  }
-
-  .dock-gold-divider {
-    display: none;
+    border-radius: 6px;
   }
 
   .dock-tools {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
   }
 
   .dock-tool-btn {
+    border-left: 0;
+    border-right: 1px solid var(--rule);
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 5px;
-    padding: 6px 2px 7px;
-    min-height: 60px;
-    border-radius: 13px;
+    gap: 4px;
+    padding: 9px 2px 8px;
+    min-height: 54px;
+  }
+
+  .dock-tool-btn:last-child {
+    border-right: 0;
   }
 
   .dock-tool-btn::after {
-    left: 28%;
-    right: 28%;
-    bottom: 2px;
+    top: 0;
+    bottom: auto;
   }
 
-  .tool-medallion {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+  .tool-index {
+    display: none;
   }
 
   .dock-tool-copy {
@@ -1359,10 +1081,9 @@ const renderedPins = computed(() => {
 
   .dock-primary {
     width: 100%;
-    justify-content: flex-start;
-    padding: 8px 10px;
-    min-height: 54px;
-    border-radius: 14px;
+    border-top: 1px solid rgba(24, 35, 30, 0.14);
+    padding: 11px 14px;
+    min-height: 50px;
   }
 
   .dock-primary-text {
@@ -1371,12 +1092,11 @@ const renderedPins = computed(() => {
   }
 
   .dock-primary-text strong {
-    font-size: 15px;
+    font-size: 14.5px;
   }
 
-  .dock-go {
+  .dock-go-arrow {
     margin-left: auto;
-    padding: 6px 12px;
   }
 }
 
@@ -1396,23 +1116,12 @@ const renderedPins = computed(() => {
     padding: 6px 14px 8px;
   }
 
-  .portal-dock {
-    padding: 5px 8px;
-  }
-
   .dock-primary {
-    min-height: 44px;
-    padding: 5px 10px;
+    padding: 7px 14px;
   }
 
   .dock-primary-text small {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .masthead-title {
-    animation: none;
   }
 }
 </style>

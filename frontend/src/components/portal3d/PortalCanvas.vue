@@ -10,7 +10,7 @@
     @pointerleave="onPointerLeave"
     @wheel.passive="onWheel"
   >
-    <canvas ref="canvasRef" class="portal-webgl-canvas" aria-label="无锡灵山胜境三维交互画卷" />
+    <canvas ref="canvasRef" class="portal-webgl-canvas" aria-label="AI 数字人智能导览平台三维交互画卷" />
   </div>
 </template>
 
