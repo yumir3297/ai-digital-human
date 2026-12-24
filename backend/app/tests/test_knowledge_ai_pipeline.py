@@ -143,7 +143,7 @@ def test_subject_scoped_repository_retrieval_includes_linked_published_entry(tmp
             await session.commit()
             service = RepositoryBackedRAGService(__import__("app.repositories.knowledge", fromlist=["KnowledgeRepository"]).KnowledgeRepository(session), QueryRewriter(), Reranker())
             documents = await service.retrieve("地标", scope=RetrievalScope(subject_entry_id=attraction.id))
-            assert [document.entry_id for document in documents] == [material.id]
+            assert [document.entry_id for document in documents] == [material.id, attraction.id]
         finally:
             await session.close()
             await engine.dispose()

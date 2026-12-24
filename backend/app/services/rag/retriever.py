@@ -13,6 +13,7 @@ from app.models.knowledge_workspace import RevisionSubjectLink
 from app.repositories.knowledge import KnowledgeRepository
 from app.repositories.knowledge_chunk import KnowledgeChunkRepository
 from app.services.rag.base import BaseRAGService, RetrievalScope, RetrievedDocument
+from app.services.rag.bm25_reranker import tokenize_for_bm25
 from app.services.rag.query_rewriter import QueryRewriter
 from app.services.rag.reranker import Reranker
 
@@ -266,14 +267,19 @@ class RepositoryBackedRAGService(BaseRAGService):
             if category is not None:
                 statement = statement.where(KnowledgeEntry.category == category)
         else:
-            pattern = f"%{normalized}%"
-            statement = statement.where(
-                or_(
-                    KnowledgeEntry.title.ilike(pattern),
-                    KnowledgeEntry.content.ilike(pattern),
-                    KnowledgeEntry.aliases.ilike(pattern),
+            if subject_entry_id is None:
+                pattern = f"%{normalized}%"
+                statement = statement.where(
+                    or_(
+                        KnowledgeEntry.title.ilike(pattern),
+                        KnowledgeEntry.content.ilike(pattern),
+                        KnowledgeEntry.aliases.ilike(pattern),
+                    )
                 )
-            )
+            # The revision-subject relation already bounds this fallback to
+            # published material about the selected subject. A whole spoken
+            # question is almost never a substring of the article; applying
+            # that predicate here makes the subject scope return nothing.
             if category is not None:
                 statement = statement.where(KnowledgeEntry.category == category)
             if subject_entry_id is not None:
@@ -286,7 +292,7 @@ class RepositoryBackedRAGService(BaseRAGService):
                 ).where(
                     or_(KnowledgeEntry.id == subject_entry_id, RevisionSubjectLink.id.is_not(None))
                 )
-        result = await session.execute(statement.limit(limit))
+        result = await session.execute(statement.order_by(KnowledgeEntry.id).limit(limit))
         return [
             SimpleNamespace(
                 id=row.id,
@@ -326,9 +332,16 @@ class RepositoryBackedRAGService(BaseRAGService):
         documents: list[RetrievedDocument] = []
         query_tokens = Counter(token for token in normalized.split(" ") if token)
 
+        if scope is not None and scope.subject_entry_id is not None:
+            query_tokens = Counter(tokenize_for_bm25(normalized))
+
         for entry in candidates:
             haystack = f"{entry.title} {entry.content} {entry.aliases}"
-            score = sum(haystack.count(token) for token in query_tokens)
+            if scope is not None and scope.subject_entry_id is not None:
+                terms = Counter(tokenize_for_bm25(haystack))
+                score = sum(min(terms[token], count) for token, count in query_tokens.items())
+            else:
+                score = sum(haystack.count(token) for token in query_tokens)
             documents.append(
                 RetrievedDocument(
                     title=entry.title,
@@ -341,5 +354,7 @@ class RepositoryBackedRAGService(BaseRAGService):
                 )
             )
 
+        if scope is not None and scope.subject_entry_id is not None:
+            documents.sort(key=lambda document: document.score, reverse=True)
         ranked = self.reranker.rerank(query, documents, top_k=top_k)
         return [item.document for item in ranked]
