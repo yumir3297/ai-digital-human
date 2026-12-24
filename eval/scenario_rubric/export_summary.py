@@ -26,21 +26,21 @@ def read(path: Path) -> dict:
 
 def write_csv(path: Path, rows: list[dict]) -> None:
     with path.open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("before", "after", "qa", "guide", "v1", "v2"):
+    for name in ("before", "after", "qa", "qa50", "guide", "v1", "v2"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    before, after, qa, guide, v1, v2 = (read(getattr(args, name)) for name in
-                                          ("before", "after", "qa", "guide", "v1", "v2"))
+    before, after, qa, qa50, guide, v1, v2 = (read(getattr(args, name)) for name in
+                                                ("before", "after", "qa", "qa50", "guide", "v1", "v2"))
     fixture_sha = sha(ROOT / "eval/competition_rc/retrieval-fixture.json")
-    if any(x.get("fixture_sha256") != fixture_sha for x in (before, after, qa)):
+    if any(x.get("fixture_sha256") != fixture_sha for x in (before, after, qa, qa50)):
         raise ValueError("retrieval fixture identity mismatch")
     for item, file in ((v1, "cases-v1.json"), (v2, "cases-v2.json")):
         if item["metadata"]["case_set_sha256"] != sha(ROOT / "eval/scenario_rubric" / file):
@@ -51,6 +51,8 @@ def main() -> None:
         raise ValueError("guide annotation denominator changed")
     if qa["summary"]["historical"]["count"] != 27 or qa["summary"]["independent"]["count"] != 9:
         raise ValueError("four-stage QA denominator changed")
+    if [qa50["summary"][name]["count"] for name in ("historical", "independent", "probes")] != [27, 9, 14]:
+        raise ValueError("50-case four-stage QA denominator changed")
     if len(before["cases"]) != 27 or len(after["cases"]) != 27:
         raise ValueError("27-case retrieval evidence incomplete")
     retrieval = []
@@ -67,17 +69,19 @@ def main() -> None:
             "after_no_answer_evidence_cases": round(b["no_answer_any_evidence_rate"] * 6),
         })
     qa_rows = []
-    for group in ("historical", "independent"):
-        s = qa["summary"][group]
-        qa_rows.append({"group": group, "count": s["count"], "answerable_n": s["answerable"],
-                        "unanswerable_n": s["no_answer"], "ambiguous_n": s["ambiguous"],
-                        "retrieval_full_gold": s["stage_1_retrieval_full_gold"],
-                        "sources_full_gold": s["stage_2_sources_full_gold"],
-                        "no_answer_sources_suppressed": s["stage_2_no_answer_sources_suppressed"],
-                        "no_answer_final_citations_suppressed": s["stage_3_no_answer_final_citations_suppressed"],
-                        "supported_case_citations_gold_only": s["stage_3_supported_case_citations_gold_only"],
-                        "ambiguous_clarification": s["stage_4_ambiguous_clarification"],
-                        "completed": s["all_cases_done"]})
+    for source, groups, batch in ((qa, ("historical", "independent"), "frozen_36"),
+                                  (qa50, ("historical", "independent", "probes"), "followup_50")):
+        for group in groups:
+            s = source["summary"][group]
+            qa_rows.append({"batch": batch, "group": group, "count": s["count"], "answerable_n": s["answerable"],
+                            "unanswerable_n": s["no_answer"], "ambiguous_n": s["ambiguous"],
+                            "retrieval_full_gold": s["stage_1_retrieval_full_gold"],
+                            "sources_full_gold": s["stage_2_sources_full_gold"],
+                            "no_answer_sources_suppressed": s["stage_2_no_answer_sources_suppressed"],
+                            "no_answer_final_citations_suppressed": s["stage_3_no_answer_final_citations_suppressed"],
+                            "supported_case_citations_gold_only": s["stage_3_supported_case_citations_gold_only"],
+                            "ambiguous_clarification": s["stage_4_ambiguous_clarification"],
+                            "completed": s["all_cases_done"]})
     guide_summary = {key: guide["summary"][key] for key in (
         "questions", "double_label_agreement", "excluded_disagreement", "raw_correct", "system_correct",
         "should_not_reuse", "raw_false_reuse", "system_false_reuse", "intercepted_false_reuse",
@@ -105,7 +109,7 @@ def main() -> None:
     result = {"schema_version": 1, "synthetic_inputs": True, "real_model_end_to_end": False,
               "note": "Retrieval P/R/MRR are not answer accuracy. v1/v2 scene passes are different action contracts, not 42 independent successes or a RAG win. Guide decisions replay archived predictions, not model rerun. QA used built-in stub generator.",
               "evidence_sha256": {name: sha(getattr(args, name)) for name in
-                                  ("before", "after", "qa", "guide", "v1", "v2")},
+                                  ("before", "after", "qa", "qa50", "guide", "v1", "v2")},
               "retrieval": retrieval, "qa_four_stages": qa_rows,
               "guide_system_decision_replay": guide_summary,
               "guide_system_decision_comparison": guide_comparison,

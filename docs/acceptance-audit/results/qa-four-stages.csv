@@ -1,3 +1,6 @@
-group,count,answerable_n,unanswerable_n,ambiguous_n,retrieval_full_gold,sources_full_gold,no_answer_sources_suppressed,no_answer_final_citations_suppressed,supported_case_citations_gold_only,ambiguous_clarification,completed
-historical,27,19,6,2,19,19,0,0,0,0,27
-independent,9,4,3,2,4,4,0,0,0,0,9
+batch,group,count,answerable_n,unanswerable_n,ambiguous_n,retrieval_full_gold,sources_full_gold,no_answer_sources_suppressed,no_answer_final_citations_suppressed,supported_case_citations_gold_only,ambiguous_clarification,completed
+frozen_36,historical,27,19,6,2,19,19,0,0,0,0,27
+frozen_36,independent,9,4,3,2,4,4,0,0,0,0,9
+followup_50,historical,27,19,6,2,19,19,0,0,0,0,27
+followup_50,independent,9,4,3,2,4,4,0,0,0,0,9
+followup_50,probes,14,7,5,2,7,7,0,0,0,0,14

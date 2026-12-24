@@ -7,6 +7,7 @@
     "before": "1b73d18809c8a5c8accb94e60c66f3d412f8e191cc0c8123626560ebd0ba1d3b",
     "after": "e2ee0729b9bc548ad81a933f2c9ff62ef1559c250c0df4803a91e5830d4e5987",
     "qa": "c1a89f971a88bcb00a9b36cd5b8fccb756412ec7a4390b489ac9a842075251ea",
+    "qa50": "8793d2d3c78a429c1888e8e590fc7fec14850b5cd664fddafb3ff87cf7084a83",
     "guide": "8d67f3774d8edb4afc9044bddfd90782585ebc33472dcedfd315d4537ebd7338",
     "v1": "7d9fcf6e016e72c192e68c4cc7719845f89d03424275e7604d500cf0afa2d562",
     "v2": "23f727b0fcb308e99daaf2f40321c7e2f8bf7070fa813c873df2f8633820fc81"
@@ -54,6 +55,7 @@
   ],
   "qa_four_stages": [
     {
+      "batch": "frozen_36",
       "group": "historical",
       "count": 27,
       "answerable_n": 19,
@@ -68,6 +70,7 @@
       "completed": 27
     },
     {
+      "batch": "frozen_36",
       "group": "independent",
       "count": 9,
       "answerable_n": 4,
@@ -80,6 +83,51 @@
       "supported_case_citations_gold_only": 0,
       "ambiguous_clarification": 0,
       "completed": 9
+    },
+    {
+      "batch": "followup_50",
+      "group": "historical",
+      "count": 27,
+      "answerable_n": 19,
+      "unanswerable_n": 6,
+      "ambiguous_n": 2,
+      "retrieval_full_gold": 19,
+      "sources_full_gold": 19,
+      "no_answer_sources_suppressed": 0,
+      "no_answer_final_citations_suppressed": 0,
+      "supported_case_citations_gold_only": 0,
+      "ambiguous_clarification": 0,
+      "completed": 27
+    },
+    {
+      "batch": "followup_50",
+      "group": "independent",
+      "count": 9,
+      "answerable_n": 4,
+      "unanswerable_n": 3,
+      "ambiguous_n": 2,
+      "retrieval_full_gold": 4,
+      "sources_full_gold": 4,
+      "no_answer_sources_suppressed": 0,
+      "no_answer_final_citations_suppressed": 0,
+      "supported_case_citations_gold_only": 0,
+      "ambiguous_clarification": 0,
+      "completed": 9
+    },
+    {
+      "batch": "followup_50",
+      "group": "probes",
+      "count": 14,
+      "answerable_n": 7,
+      "unanswerable_n": 5,
+      "ambiguous_n": 2,
+      "retrieval_full_gold": 7,
+      "sources_full_gold": 7,
+      "no_answer_sources_suppressed": 0,
+      "no_answer_final_citations_suppressed": 0,
+      "supported_case_citations_gold_only": 0,
+      "ambiguous_clarification": 0,
+      "completed": 14
     }
   ],
   "guide_system_decision_replay": {

@@ -11,6 +11,7 @@
 | 原始历史包 | `/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/`；`results/{retrieval,workflow}.json` |
 | RAG 修改前、修改后检索 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-evidence-{before,after}.json` |
 | 36 题四阶段未通过的逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-acceptance-final.json`；冻结新题 `backend/app/tests/subject_scope_holdout.json` |
+| 追加独立探针后的 50 题复核 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-50-{before,after,final}.json`；`backend/app/tests/subject_scope_probes.json`；未通过统计与原始哈希见 `backend/app/tests/evidence_gate_followup.md` |
 | GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
 | 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
 | 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
@@ -67,6 +68,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
 PYTHONDONTWRITEBYTECODE=1 python3 eval/scenario_rubric/export_summary.py \
   --before "$ROOT_PRIVATE/rag-evidence-before.json" --after "$ROOT_PRIVATE/rag-evidence-after.json" \
   --qa "$ROOT_PRIVATE/rag-qa-acceptance-final.json" \
+  --qa50 "$ROOT_PRIVATE/rag-qa-50-final.json" \
   --guide "$EVIDENCE/guide-replay.json" --v1 "$EVIDENCE/scenarios-v1.json" \
   --v2 "$EVIDENCE/scenarios-v2.json" --out docs/acceptance-audit/results
 ```
