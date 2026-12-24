@@ -12,6 +12,7 @@ from sqlalchemy import update, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.guide_loop import GuideLoopCase, GuideLoopCheck, GuideLoopPointer, GuideLoopRevision
+from app.models.knowledge import KnowledgeEntry
 from app.schemas.guide_loop import DraftRequest
 from app.services.knowledge.visibility import VisibilityService
 from app.services.qa.guidematch_gate import answer_scope_conflict, text_date_conflict
@@ -328,6 +329,17 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
     valid = (_aware_utc(revision.effective_from) <= now and
              (revision.effective_until is None or now < _aware_utc(revision.effective_until)))
     current = reference in await VisibilityService(session).filter_published([reference])
+    if not current and revision.status == "published":
+        # A superseded alias must not answer from its old revision, but a new
+        # published revision may answer via the ordinary scoped RAG path. Keep
+        # withdrawn/unpublished entries on the unavailable branch below.
+        published_revision_id = await session.scalar(
+            select(KnowledgeEntry.published_revision_id).where(
+                KnowledgeEntry.id == entry_id, KnowledgeEntry.withdrawn_at.is_(None),
+            )
+        )
+        if published_revision_id is not None and published_revision_id != revision.knowledge_revision_id:
+            return {"decision": "pass"}
     case = await session.get(GuideLoopCase, revision.case_id)
     confirmed = await session.scalar(select(GuideLoopCheck.check_id).where(
         GuideLoopCheck.case_id == revision.case_id,

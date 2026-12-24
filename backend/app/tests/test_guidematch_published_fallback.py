@@ -17,6 +17,7 @@ from app.repositories.route import RouteRepository
 from app.schemas.chat import ChatRequest
 from app.schemas.selection import SelectionContext
 from app.services.llm.openai_compatible import OpenAICompatibleLLMService
+from app.services.guide_loop.publication import resolve_visitor_answer
 from app.services.qa.faq_matcher import FAQEntry, FAQMatchResult, FAQMatcher
 from app.services.qa.guided_selector import GuidedSelectionResolver
 from app.services.rag.query_rewriter import QueryRewriter
@@ -223,6 +224,106 @@ def test_faq_target_conflict_falls_back_to_published_evidence_and_paraphrase_reu
             assert "旧的改票快捷答案" in allowed_text and "申请退票" not in allowed_text
             assert allowed_sources[0]["source"] == "旧FAQ"
             assert gate.calls == [("门票能改吗呀", "门票能改吗")]
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_revised_knowledge_skips_stale_reuse_and_falls_back_to_current_version():
+    """A superseded answer must not stop current published retrieval."""
+    async def scenario():
+        engine, session = await open_test_session()
+        try:
+            old_text = "云岬古道雨伞在东门借取。"
+            new_text = "云岬古道新公告：雨伞在西门借取。"
+            entry = KnowledgeEntry(id=91, title="云岬古道", category="景点信息",
+                                   content=new_text, source="合成新版公示")
+            case = GuideLoopCase(cluster_id="umbrella", category="retrieval_gap", status="closed")
+            session.add_all([entry, case])
+            await session.flush()
+            session.add_all([
+                KnowledgeRevision(id="old-91", knowledge_entry_id=91, title=entry.title,
+                                  category=entry.category, content=old_text, source="合成旧版公示"),
+                KnowledgeRevision(id="current-91", knowledge_entry_id=91, title=entry.title,
+                                  category=entry.category, content=new_text, source=entry.source),
+            ])
+            await session.flush()
+            entry.published_revision_id = "current-91"
+            now = datetime.now(timezone.utc)
+            session.add_all([
+                GuideLoopPointer(scope_key="umbrella:location", poi_id="umbrella", target_id="location",
+                                 revision_id="guide-old-91"),
+                GuideLoopRevision(revision_id="guide-old-91", base_revision="0", case_id="umbrella",
+                                  poi_id="umbrella", target_id="location", action="add_alias",
+                                  alias="云岬古道雨伞借取规则是什么", answer="雨伞在东门借取。",
+                                  evidence_id="synthetic-old-91", source_ref="合成旧版公示",
+                                  knowledge_entry_id=91, knowledge_revision_id="old-91",
+                                  effective_from=now.replace(year=2020), status="published",
+                                  source_reviewed=True, created_at=now),
+                GuideLoopCheck(check_id="checked-old-91", case_id="umbrella", revision_id="guide-old-91",
+                               decision="answer", passed=True, operator_passed=True),
+            ])
+            await session.commit()
+            repository = KnowledgeRepository(session)
+
+            def make_pipeline(*, complete):
+                rag = RecordingPublishedRAG(repository)
+                pipeline = _build_test_pipeline(
+                    rag_service=rag, faq_matcher=FAQMatcher(), knowledge_repository=repository,
+                    llm_service=OpenAICompatibleLLMService(Settings(_env_file=None, llm_provider="stub")),
+                    guided_selector=GuidedSelectionResolver(
+                        repository, QuickTopicRepository(session), RouteRepository(session),
+                    ),
+                    guide_loop_session=session if complete else None,
+                    guide_loop_visitor_enabled=complete,
+                )
+                return pipeline, rag
+
+            async def ask(pipeline, name):
+                return [event async for event in pipeline.stream_chat(ChatRequest(
+                    query="云岬古道雨伞借取规则是什么", session_id=name, text_only=True,
+                    selection=SelectionContext(mode="attraction", attraction_id=91),
+                ))]
+
+            full, full_rag = make_pipeline(complete=True)
+            full_events = await ask(full, "updated-full")
+            full_sources, full_text, full_done = _observed(full_events)
+            assert full_rag.calls[0]["references"] == [(91, "current-91")]
+            assert [(item["entry_id"], item["revision_id"]) for item in full_sources] == [(91, "current-91")]
+            assert full_done["hit_level"] == "rag_llm_fallback"
+            assert "雨伞在东门借取" not in full_text
+            assert "雨伞在西门借取" in full_text and "[证据1]" in full_text
+
+            ordinary, ordinary_rag = make_pipeline(complete=False)
+            ordinary_events = await ask(ordinary, "updated-ordinary")
+            ordinary_sources, ordinary_text, ordinary_done = _observed(ordinary_events)
+            assert ordinary_rag.calls[0]["references"] == [(91, "current-91")]
+            assert [(item["entry_id"], item["revision_id"]) for item in ordinary_sources] == [(91, "current-91")]
+            assert "雨伞在西门借取" in ordinary_text and "[证据1]" in ordinary_text
+            assert "雨伞在东门借取" not in ordinary_text
+            assert ordinary_done["hit_level"] == "rag_llm_fallback"
+            assert full_rag.calls == ordinary_rag.calls
+            assert (full_sources, full_text) == (ordinary_sources, ordinary_text)
+
+            # A withdrawal is different from a superseding publication: do
+            # not pass into repository fallback or resurrect the old alias.
+            entry.withdrawn_at = now
+            await session.commit()
+            withheld = await ask(full, "updated-withdrawn-full")
+            withheld_sources, withheld_text, withheld_done = _observed(withheld)
+            assert len(full_rag.calls) == 1  # Subject no longer resolves to a published entry.
+            assert withheld_done["hit_level"] == "rag_insufficient"
+            assert withheld_sources == []
+            assert "东门借取" not in withheld_text and "西门借取" not in withheld_text
+            # The lower-level visitor guard must still fail closed even when
+            # called directly with the withdrawn entry ID.
+            direct = await resolve_visitor_answer(
+                session, entry_id=91, query="云岬古道雨伞借取规则是什么",
+            )
+            assert direct["decision"] == "unavailable"
+            assert direct["sources"] == [] and "东门借取" not in direct["answer"]
         finally:
             await session.close()
             await engine.dispose()

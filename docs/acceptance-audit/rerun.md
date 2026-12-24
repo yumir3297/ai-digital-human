@@ -78,7 +78,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///
   "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_published_fallback.py -q
 ```
 
-合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。执行源码身份以本分支 HEAD 为准，见下文验证记录与 Git 提交。
+合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。新增同文件第三组：旧 GuideLoop 引用 `old-91` 时已有 `current-91`，两臂检索及展示新版相同；条目随后撤回时没有来源、旧回答或新版回答，并独立断言直接 GuideLoop 守卫仍不可用。该组在窄范围修复前测试失败（完整系统未检索新版本）；修复只处理未撤回且存在新版的旧复用引用。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。冻结 50 题未因本组重新运行，实际运行源码以本分支提交 SHA 为准。
 
 知识缺失的新合成离线配对：同一内存 SQLite 两条已发布资料，同一生产主体解析、仓库检索、QAPipeline、离线 stub；普通 RAG 不启用 GuideLoop，完整管道启用 GuideLoop（无已审核匹配），不人为注入空检索。先核对可答对照，再核对两道无答案条件／比较属性缺失的来源和引用负结果；**不是冻结 v2 N01–N03，也没有执行真实第三方生成**：
 
