@@ -29,12 +29,16 @@ from eval.competition_rc.retrieval import load_fixture, publish_corpus
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE.parents[2] / "eval/competition_rc/retrieval-fixture.json"
 HOLDOUT = HERE / "subject_scope_holdout.json"
+PROBES = HERE / "subject_scope_probes.json"
+HOLDOUT_SHA256 = "d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389"
+PROBES_SHA256 = "b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f"
 MARKER = re.compile(r"\[证据([0-9]+)\]")
 WEIGHTS_SHA256 = "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026"
 FIXTURE_SHA256 = "31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd"
 
 
-def score_one(case: dict, retrieval: list[str], sources: list[str], answer: str, done: dict | None) -> dict:
+def score_one(case: dict, retrieval: list[str], sources: list[str], answer: str, done: dict | None,
+              *, chunks: str | None = None) -> dict:
     gold = set(case["relevant"])
     # Empty qrels mean *no document supports the requested fact*. A topical
     # snippet is not counted as a supported answer or citation.
@@ -51,13 +55,24 @@ def score_one(case: dict, retrieval: list[str], sources: list[str], answer: str,
         "retrieval_recall": len(gold.intersection(retrieval)) / len(gold) if gold else None,
         "evidence_support": sorted(gold.intersection(sources)),
         "irrelevant_sources": len([item for item in sources if item not in gold]),
+        "source_precision": len([item for item in sources if item in gold]) / len(sources) if sources else None,
+        "source_only_reference_relevant": all(item in gold for item in sources) if sources and gold else None,
         "final_citation_suppressed": not markers if no_answer else None,
         "final_source_suppressed": not sources if no_answer else None,
         "citation_ids_valid": all(item is not None for item in cited),
+        "stream_final_aligned": chunks == answer if chunks is not None else None,
         "cited_gold_only": all(item in gold for item in cited) if cited else None,
         "ambiguous_clarification": clarification if ambiguous else None,
         "answer": answer, "done": done,
     }
+
+
+def source_before_answer(events: list) -> bool:
+    """Do not regard post-answer source delivery as evidence for emitted text."""
+    types = [event.type for event in events]
+    first_answer = next((i for i, kind in enumerate(types) if kind in {"text", "text_chunk", "audio"}), None)
+    first_sources = next((i for i, kind in enumerate(types) if kind == "sources"), None)
+    return first_answer is None or first_sources is not None and first_sources < first_answer
 
 
 def summarize(cases: list[dict]) -> dict:
@@ -66,16 +81,39 @@ def summarize(cases: list[dict]) -> dict:
     unsupported = [row for row in cases if row["kind"] == "no-answer"]
     ambiguous = [row for row in cases if row["kind"] == "ambiguous"]
     support = [row for row in cases if row["kind"] != "no-answer"]
+    warnings = []
+    if any(not row["final_citation_suppressed"] for row in unsupported):
+        warnings.append("no_answer_final_citations_not_suppressed")
+    if any(not row["final_source_suppressed"] for row in unsupported):
+        warnings.append("no_answer_sources_not_suppressed")
+    if any(not row["ambiguous_clarification"] for row in ambiguous):
+        warnings.append("ambiguous_entity_not_clarified")
+    if any(row["cited_gold_only"] is not True for row in support):
+        warnings.append("cited_evidence_not_exclusively_reference_relevant")
+    if any(not row["citation_ids_valid"] or not row.get("sources_before_answer", True) for row in cases):
+        warnings.append("citation_or_source_event_alignment_failed")
+    if any(row["stream_final_aligned"] is False for row in cases):
+        warnings.append("text_chunks_differ_from_final_answer")
     return {
         "count": len(cases), "answerable": len(answerable),
         "no_answer": len(unsupported), "ambiguous": len(ambiguous),
         "stage_1_retrieval_full_gold": sum(set(row["gold"]) <= set(row["retrieval"]) for row in answerable),
         "stage_1_retrieval_full_gold_denominator": len(answerable),
+        "stage_1_retrieval_full_gold_including_ambiguous": sum(
+            set(row["gold"]) <= set(row["retrieval"]) for row in support),
+        "stage_1_retrieval_full_gold_including_ambiguous_denominator": len(support),
         "stage_2_sources_full_gold": sum(set(row["gold"]) <= set(row["sources"]) for row in answerable),
         "stage_2_sources_full_gold_denominator": len(answerable),
+        "stage_2_answerable_sources_gold_only": sum(
+            row["source_only_reference_relevant"] is True for row in answerable),
+        "stage_2_answerable_sources_gold_only_denominator": len(answerable),
+        "stage_2_answerable_irrelevant_source_total": sum(row["irrelevant_sources"] for row in answerable),
         "stage_2_no_answer_sources_suppressed": sum(row["final_source_suppressed"] for row in unsupported),
         "stage_2_no_answer_denominator": len(unsupported),
         "stage_3_valid_citation_ids": sum(row["citation_ids_valid"] for row in cases),
+        "stage_3_sources_before_answer": sum(row.get("sources_before_answer", True) for row in cases),
+        "stage_3_sources_before_answer_denominator": len(cases),
+        "stage_3_stream_final_aligned": sum(row["stream_final_aligned"] is True for row in cases),
         "stage_3_no_answer_final_citations_suppressed": sum(row["final_citation_suppressed"] for row in unsupported),
         "stage_3_no_answer_denominator": len(unsupported),
         "stage_3_supported_case_citations_gold_only": sum(row["cited_gold_only"] is True for row in support),
@@ -83,10 +121,11 @@ def summarize(cases: list[dict]) -> dict:
         "stage_4_ambiguous_clarification": sum(row["ambiguous_clarification"] for row in ambiguous),
         "stage_4_ambiguous_denominator": len(ambiguous),
         "all_cases_done": sum(row["done"] is not None for row in cases),
+        "warnings": warnings,
     }
 
 
-async def evaluate(model_dir: Path, old: list[dict], holdout: list[dict]) -> dict:
+async def evaluate(model_dir: Path, old: list[dict], holdout: list[dict], probes: list[dict]) -> dict:
     with tempfile.TemporaryDirectory(prefix="qa-evidence-acceptance-") as tmp:
         root = Path(tmp)
         os.environ.update({
@@ -113,7 +152,7 @@ async def evaluate(model_dir: Path, old: list[dict], holdout: list[dict]) -> dic
             pipeline = await build_pipeline(session, settings)
             by_id = {entry["id"]: entry for entry in documents}
             cases = []
-            for group, rows in (("historical", old), ("independent", holdout)):
+            for group, rows in (("historical", old), ("independent", holdout), ("probes", probes)):
                 for row in rows:
                     context = ConversationContext(last_subject=row["subject"]) if row.get("subject") else None
                     normalized = pipeline.query_rewriter.rewrite(row["query"], context)
@@ -134,19 +173,22 @@ async def evaluate(model_dir: Path, old: list[dict], holdout: list[dict]) -> dic
                                for doc in event.data["docs"]]
                     answer = "".join(event.data["text"] for event in events if event.type == "text")
                     done = next((event.data for event in events if event.type == "done"), None)
-                    result = score_one(row, retrieval, sources, answer, done)
+                    chunks = "".join(event.data["token"] for event in events if event.type == "text_chunk")
+                    result = score_one(row, retrieval, sources, answer, done, chunks=chunks)
                     result["group"] = group
                     result["retrieval_backend"] = backend
                     result["event_types"] = [event.type for event in events]
+                    result["sources_before_answer"] = source_before_answer(events)
                     cases.append(result)
             return {
                 "summary": {group: summarize([row for row in cases if row["group"] == group])
-                            for group in ("historical", "independent")},
+                            for group in ("historical", "independent", "probes")},
                 "cases": cases,
                 "fixture_document_count": len(by_id),
                 "model_sha256": WEIGHTS_SHA256,
                 "fixture_sha256": sha256(FIXTURE.read_bytes()).hexdigest(),
                 "holdout_sha256": sha256(HOLDOUT.read_bytes()).hexdigest(),
+                "probes_sha256": sha256(PROBES.read_bytes()).hexdigest(),
                 "code_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                 "protocol": "Real publication + Chroma/BGE retrieval, production selector and SSE pipeline; built-in stub LLM only. Per-question gold labels score query support, not mere source availability. No human or real-model answer verification; gold-only citation score is reference-label diagnostic, not proof of textual entailment.",
             }
@@ -165,13 +207,19 @@ def main():
             parser.error("Local model weights mismatch")
     if sha256(FIXTURE.read_bytes()).hexdigest() != FIXTURE_SHA256:
         parser.error("Historical fixture hash mismatch")
+    if sha256(HOLDOUT.read_bytes()).hexdigest() != HOLDOUT_SHA256:
+        parser.error("Frozen independent acceptance cases changed")
+    if sha256(PROBES.read_bytes()).hexdigest() != PROBES_SHA256:
+        parser.error("Frozen independent probes changed")
     old = load_fixture(FIXTURE)[1]
     historical = [{**row, "kind": "no-answer" if not row["relevant"] else
                    "ambiguous" if row["id"] in {"o04", "o05"} else "answerable"} for row in old]
     holdout = json.loads(HOLDOUT.read_text())
-    if len(historical) != 27 or len(holdout) != 9 or set(row["query"] for row in historical) & set(row["query"] for row in holdout):
+    probes = json.loads(PROBES.read_text())
+    if (len(historical) != 27 or len(holdout) != 9 or len(probes) != 14
+            or len({row["query"] for row in historical + holdout + probes}) != 50):
         parser.error("Old or independent fixture changed; freeze and review labels first")
-    print(json.dumps(asyncio.run(evaluate(model_dir, historical, holdout)), ensure_ascii=False, indent=2))
+    print(json.dumps(asyncio.run(evaluate(model_dir, historical, holdout, probes)), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
