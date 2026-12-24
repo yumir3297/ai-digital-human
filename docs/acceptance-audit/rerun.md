@@ -17,13 +17,14 @@
 | 静态知识实时余量护栏的 50 题复跑（局部正结果） | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-53ea362.json`（SHA-256 `9e0e6afc075c4bff667b8ee6f76bf39d3608c649d426a2217b984dd87a5e70fd`，源码提交 `53ea362dcd3b1cab8fab9dce999d18f80fe598e2`），同目录 stderr；目录 `0700`、逐例文件 `0600`；局部改善与剩余失败见 `backend/app/tests/evidence_gate_followup.md` |
 | 实时余量 FAQ/复用快路径绕过修复后复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-3e1e542.json`（SHA-256 `0805204dc5e30f166cbc819a4529f19a5a28780eb2317f7118de6520012d9fdc`，生产源码提交 `3e1e542e0928aa5f9482e5d42644b5773bc3a214`）；单独的合成 FAQ 快路径回归见 `test_live_inventory_evidence.py`，该 50 题原件没有 FAQ 注入，不能充当 FAQ 真实端到端证据 |
 | GuideLoop 换版回退修复后冻结 50 题复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-7fae495-0yGUojDD/qa-50-7fae495.json`（SHA-256 `bd50090bea73c3bdb61ec74d380b73bdf03010e495439294e359320142a36d53`，运行源码 `7fae495ac010311a08b55e5e828f0d5f09d0fd52`）；stderr 同目录；目录 `0700`、文件 `0600`；与 `3e1e542` 对比 50 个逐例金标/检索/来源/引用/澄清评分行均未变化；冻结题未注入 GuideLoop/FAQ 候选，因此单独合成复用回归才是换版行为证据 |
+| 审查收紧旧别名审核守卫后的最终冻结 50 题复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-16961e1-gWRNf1O9/qa-50-16961e1.json`（SHA-256 `8c79302ec34bf9ef6c06a2233a70c071c00360f1e0e489517489775e0a1c6cde`，运行源码 `16961e11946f42069f41777c2850cd4ff121fe51`）；stderr 同目录、`0700/0600`；相同输入/权重/协议，50 行 17 项计分均与 `7fae495` 相同；公开脱敏聚合 `results/qa-50-16961e1.json`。冻结数据没有旧别名，不能代替单独的旧版/撤回/审核状态回归 |
 | GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
 | 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
 | 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
 
 `results/summary.json` 记录各原件 SHA-256；若更换本机输出，请重算并与哈希比对。旧检索为 Python 3.13.16、SQLite 3.53.4、Chroma 1.5.9，BGE-small-zh-v1.5 权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，CPU。v1 计分使用 Python 3.12.9；v2 使用项目私有 venv Python 版本在逐例 JSON 的 metadata 中；均为 macOS arm64。原工作流的生成和视觉为替身，CASS 时钟与天气为合成；本轮**未新增付费服务调用**。
 
-`results/qa-50-7fae495.json` 是最后一次冻结集的**新增脱敏计数**及本地原件哈希，不替换 `summary.json` 中标注的历史输入与早期复跑哈希；生成器为离线 stub。50 行对照比较了分组、标签、金标、检索/来源/引用、证据支持和澄清等 17 字段，均未变；没有把逐题内容导出。
+`results/qa-50-7fae495.json` 和 `results/qa-50-16961e1.json` 分别是换版回退首次修复与审查收紧后的**脱敏计数**及本地原件哈希；最后一次以 `16961e1` 为准，不替换 `summary.json` 中标注的历史输入与早期复跑哈希；生成器为离线 stub。50 行对照比较了分组、标签、金标、检索/来源/引用、证据支持和澄清等 17 字段，均未变；没有把逐题内容导出。该运行 stderr 记录 CrossEncoder 无法本地加载，实际使用回退排序器；不能称其为 CrossEncoder 模型复跑。
 
 ## 复核指令（从本分支根目录执行）
 

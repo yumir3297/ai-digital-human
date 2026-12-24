@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "run_code_commit": "16961e11946f42069f41777c2850cd4ff121fe51",
+  "runner": "backend/app/tests/subject_scope_acceptance.py",
+  "protocol": "Real publication + Chroma/BGE retrieval, production selector and SSE pipeline; built-in stub LLM only. Per-question gold labels score query support, not mere source availability. No human or real-model answer verification; gold-only citation score is reference-label diagnostic, not proof of textual entailment.",
+  "generator": "built-in stub (not real model generation)",
+  "private_evidence_sha256": "8c79302ec34bf9ef6c06a2233a70c071c00360f1e0e489517489775e0a1c6cde",
+  "input_sha256": {
+    "fixture": "31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd",
+    "holdout": "d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389",
+    "probes": "b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f"
+  },
+  "model_weights_sha256": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+  "fixture_document_count": 20,
+  "groups": {
+    "historical": {
+      "count": 27,
+      "answerable": 19,
+      "no_answer": 6,
+      "ambiguous": 2,
+      "stage_1_retrieval_full_gold": 19,
+      "stage_1_retrieval_full_gold_denominator": 19,
+      "stage_2_sources_full_gold": 19,
+      "stage_2_sources_full_gold_denominator": 19,
+      "stage_2_no_answer_sources_suppressed": 1,
+      "stage_2_no_answer_denominator": 6,
+      "stage_3_no_answer_final_citations_suppressed": 1,
+      "stage_3_no_answer_denominator": 6,
+      "stage_4_ambiguous_clarification": 2,
+      "stage_4_ambiguous_denominator": 2
+    },
+    "independent": {
+      "count": 9,
+      "answerable": 4,
+      "no_answer": 3,
+      "ambiguous": 2,
+      "stage_1_retrieval_full_gold": 4,
+      "stage_1_retrieval_full_gold_denominator": 4,
+      "stage_2_sources_full_gold": 4,
+      "stage_2_sources_full_gold_denominator": 4,
+      "stage_2_no_answer_sources_suppressed": 0,
+      "stage_2_no_answer_denominator": 3,
+      "stage_3_no_answer_final_citations_suppressed": 0,
+      "stage_3_no_answer_denominator": 3,
+      "stage_4_ambiguous_clarification": 2,
+      "stage_4_ambiguous_denominator": 2
+    },
+    "probes": {
+      "count": 14,
+      "answerable": 7,
+      "no_answer": 5,
+      "ambiguous": 2,
+      "stage_1_retrieval_full_gold": 7,
+      "stage_1_retrieval_full_gold_denominator": 7,
+      "stage_2_sources_full_gold": 7,
+      "stage_2_sources_full_gold_denominator": 7,
+      "stage_2_no_answer_sources_suppressed": 1,
+      "stage_2_no_answer_denominator": 5,
+      "stage_3_no_answer_final_citations_suppressed": 1,
+      "stage_3_no_answer_denominator": 5,
+      "stage_4_ambiguous_clarification": 2,
+      "stage_4_ambiguous_denominator": 2
+    }
+  },
+  "interpretation": "Post-review-hold fix: 50-case scoring equals prior run. 12 of 14 no-answer cases still emitted sources and final citations; real generation and browser not tested."
+}
