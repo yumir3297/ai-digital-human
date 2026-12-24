@@ -12,6 +12,7 @@
 | RAG 修改前、修改后检索 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-evidence-{before,after}.json` |
 | 36 题四阶段未通过的逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-acceptance-final.json`；冻结新题 `backend/app/tests/subject_scope_holdout.json` |
 | 追加独立探针后的 50 题复核 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-50-{before,after,final}.json`；`backend/app/tests/subject_scope_probes.json`；未通过统计与原始哈希见 `backend/app/tests/evidence_gate_followup.md` |
+| 当前分支澄清修复后的 50 题逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-e5c00f6.json`（SHA-256 `8b3a3b74d663623c74aceb343c662b5c4bc505f363d4eed4eb72a61e5e4f76de`，运行源码提交 `e5c00f6ce13a7addf1121cc0a93e0b126752fea1`），同目录 stderr；目录 `0700`，文件 `0600`；初次调试的 `qa-50-final.json` 运行时仍有未提交改动，**以 e5c00f6 版本为正式复核** |
 | GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
 | 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
 | 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
@@ -68,6 +69,8 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
 ```
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
+
+当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`；第一次改用开发 venv 因缺少 `chromadb` 在出版前退出，随后用私有 venv 运行成功。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。此 JSON 是**当前新增改动的增量证据**，没有替换 `results/summary.json` 里来源于旧源码的原始哈希或历史基线。
 
 生成脱敏聚合（输出前请人工复核路径及哈希；输出只含分组计数）：
 
