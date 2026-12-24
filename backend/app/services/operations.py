@@ -73,22 +73,6 @@ def operations_session_scope(column, demo: bool):
     return True if demo else ~_synthetic_session_sql(column)
 
 
-async def source_payload_counts(session: AsyncSession, scope, *, first_seen_order: bool = False):
-    # Group raw payloads before parsing: their multiplicities are independent of
-    # the caller's title normalization and per-answer deduplication rules.
-    stmt = (select(ChatLog.sources, func.count()).where(scope, ChatLog.sources != "[]")
-            .group_by(ChatLog.sources))
-    if first_seen_order:
-        stmt = stmt.order_by(func.min(ChatLog.id))
-    rows = await session.stream(stmt)
-    try:
-        async for batch in rows.partitions(512):
-            for row in batch:
-                yield row
-    finally:
-        await rows.close()
-
-
 def as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
@@ -226,9 +210,18 @@ class OperationsReport:
 
     async def sources(self, scope) -> list[dict]:
         counts: Counter[str] = Counter()
-        async for payload, occurrences in source_payload_counts(self.session, scope):
-            for title in {source["title"] for source in parse_sources(payload)}:
-                counts[title] += occurrences
+        # Group exact payloads before parsing, then deduplicate normalized titles
+        # per answer and scale the result by the number of matching answers.
+        stmt = (select(ChatLog.sources, func.count()).where(scope, ChatLog.sources != "[]")
+                .group_by(ChatLog.sources))
+        rows = await self.session.stream(stmt)
+        try:
+            async for batch in rows.partitions(512):
+                for payload, occurrences in batch:
+                    for title in {source["title"] for source in parse_sources(payload)}:
+                        counts[title] += occurrences
+        finally:
+            await rows.close()
         total = counts.total()
         return [dict(name=name, count=count, ratio=round(count / total, 4))
                 for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10]]

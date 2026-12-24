@@ -4,6 +4,7 @@ import json
 import logging
 from collections import Counter
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -28,7 +29,7 @@ from app.schemas.insights import (
 )
 from app.services.experience_report import ExperienceReportService
 from app.services.insights.emotion import query_emotion_insights
-from app.services.operations import OperationsReport, operations_session_scope, source_payload_counts, synthetic_session
+from app.services.operations import OperationsReport, operations_session_scope, synthetic_session
 
 logger = logging.getLogger(__name__)
 
@@ -117,9 +118,16 @@ async def get_spot_attention(
 ) -> list[SpotAttentionItem]:
     spot_counts: Counter[str] = Counter()
     scope = operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
-    async for payload, occurrences in source_payload_counts(db, scope, first_seen_order=True):
-        for title in _source_titles(payload):
-            spot_counts[title] += occurrences
+    # Avoid a full-payload sort when historical citations contain unique snippets.
+    # The request-local cache amortizes decoding when the same payload repeats.
+    titles = lru_cache(maxsize=512)(_source_titles)
+    rows = await db.stream_scalars(select(ChatLog.sources).where(scope, ChatLog.sources != "[]").order_by(ChatLog.id))
+    try:
+        async for batch in rows.partitions(512):
+            for payload in batch:
+                spot_counts.update(titles(payload))
+    finally:
+        await rows.close()
 
     total = sum(spot_counts.values()) or 1
     return [
