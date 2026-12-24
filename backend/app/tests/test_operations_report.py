@@ -171,6 +171,15 @@ def test_operations_requires_admin_and_feedback_rejects_wrong_session(tmp_path):
             first, second = await asyncio.gather(client.post(endpoint, json=payload), client.post(endpoint, json=payload))
             assert first.status_code == second.status_code == 200
             assert first.json()["id"] == second.json()["id"]
+            summary = (await client.get("/api/insights/operations?range=today", headers=headers)).json()
+            response = await client.get("/api/insights/experience-report?range=today", headers=headers)
+            assert response.status_code == 200
+            experience = response.json()
+            for key in ("timezone", "window_start", "window_end", "synthetic_count", "live_count",
+                        "hit_distribution", "feedback_count"):
+                assert experience[key] == summary[key]
+            assert experience["feedback_count"] == 1
+            assert experience["trend"][0]["date"] == summary["trend"][0]["date"][5:]
         async with sessions() as session:
             assert len((await session.scalars(select(VisitorFeedback))).all()) == 1
         await engine.dispose()

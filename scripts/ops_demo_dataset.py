@@ -75,6 +75,35 @@ FOLLOW_UPS = (
      ("离开前想留一条关于五印坛城的游览笔记，怎么写？", "用一句话记下整体造型，再补一个印象深的局部细节。")),
 )
 
+# Alternate intents for the four visit stages, based on the project's demo
+# FAQ and showcase material (backend/app/db/bootstrap_{demo,showcase}_data.py).
+ALTERNATE_STEPS = (
+    (("看完九龙灌浴还能带孩子去看什么？", "可以把百子戏弥勒作为备选，是否继续以体力和现场开放为准。"),
+     ("九龙灌浴莲花中升起来的是谁？", "这是太子佛像，莲花和喷水装置共同呈现佛诞典故。"),
+     ("九龙灌浴的水柱是在讲哪一段？", "龙形装置喷水表现九龙吐水为太子沐浴的情节。"),
+     ("孩子问这个是喷泉还是故事表演，怎么答？", "它用喷泉、音乐和动态装置讲故事，喷泉是表演的一部分。")),
+    (("一家人走路速度不一样，游览前怎么商量？", "先约定会合地点和休息节奏，有长辈同行时把可折返性放在前面。"),
+     ("长辈想远看大佛，不想一定走到跟前，可以吗？", "可以先考虑远观，按现场导览选择能停留且方便折返的位置。"),
+     ("我没听懂，问无障碍路线时要说清哪些事？", "告诉工作人员当前位置、目标景点，以及能否走台阶、是否使用轮椅。"),
+     ("老人今天已经走累了，能先把哪些安排放掉？", "先取消可选的远距离站点，留出休息与返程时间。")),
+    (("如果只有十几分钟看梵宫，先看什么比较值？", "先看空间布局和穹顶，再选一处装饰配合展签细看。"),
+     ("刚进灵山梵宫，怎么找到建筑讲解的重点？", "观察大厅的空间组织，然后用穹顶和陈设各找一个例子。"),
+     ("梵宫适合只看建筑不听完整讲解吗？", "可以按整体空间、装饰、陈设的顺序参观，细节可从现场展签补充。"),
+     ("想回去查梵宫里看到的作品，当时该记什么？", "记下展签上的名称和作品所在区域，方便之后核对。")),
+    (("第一次看灵山大佛，远处先注意什么？", "从站姿和整体比例入手，再看衣纹和两只手的方向。"),
+     ("大佛的88米包括底下的莲花座吗？", "包括。资料中佛体高79米，莲花座高9米，合计88米。"),
+     ("为什么隔远一点也值得看看灵山大佛？", "远处更容易观察完整轮廓和比例，走近后适合补看手势和衣纹。"),
+     ("大佛看完了，想给朋友讲一两个细节该讲什么？", "可以先说整体高度，再选一个自己观察到的手势或衣纹细节。")),
+    (("只想散步不赶景点，五灯湖这一段怎么安排？", "给湖边停留和返程留出余量，不必把附近景点都排进去。"),
+     ("五灯湖的倒影适合从什么角度观察？", "可以在允许停留的位置换个角度，比较水面倒影和岸边布景。"),
+     ("五灯湖这里人多，想慢一点走怎么办？", "按现场通行提示走，先让出通道，找可停留处再观景。"),
+     ("在湖边坐了一会儿，怕回去绕路，先核对什么？", "先确认所在岸段和出口方向，再对照现场导览。")),
+    (("五印坛城主要展示哪一类文化？", "这里展示藏传佛教文化，包括唐卡及坛城艺术。"),
+     ("五印坛城的‘坛城’指的是建筑本身吗？", "坛城也是藏传佛教的艺术题材，这里可结合立体坛城展示和建筑观察。"),
+     ("在五印坛城看到唐卡时，先看哪些地方？", "先看画面构图和色彩，再结合展签辨认题材。"),
+     ("参观完坛城，怎么区分刚才看到的唐卡和建筑装饰？", "按展签区分绘画作品和建筑上的装饰，再分别记录一个细节。")),
+)
+
 LIVE_QUESTIONS = (
     ("接驳车下一班几点发车", "接驳车还要等多久", "实用信息"),
     ("九龙灌浴会临时取消吗", "九龙灌浴现在正常演出吗", "实用信息"),
@@ -97,9 +126,10 @@ RESOLVED_QUESTIONS = (
      "准备到访日期、人数、预计停留时长和语言需求，向游客中心咨询人工讲解的预约方式及当天可用时段。"),
 )
 POLICY_PREFIX = {
-    "confused": "我换个简单的说法。", "anxious": "先别着急。",
-    "dissatisfied": "理解您希望有更明确的答复。",
+    "clarify": "我换个简单的说法。", "reassure": "先把眼下能做的事理清。",
+    "service_recovery": "抱歉这次没能直接解决您的问题。",
 }
+HIT_PATHS = ("cache", "faq_exact", "faq_fuzzy", "rag")
 LATENCY = {"cache": (40, 150), "faq_exact": (85, 230), "faq_fuzzy": (130, 390),
            "rag": (500, 2600), "rag_insufficient": (420, 1450)}
 
@@ -128,8 +158,18 @@ def build_chat(rng, sid, when, query, normalized, answer, hit, emotion, sources)
     fused = audio if emotion == "neutral" and audio is not None else emotion
     intensity = {"neutral": (0.12, 0.28), "positive": (0.42, 0.67), "confused": (0.40, 0.68),
                  "anxious": (0.56, 0.83), "dissatisfied": (0.49, 0.78)}
-    if fused in POLICY_PREFIX and hit in ("rag", "rag_insufficient"):
-        answer = POLICY_PREFIX[fused] + answer
+    strategy = "neutral"
+    if hit in ("rag", "rag_insufficient"):
+        if fused == "dissatisfied":
+            strategy = "service_recovery"
+        elif fused == "anxious" and (hit == "rag_insufficient" or rng.random() < 0.72):
+            strategy = "reassure"
+        elif fused == "confused" or (hit == "rag_insufficient" and rng.random() < 0.38):
+            strategy = "clarify"
+        elif fused == "positive" and hit == "rag":
+            strategy = "positive"
+    if strategy in POLICY_PREFIX:
+        answer = POLICY_PREFIX[strategy] + answer
     confidence_range = (0.42, 0.69) if conflict else (0.72, 0.97)
     return {"session_id": sid, "raw_query": query, "normalized_query": normalized, "answer": answer,
             "hit_level": hit, "sources": sources,
@@ -138,10 +178,10 @@ def build_chat(rng, sid, when, query, normalized, answer, hit, emotion, sources)
             "fused_emotion": fused, "emotion_confidence": round(rng.uniform(*confidence_range), 3),
             "emotion_intensity": round(rng.uniform(*intensity[fused]), 3), "emotion_conflict": conflict,
             "emotion_modalities": ["text", "audio"] if audio is not None else ["text"],
-            "response_strategy": fused, "created_at": utc_text(when)}
+            "response_strategy": strategy, "created_at": utc_text(when)}
 
 
-def build_slots(rng, day, session_count):
+def build_slots(rng, day, session_count, cutoff):
     first = day - timedelta(days=29)
     days = [first + timedelta(days=i) for i in range(30)]
     counts = []
@@ -149,19 +189,26 @@ def build_slots(rng, day, session_count):
         size = rng.choice((3, 4, 5, 5, 5))
         counts.extend((size, 10 - size))
     rng.shuffle(counts)
-    # Cover the full window, then add weighted traffic. Seed-day records all
-    # share midnight so it is safe to use today's date just after 00:00.
-    visits = days + rng.choices(days, [1.8 if d.weekday() >= 5 else 1 for d in days], k=session_count - len(days))
+    hours, weights = (8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18), (3, 7, 12, 11, 7, 8, 12, 10, 8, 4, 2)
+    # Leave time for the remaining turns and delayed ratings before the cutoff.
+    last_start = cutoff - timedelta(minutes=42)
+    today_hours = [(hour, weight) for hour, weight in zip(hours, weights)
+                   if datetime.combine(day, time(hour)) <= last_start]
+    if not today_hours:
+        days.pop()
+    traffic = [(1.6 if d.weekday() >= 5 else 1) *
+               (sum(weight for _, weight in today_hours) / sum(weights) if d == day else 1) for d in days]
+    visits = days + rng.choices(days, traffic, k=session_count - len(days))
     rng.shuffle(visits)
     slots = []
     for i, (visit, count) in enumerate(zip(visits, counts)):
-        start = datetime.combine(visit, time.min)
-        if visit != day:
-            hour = rng.choices((8, 10, 12, 14, 16, 18), (4, 12, 7, 11, 8, 2))[0]
-            start += timedelta(hours=hour, minutes=rng.randrange(60), seconds=rng.randrange(60))
+        visit_hours, visit_weights = zip(*today_hours) if visit == day else (hours, weights)
+        start = datetime.combine(visit, time(rng.choices(visit_hours, visit_weights)[0]))
+        span = min(3599, int((last_start - start).total_seconds())) if visit == day else 3599
+        start += timedelta(seconds=rng.randint(0, span))
         when = start
         for turn in range(count):
-            if turn and visit != day:
+            if turn:
                 when += timedelta(seconds=rng.randint(43, 375))
             slots.append((when, i, turn, count))
     return sorted(slots)
@@ -192,15 +239,16 @@ def schedule_blind_spots(rng, day, blind_count, slots):
 
     candidates = past + recent
     rng.shuffle(candidates)
-    cases = [(f"{context}{q}？", f"{context}，{alternate}？", category)
+    cases = [(f"{context}，{q}？", f"{context}，{alternate}？", category)
              for context in CONTEXTS for q, alternate, category in LIVE_QUESTIONS]
     cases.insert(0, FIXED_QUESTIONS[0])
     cases.insert(3, FIXED_QUESTIONS[1])
     for index, (canonical, alternate, category) in enumerate(cases[:blind_count - len(spots)]):
         count = (8, 5, 3, 1)[index] if blind_count == 6 else max(1, 64 // (1 + index // 2))
-        spotted = [candidates.pop() for _ in range(count - (index == 0))]
-        if index == 0:
-            spotted.append(next(slot for slot in middle if slot[0].date() == day))
+        today_slot = next((slot for slot in middle if slot[0].date() == day), None) if index == 0 else None
+        spotted = [candidates.pop() for _ in range(count - (today_slot is not None))]
+        if today_slot is not None:
+            spotted.append(today_slot)
         spots.append(blind_record(plans, spotted, canonical, alternate, category))
     return plans, spots, faqs
 
@@ -222,22 +270,35 @@ def blind_record(plans, spotted, canonical, alternate, category, *, faq_id=None,
 
 
 def build_feedback(rng, chats, day, count):
-    # Sample from each hit path across the full window, not by insertion order.
+    # Reserve some recent feedback, then sample by path across the window.
     # Blind responses can be useful; slower or irrelevant successful answers
     # can still be rated poorly. Leave other answers unrated.
-    cutoff = utc_text(datetime.combine(day, time.min))
+    today = utc_text(datetime.combine(day, time.min))
+    week = utc_text(datetime.combine(day - timedelta(days=6), time.min))
     by_path = defaultdict(list)
     for chat in chats:
-        if chat["created_at"] < cutoff:
-            by_path[chat["hit_level"]].append(chat)
+        by_path[chat["hit_level"]].append(chat)
     negative_reasons = {
         "accuracy": "希望再核对一下资料。", "detail": "还想知道具体该去哪里确认。",
         "recommendation": "建议没太贴合我们的游览安排。", "latency": "这次等得有点久。",
     }
+    quotas = {hit: max(1, round(count * fraction)) for hit, fraction in
+              (("rag_insufficient", 0.18), ("cache", 0.10), ("faq_exact", 0.20), ("faq_fuzzy", 0.15))}
+    quotas["rag"] = count - sum(quotas.values())
     sampled = []
-    for hit, fraction in (("rag_insufficient", 0.18), ("cache", 0.10), ("faq_exact", 0.20), ("faq_fuzzy", 0.15)):
-        sampled.extend(rng.sample(by_path[hit], max(1, round(count * fraction))))
-    sampled.extend(rng.sample(by_path["rag"], count - len(sampled)))
+    for hit, pool in by_path.items():
+        same_day = [chat for chat in pool if chat["created_at"] >= today]
+        recent = [chat for chat in pool if week <= chat["created_at"] < today]
+        quota = quotas[hit]
+        reserve = rng.sample(same_day, min(len(same_day), max(1, quota // 30)))
+        if recent and len(reserve) < quota:
+            reserve.extend(rng.sample(recent, min(len(recent), max(1, quota // 7), quota - len(reserve))))
+        selected = {chat["id"] for chat in reserve}
+        remaining = [chat for chat in pool if chat["id"] not in selected]
+        sampled.extend(reserve + rng.sample(remaining, min(len(remaining), quota - len(reserve))))
+    if len(sampled) < count:
+        selected = {chat["id"] for chat in sampled}
+        sampled.extend(rng.sample([chat for chat in chats if chat["id"] not in selected], count - len(sampled)))
     # Give even the smallest scale a useful feedback filter: high-friction
     # misses merit a review, alongside at least one successful response.
     least_helpful = max((chat for chat in sampled if chat["hit_level"] == "rag_insufficient"),
@@ -263,13 +324,14 @@ def build_feedback(rng, chats, day, count):
     return ratings
 
 
-def build_dataset(day: date, scale: str = "full") -> dict:
-    """Build the same 30 Shanghai calendar days for the same date and scale."""
+def build_dataset(day: date, scale: str = "full", *, cutoff: datetime | None = None) -> dict:
+    """Build reproducible Shanghai records through a local, naive cutoff."""
     if scale not in SCALES:
         raise ValueError("scale must be light or full")
-    rng = random.Random(f"ops-demo-v2:{day.isoformat()}:{scale}")
+    cutoff = cutoff or datetime.combine(day + timedelta(days=1), time.min)
+    rng = random.Random(f"ops-demo-v3:{day.isoformat()}:{scale}")
     sessions, profile_count, feedback_count, blind_count = SCALES[scale]
-    slots = build_slots(rng, day, sessions)
+    slots = build_slots(rng, day, sessions, cutoff)
     plans, spots, faqs = schedule_blind_spots(rng, day, blind_count, slots)
     journey_choices = [rng.randrange(len(JOURNEYS)) for _ in range(sessions)]
     chats, visitors = [], []
@@ -283,10 +345,15 @@ def build_dataset(day: date, scale: str = "full") -> dict:
         else:
             early, middle, late = FOLLOW_UPS[journey]
             expanded = (steps[0], early, steps[1], middle, steps[2], late, steps[3])
-            query, answer = expanded[turn * (len(expanded) - 1) // (count - 1)]
-            hit = rng.choices(("cache", "faq_exact", "faq_fuzzy", "rag"), (15, 23, 14, 48))[0]
-            emotion = ("confused" if "没听明白" in query or "有点复杂" in query else
-                       "anxious" if "担心" in query else "positive" if "有意思" in query else "neutral")
+            step = turn * (len(expanded) - 1) // (count - 1)
+            alternate = step % 2 == 0 and rng.random() < 0.44
+            query, answer = ALTERNATE_STEPS[journey][step // 2] if alternate else expanded[step]
+            lookup = step == 2 and journey in (0, 3, 5)
+            hit = rng.choices(HIT_PATHS, (14, 48, 16, 22) if lookup else
+                              (10, 13, 17, 60) if step in (0, 3, 6) else (17, 24, 16, 43))[0]
+            emotion = ("confused" if any(term in query for term in ("没听", "有点复杂")) else
+                       "anxious" if any(term in query for term in ("担心", "怕回去")) else
+                       "positive" if "有意思" in query or (step >= 4 and rng.random() < 0.15) else "neutral")
             sources = [source_for(subject, answer, faq=hit.startswith("faq"))]
             chat = build_chat(rng, sid, when, query, normalized_question(query), answer, hit, emotion, sources)
         chat["id"] = log_id

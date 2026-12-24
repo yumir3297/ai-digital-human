@@ -12,9 +12,9 @@ class ExperienceReportService:
     def __init__(self, session: AsyncSession, demo: bool = False) -> None:
         self.operations = OperationsReport(session, demo)
 
-    async def build(self, range_key: str) -> ExperienceReport:
+    async def build(self, range_key: str, label=str) -> ExperienceReport:
         key = range_key if range_key in RANGE_DAYS else "week"
-        report = await self.operations.build(key, lambda path: path, extended=False)
+        report = await self.operations.build(key, label, extended=False)
         questions = await self.operations.hot_questions(key)
         reasons = report["negative_reasons"]
         suggestions = []
