@@ -60,6 +60,13 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
   "$PY" -B eval/scenario_rubric/guide_replay.py --archive "$PILOT" --output "$EVIDENCE/guide-replay.json"
 ```
 
+在**当前集成源码**验证 FAQ/GuideLoop 拦截后是否调用检索，以及正常近义问法是否仍可复用（合成两组、替身 RAG，不能计作 23 对先导的真实检索成功）：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_actual_fallback.py -q
+```
+
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
 
 生成脱敏聚合（输出前请人工复核路径及哈希；输出只含分组计数）：
