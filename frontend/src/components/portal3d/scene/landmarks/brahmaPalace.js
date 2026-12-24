@@ -181,8 +181,36 @@ export function buildBrahmaPalace(textures) {
     dome.castShadow = true;
     tower.add(dome);
 
+    // Ornate multi-ring golden Chhatra (宝刹相轮) spire crowning each golden stupa dome
+    const spireRod = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(0.045 * scale, 0.09 * scale, 0.82 * scale, 8)), goldDomeMat);
+    spireRod.position.y = 4.45 * scale;
+    tower.add(spireRod);
+
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(
+        ownGeo(new THREE.TorusGeometry((0.18 - r * 0.04) * scale, 0.03 * scale, 6, 12)),
+        goldDomeMat,
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = (4.24 + r * 0.16) * scale;
+      tower.add(ring);
+    }
+
     palace.add(tower);
   };
+
+  // Sculpted emerald parterre hedges flanking the ceremonial entrance stairway
+  const hedgeMat = ownMat(new THREE.MeshStandardMaterial({
+    color: "#33664c",
+    roughness: 0.86,
+  }));
+  for (const side of [-1, 1]) {
+    const hedge = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(3.2, 0.48, 1.6)), hedgeMat);
+    hedge.position.set(side * 5.2, 0.24, 5.4);
+    hedge.receiveShadow = true;
+    hedge.castShadow = true;
+    palace.add(hedge);
+  }
 
   // Tallest central spire + 2 mid flanking spires + 2 outer corner spires
   buildSpireTower(0, 5.28, -0.55, 1.28);

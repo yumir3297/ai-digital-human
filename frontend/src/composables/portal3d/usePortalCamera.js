@@ -31,7 +31,11 @@ const ENTER_VANTAGES = {
   },
   quiz: {
     pos: new THREE.Vector3(11.8, 7.6, 26.8),
-    target: new THREE.Vector3(20.5, 4.0, 15.8),
+    target: new THREE.Vector3(22.0, 4.0, 16.5),
+  },
+  offline: {
+    pos: new THREE.Vector3(-8.5, 6.8, 28.5),
+    target: new THREE.Vector3(-17.5, 3.2, 18.0),
   },
 };
 

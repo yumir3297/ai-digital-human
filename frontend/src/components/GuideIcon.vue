@@ -27,6 +27,8 @@ const icons = {
   headphones: ["M4 14v-3a8 8 0 0 1 16 0v3M4 12H3v7h4v-7H4Zm16 0h1v7h-4v-7h3Z"],
   info: ["M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0ZM12 11v6m0-10h.01"],
   back: ["M20 12H4m6-6-6 6 6 6"],
+  trail: ["M3 19l5.5-8 4 5 3-4 5.5 7H3Z", "M15 6.5a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z"],
+  music: ["M9 17.5a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Zm10-2a2.5 2 0 1 1-5 0 2.5 2 0 0 1 5 0Z", "M9 17.5V6l10-2v11.5"],
 };
 const paths = computed(() => icons[props.name] || icons.landmark);
 </script>

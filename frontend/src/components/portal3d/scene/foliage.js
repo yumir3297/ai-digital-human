@@ -23,6 +23,8 @@ function isClearForTree(x, z, y) {
   if (Math.hypot((x - 22.0) * 0.88, (z - 16.5) * 0.94) < 9.8) return false;
   // Keep Xiangfu Temple terrace clean
   if (Math.hypot((x + 18.5) * 0.85, (z - 6.5) * 0.95) < 8.6) return false;
+  // Keep Deer-Call Lakeside Mountain Trail peninsula & boardwalk clean
+  if (Math.hypot((x + 17.5) * 0.82, (z - 18.0) * 0.92) < 7.8) return false;
   // Keep Five Wisdom Gate plaza clean
   if (Math.hypot(x * 0.75, (z - 24.8) * 1.2) < 6.6) return false;
   return true;

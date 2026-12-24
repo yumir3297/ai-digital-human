@@ -112,6 +112,13 @@ export function sampleTerrainHeight(x, z) {
   // 7. Xiangfu Temple & Western Panoramic Overlook Terrace
   blendPlateau(-18.5, 6.5, 7.8, 6.6, 3.15, 4.6);
 
+  // 8. Southwest Lakeside Peninsula for Deer-Call Mountain Trail (山径跑酷 · 离线游园)
+  const trailDist = Math.hypot((x + 17.5) / 5.4, (z - 18.0) / 4.8);
+  if (trailDist < 1.38) {
+    const trailW = 1 - smoothstep(0.84, 1.24, trailDist);
+    h = h * (1 - trailW) + 0.92 * trailW;
+  }
+
   // Ensure Perfume Sea channel under Fivefold Bridges stays deeply submerged
   const bridgeChannel = Math.exp(-Math.pow((z - 20.5) / 2.7, 2)) * (1 - smoothstep(10, 18, Math.abs(x)));
   if (bridgeChannel > 0.02) {
@@ -205,6 +212,7 @@ export function buildTerrain(textures, qualityTier = "high") {
     const buddhaBaseMask = 1 - smoothstep(5.8, 8.4, Math.hypot(x * 0.9, (z + 19.5) * 1.1));
     const entryMask = 1 - smoothstep(4.2, 6.8, Math.hypot(x * 0.8, (z - 24.8) * 1.35));
     const xiangfuMask = 1 - smoothstep(5.4, 8.0, Math.hypot((x + 18.5) * 0.95, (z - 6.5) * 1.05));
+    const trailShoreMask = 1 - smoothstep(3.8, 5.4, Math.hypot((x + 17.5) * 0.92, (z - 18.0) * 1.05));
     const mandalaShoreMask = 1 - smoothstep(4.7, 6.0, Math.hypot((x - 22.0) * 0.95, (z - 16.5) * 1.08));
     const axisCorridor = (1 - smoothstep(2.4, 4.3, Math.abs(x))) * smoothstep(26, 23.5, z) * smoothstep(-16.5, -13.5, z);
     const stoneWeight = Math.max(
@@ -213,6 +221,7 @@ export function buildTerrain(textures, qualityTier = "high") {
       buddhaBaseMask * 0.92,
       entryMask * 0.9,
       xiangfuMask * 0.82,
+      trailShoreMask * 0.76,
       mandalaShoreMask * 0.85,
       axisCorridor * 0.85,
     );

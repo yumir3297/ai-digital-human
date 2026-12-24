@@ -24,22 +24,23 @@ test("resolvePortalEntries respects backend module enabled flags, custom titles,
   assert.equal(primaryEntry.to.path, "/tourist");
   assert.match(primaryEntry.ctaTitle, /宁灵/);
   assert.deepEqual(
-    toolEntries.map((item) => [item.id, item.title, item.to.query.tool]),
+    toolEntries.map((item) => [item.id, item.title, item.to?.query?.tool || item.externalHref]),
     [
       ["quiz", "灵山典故", "quiz"],
       ["route", "智游路线", "route"],
       ["explore", "全景赏景", "explore"],
+      ["offline", "山径跑酷", "/offline.html"],
     ],
   );
-  assert.equal(allEntries.length, 4);
+  assert.equal(allEntries.length, 5);
 });
 
-test("resolvePortalEntries falls back cleanly to all four default tourist tools", () => {
+test("resolvePortalEntries falls back cleanly to all four default tourist tools plus offline game", () => {
   const { primaryEntry, toolEntries } = resolvePortalEntries(null);
   assert.equal(primaryEntry.to.path, "/tourist");
   assert.deepEqual(
     toolEntries.map((item) => item.id),
-    ["explore", "map", "route", "quiz"],
+    ["explore", "map", "route", "quiz", "offline"],
   );
 });
 
@@ -52,6 +53,8 @@ test("sampleTerrainHeight models water basins below zero and elevates mountain/t
   assert.ok(buddhaY > nineDragonsY + 3.5, `Buddha podium (${buddhaY}) should rise well above plaza (${nineDragonsY})`);
   // Five Mudras Mandala island rises cleanly out of the Eastern Perfume Sea
   assert.ok(sampleTerrainHeight(22.0, 16.5) > 0.4, "Mandala island must sit above water level");
+  // Southwest Mountain Trail peninsula for the offline mini-game rises above water level
+  assert.ok(sampleTerrainHeight(-17.5, 18.0) > 0.6, "Mountain trail peninsula must sit above water level");
 });
 
 test("detectInitialQualityTier scales cleanly for desktop, mobile, and low-spec devices", () => {

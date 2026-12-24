@@ -322,6 +322,29 @@ export function buildBuddhaLandmark(textures) {
   haloRing.position.set(0, 10.55, -0.78);
   statueGroup.add(haloRing);
 
+  const haloOuter = new THREE.Mesh(ownGeo(new THREE.TorusGeometry(2.58, 0.032, 6, 48)), haloMat);
+  haloOuter.position.set(0, 10.55, -0.84);
+  statueGroup.add(haloOuter);
+
+  // Sculpted three-legged bronze incense cauldron (灵山宝鼎) on the front podium axis
+  const dingGroup = new THREE.Group();
+  dingGroup.position.set(0, 1.45, 4.65);
+  podiumGroup.add(dingGroup);
+  const dingBowl = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(0.58, 0.44, 0.65, 16)), darkBronzeMat);
+  dingBowl.position.y = 0.52;
+  dingBowl.castShadow = true;
+  dingGroup.add(dingBowl);
+  const dingRim = new THREE.Mesh(ownGeo(new THREE.TorusGeometry(0.58, 0.06, 8, 20)), goldAccentMat);
+  dingRim.rotation.x = Math.PI / 2;
+  dingRim.position.y = 0.84;
+  dingGroup.add(dingRim);
+  for (let leg = 0; leg < 3; leg++) {
+    const la = (leg / 3) * Math.PI * 2;
+    const legMesh = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(0.07, 0.09, 0.42, 6)), darkBronzeMat);
+    legMesh.position.set(Math.sin(la) * 0.34, 0.18, Math.cos(la) * 0.34);
+    dingGroup.add(legMesh);
+  }
+
   // 4. Grand 216-Step Cloud-Ascending Stairway (登云大道)
   const stairGroup = new THREE.Group();
   stairGroup.name = "cloud-ascending-stairway";

@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { sampleTerrainHeight } from "../terrain.js";
+import {
+  createDougongFrieze,
+  createFeiyanRoof,
+  createPalaceLantern,
+  createPolygonalFeiyanRoof,
+} from "./archHelpers.js";
 
 /**
  * Builds:
@@ -36,6 +42,7 @@ export function buildGateAndTemple(textures) {
     metalness: 0.14,
     emissive: new THREE.Color("#1e2d34"),
     emissiveIntensity: 0.24,
+    side: THREE.DoubleSide,
   }));
   const vermilionMat = ownMat(new THREE.MeshStandardMaterial({
     color: "#9e3a2f",
@@ -54,6 +61,22 @@ export function buildGateAndTemple(textures) {
     metalness: 0.74,
     emissive: new THREE.Color("#886017"),
     emissiveIntensity: 0.2,
+  }));
+  const lanternGlowMat = ownMat(new THREE.MeshStandardMaterial({
+    color: "#ffd99a",
+    emissive: new THREE.Color("#f08a34"),
+    emissiveIntensity: 0.85,
+    roughness: 0.36,
+  }));
+  const warmWindowMat = ownMat(new THREE.MeshStandardMaterial({
+    color: "#f8d99c",
+    emissive: new THREE.Color("#d98b32"),
+    emissiveIntensity: 0.45,
+    roughness: 0.4,
+  }));
+  const timberMat = ownMat(new THREE.MeshStandardMaterial({
+    color: "#6b4230",
+    roughness: 0.7,
   }));
 
   // =========================================================================
@@ -84,29 +107,42 @@ export function buildGateAndTemple(textures) {
     gate.add(col);
   }
 
-  // Stepped bay lintels and Jiangnan tiled eaves (五门错落歇山顶)
+  // Stepped bay lintels and authentic concave upturned Feiyan eaves (五门错落飞檐)
   const baySpecs = [
-    { x: 0, w: 2.35, y: 4.35, roofH: 0.72 },
-    { x: -1.75, w: 1.85, y: 3.55, roofH: 0.58 },
-    { x: 1.75, w: 1.85, y: 3.55, roofH: 0.58 },
-    { x: -3.32, w: 1.72, y: 2.85, roofH: 0.48 },
-    { x: 3.32, w: 1.72, y: 2.85, roofH: 0.48 },
+    { x: 0, w: 2.55, y: 4.35, roofH: 0.78 },
+    { x: -1.75, w: 1.98, y: 3.55, roofH: 0.62 },
+    { x: 1.75, w: 1.98, y: 3.55, roofH: 0.62 },
+    { x: -3.32, w: 1.82, y: 2.85, roofH: 0.52 },
+    { x: 3.32, w: 1.82, y: 2.85, roofH: 0.52 },
   ];
   for (const b of baySpecs) {
-    const lintel = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(b.w, 0.36, 0.34)), marbleMat);
+    const lintel = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(b.w * 0.9, 0.36, 0.34)), marbleMat);
     lintel.position.set(b.x, b.y - 0.38, 0);
     gate.add(lintel);
 
-    const plaque = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(b.w * 0.52, 0.26, 0.38)), goldTrimMat);
+    const plaque = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(b.w * 0.48, 0.26, 0.38)), goldTrimMat);
     plaque.position.set(b.x, b.y - 0.36, 0);
     gate.add(plaque);
 
-    const roof = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(b.w * 0.74, b.roofH, 4)), roofMat);
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(1.18, 1, 0.62);
-    roof.position.set(b.x, b.y + b.roofH * 0.45, 0);
-    roof.castShadow = true;
-    gate.add(roof);
+    const bayRoof = createFeiyanRoof({
+      width: b.w * 1.12,
+      depth: 1.28,
+      height: b.roofH,
+      ridgeWidthRatio: 0.64,
+      eaveFlare: 0.28,
+      roofMat,
+      ridgeMat: goldTrimMat,
+      ownGeo,
+    });
+    bayRoof.position.set(b.x, b.y - 0.12, 0);
+    gate.add(bayRoof);
+  }
+
+  // Hanging warm palace lanterns flanking the central gate bay
+  for (const side of [-1, 1]) {
+    const lantern = createPalaceLantern({ lanternGlowMat, capMat: goldTrimMat, ownGeo, scale: 0.85 });
+    lantern.position.set(side * 0.72, 3.55, 0.26);
+    gate.add(lantern);
   }
 
   // =========================================================================
@@ -208,29 +244,56 @@ export function buildGateAndTemple(textures) {
     temple.add(c);
   }
 
-  // Double-eave Jiangnan dark-tile hip-and-gable roof (重檐歇山顶)
-  const lowerEave = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(5.6, 1.25, 4)), roofMat);
-  lowerEave.rotation.y = Math.PI / 4;
-  lowerEave.scale.set(1.16, 0.9, 0.84);
-  lowerEave.position.set(-0.6, 4.15, -0.8);
-  lowerEave.castShadow = true;
-  temple.add(lowerEave);
+  // Double-eave Jiangnan concave upturned Feiyan hip-and-gable roof (重檐飞檐歇山顶)
+  const templeDoors = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(2.1, 1.72, 0.14)), warmWindowMat);
+  templeDoors.position.set(-0.6, 2.28, 1.28);
+  temple.add(templeDoors);
 
-  const upperWall = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(4.4, 0.78, 2.65)), vermilionMat);
-  upperWall.position.set(-0.6, 4.68, -0.8);
+  const dougong1 = createDougongFrieze({ width: 6.6, depth: 4.3, y: 3.62, mat: timberMat, ownGeo, spacing: 0.78 });
+  dougong1.position.set(-0.6, 0, -0.8);
+  temple.add(dougong1);
+
+  const lowerFeiyan = createFeiyanRoof({
+    width: 8.6,
+    depth: 5.9,
+    height: 1.32,
+    ridgeWidthRatio: 0.58,
+    eaveFlare: 0.26,
+    roofMat,
+    ridgeMat: goldTrimMat,
+    ownGeo,
+  });
+  lowerFeiyan.position.set(-0.6, 3.68, -0.8);
+  temple.add(lowerFeiyan);
+
+  const upperWall = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(4.5, 0.84, 2.75)), vermilionMat);
+  upperWall.position.set(-0.6, 4.78, -0.8);
   temple.add(upperWall);
 
-  const upperEave = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(4.1, 1.35, 4)), roofMat);
-  upperEave.rotation.y = Math.PI / 4;
-  upperEave.scale.set(1.18, 0.95, 0.82);
-  upperEave.position.set(-0.6, 5.55, -0.8);
-  upperEave.castShadow = true;
-  temple.add(upperEave);
+  const upperFeiyan = createFeiyanRoof({
+    width: 6.5,
+    depth: 4.35,
+    height: 1.48,
+    ridgeWidthRatio: 0.56,
+    eaveFlare: 0.3,
+    roofMat,
+    ridgeMat: goldTrimMat,
+    ownGeo,
+  });
+  upperFeiyan.position.set(-0.6, 5.15, -0.8);
+  temple.add(upperFeiyan);
 
-  // Golden roof ridge bar (正脊金饰)
-  const ridge = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(3.15, 0.18, 0.16)), goldTrimMat);
-  ridge.position.set(-0.6, 6.24, -0.8);
-  temple.add(ridge);
+  // Courtyard bronze incense burner tripod & warm entrance lanterns
+  const censer = new THREE.Mesh(ownGeo(new THREE.CylinderGeometry(0.45, 0.36, 0.72, 12)), goldTrimMat);
+  censer.position.set(-0.6, 1.38, 2.75);
+  censer.castShadow = true;
+  temple.add(censer);
+
+  for (const side of [-1, 1]) {
+    const hallLantern = createPalaceLantern({ lanternGlowMat, capMat: goldTrimMat, ownGeo, scale: 0.92 });
+    hallLantern.position.set(-0.6 + side * 2.25, 3.15, 1.45);
+    temple.add(hallLantern);
+  }
 
   // Octagonal Jiangnan Overlook Bell Pavilion (观景钟亭) on east edge of terrace
   const pavGroup = new THREE.Group();
@@ -251,14 +314,17 @@ export function buildGateAndTemple(textures) {
   bell.position.y = 1.55;
   pavGroup.add(bell);
 
-  const pavRoof = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(2.35, 1.35, 8)), roofMat);
-  pavRoof.position.y = 3.05;
-  pavRoof.castShadow = true;
+  const pavRoof = createPolygonalFeiyanRoof({
+    radius: 2.52,
+    height: 1.48,
+    sides: 8,
+    eaveLift: 0.26,
+    roofMat,
+    finialMat: goldTrimMat,
+    ownGeo,
+  });
+  pavRoof.position.y = 2.42;
   pavGroup.add(pavRoof);
-
-  const pavFinial = new THREE.Mesh(ownGeo(new THREE.SphereGeometry(0.18, 10, 8)), goldTrimMat);
-  pavFinial.position.y = 3.78;
-  pavGroup.add(pavFinial);
 
   const hitProxy = new THREE.Mesh(
     ownGeo(new THREE.BoxGeometry(12.2, 8.2, 10.2)),

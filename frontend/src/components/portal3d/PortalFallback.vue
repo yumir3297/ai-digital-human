@@ -27,9 +27,9 @@
 
     <div class="fallback-card">
       <header class="fallback-head">
-        <span class="fallback-seal" aria-hidden="true">灵</span>
+        <span class="fallback-icon" aria-hidden="true"><GuideIcon name="landmark" /></span>
         <div>
-          <h1>{{ brandName }}</h1>
+          <h1>{{ brandName }} · 灵山入境</h1>
           <p>{{ brandTagline }}</p>
         </div>
       </header>
@@ -100,30 +100,28 @@ defineEmits(["enter"]);
   position: relative;
   z-index: 2;
   width: min(560px, 100%);
-  padding: 28px 24px;
+  padding: 26px 24px;
   border-radius: 18px;
-  background: rgba(248, 244, 236, 0.94);
-  border: 1px solid rgba(196, 155, 76, 0.36);
-  box-shadow: 0 24px 54px rgba(18, 38, 32, 0.28);
+  background: linear-gradient(155deg, #f2f5ec, #e0eae2);
+  border: 1px solid rgba(199, 215, 203, 0.78);
+  box-shadow: 0 24px 54px rgba(13, 27, 22, 0.28);
 }
 
 .fallback-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   margin-bottom: 16px;
 }
 
-.fallback-seal {
-  width: 42px;
-  height: 42px;
-  border-radius: 8px;
+.fallback-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: #8f322b;
-  color: #f8f2e4;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 22px;
+  background: #315d50;
+  color: #f4f6ef;
   flex: 0 0 auto;
 }
 

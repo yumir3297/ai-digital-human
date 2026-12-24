@@ -2,11 +2,13 @@ import * as THREE from "three";
 import { sampleTerrainHeight } from "./terrain.js";
 
 /**
- * Builds subtle, atmospheric living details:
+ * Builds subtle, layered atmospheric life:
  * 1) Drifting morning mountain valley mist ribbons (流岚薄雾)
- * 2) Graceful gliding Jiangnan white egrets / cranes (飞鸟掠过)
- * 3) Restrained luminous golden-jade tour route silk path (游览金脉)
- * 4) Sparse warm morning sunlight motes (晨光微尘)
+ * 2) Graceful high-altitude gliding white egrets (江南白鹭)
+ * 3) Restrained luminous golden-jade tour route silk paths (游览金脉 + 鹿鸣湖畔山径)
+ * 4) Drifting golden osmanthus & blossom petals (桂花落英)
+ * 5) Rising Zen incense smoke wisps (袅袅禅烟) from Buddha cauldron & Xiangfu Temple
+ * 6) Shimmering Nine Dragons water-mist sparkles & morning sunlit dust motes (水雾与晨光浮尘)
  */
 export function buildAtmosphere(textures, qualityTier = "high") {
   const group = new THREE.Group();
@@ -17,6 +19,8 @@ export function buildAtmosphere(textures, qualityTier = "high") {
   const ownGeo = (g) => { ownedGeometries.push(g); return g; };
   const ownMat = (m) => { ownedMaterials.push(m); return m; };
 
+  const pixelRatio = typeof window !== "undefined" ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+
   // =========================================================================
   // 1. Drifting Mountain Valley Mist Ribbons (流岚云带)
   // =========================================================================
@@ -25,8 +29,8 @@ export function buildAtmosphere(textures, qualityTier = "high") {
 
   const mistGeo = ownGeo(new THREE.PlaneGeometry(1, 1));
   const mistSpecs = [
-    { x: -16, y: 11.5, z: -26, w: 34, h: 11, opacity: 0.32, speed: 0.28, amp: 4.5, phase: 0.2 },
-    { x: 18, y: 10.2, z: -24, w: 36, h: 10.5, opacity: 0.3, speed: 0.24, amp: 5.0, phase: 1.8 },
+    { x: -16, y: 11.5, z: -26, w: 34, h: 11, opacity: 0.3, speed: 0.28, amp: 4.5, phase: 0.2 },
+    { x: 18, y: 10.2, z: -24, w: 36, h: 10.5, opacity: 0.28, speed: 0.24, amp: 5.0, phase: 1.8 },
     { x: 0, y: 14.5, z: -38, w: 54, h: 14, opacity: 0.34, speed: 0.19, amp: 6.2, phase: 3.1 },
     { x: -28, y: 5.2, z: 16, w: 28, h: 7.5, opacity: 0.22, speed: 0.32, amp: 3.8, phase: 2.2 },
     { x: 30, y: 4.8, z: 22, w: 30, h: 8, opacity: 0.22, speed: 0.26, amp: 4.2, phase: 4.1 },
@@ -52,11 +56,10 @@ export function buildAtmosphere(textures, qualityTier = "high") {
   }
 
   // =========================================================================
-  // 2. Graceful Gliding White Egrets / Cranes (高空盘旋江南白鹭)
+  // 2. Graceful Gliding White Egrets (高空盘旋江南白鹭)
   // =========================================================================
   const birdCount = qualityTier === "low" ? 3 : 5;
   const birds = [];
-  // Tapered curved bird wing silhouette (zero rectangular white paper look!)
   const wingShape = new THREE.Shape();
   wingShape.moveTo(0, 0);
   wingShape.quadraticCurveTo(0.22, 0.08, 0.48, -0.02);
@@ -96,16 +99,16 @@ export function buildAtmosphere(textures, qualityTier = "high") {
   }
 
   // =========================================================================
-  // 3. Flowing Golden-Jade Tour Route Silk Path (游览路线金脉)
+  // 3. Flowing Golden-Jade Tour Route Silk Paths (游览金脉 + 湖畔山径)
   // =========================================================================
   const liftPoint = (x, z, extra = 0.28) => new THREE.Vector3(x, Math.max(0.45, sampleTerrainHeight(x, z)) + extra, z);
 
   const mainRouteCurve = new THREE.CatmullRomCurve3([
     liftPoint(0, 25.4, 0.3),
-    liftPoint(0, 20.5, 1.38), // over center Fivefold Bridge arch
+    liftPoint(0, 20.5, 1.38),
     liftPoint(0, 15.8, 0.34),
     liftPoint(3.4, 13.8, 0.34),
-    liftPoint(4.8, 10.5, 0.36), // hugging Nine Dragons plaza gracefully
+    liftPoint(4.8, 10.5, 0.36),
     liftPoint(3.2, 6.2, 0.36),
     liftPoint(0, 3.2, 0.36),
     liftPoint(0, -5.5, 0.42),
@@ -115,15 +118,22 @@ export function buildAtmosphere(textures, qualityTier = "high") {
   const eastBranchCurve = new THREE.CatmullRomCurve3([
     liftPoint(4.8, 10.5, 0.36),
     liftPoint(10.6, 6.0, 0.34),
-    liftPoint(16.2, 3.0, 0.38), // toward Brahma Palace forecourt
-    liftPoint(20.6, 9.5, 1.12), // across Mandala stone bridge
+    liftPoint(16.2, 3.0, 0.38),
+    liftPoint(20.6, 9.5, 1.12),
     liftPoint(21.6, 13.2, 0.35),
   ]);
 
   const westBranchCurve = new THREE.CatmullRomCurve3([
     liftPoint(-4.6, 10.5, 0.36),
     liftPoint(-11.2, 9.2, 0.36),
-    liftPoint(-15.6, 7.6, 0.42), // up to Xiangfu Overlook terrace
+    liftPoint(-15.6, 7.6, 0.42),
+  ]);
+
+  const trailBranchCurve = new THREE.CatmullRomCurve3([
+    liftPoint(-4.2, 13.2, 0.35),
+    liftPoint(-8.8, 15.6, 0.45),
+    liftPoint(-13.4, 17.4, 0.45),
+    liftPoint(-16.2, 18.0, 0.42),
   ]);
 
   const routeMat = ownMat(new THREE.ShaderMaterial({
@@ -133,7 +143,7 @@ export function buildAtmosphere(textures, qualityTier = "high") {
     uniforms: {
       uTime: { value: 0 },
       uHighlight: { value: 0.0 },
-      uColorA: { value: new THREE.Color("#e8c36a") },
+      uColorA: { value: new THREE.Color("#ecd080") },
       uColorB: { value: new THREE.Color("#9be0c8") },
     },
     vertexShader: /* glsl */ `
@@ -152,32 +162,190 @@ export function buildAtmosphere(textures, qualityTier = "high") {
       void main() {
         float pulse = fract(vUv.x * 2.2 - uTime * 0.28);
         float head = smoothstep(0.0, 0.14, pulse) * (1.0 - smoothstep(0.14, 0.65, pulse));
-        float baseGlow = 0.22 + uHighlight * 0.42;
+        float baseGlow = 0.20 + uHighlight * 0.44;
         vec3 col = mix(uColorB, uColorA, 0.55 + head * 0.45);
-        float alpha = clamp(baseGlow + head * (0.48 + uHighlight * 0.36), 0.0, 0.92);
+        float alpha = clamp(baseGlow + head * (0.48 + uHighlight * 0.36), 0.0, 0.9);
         gl_FragColor = vec4(col, alpha);
       }
     `,
   }));
 
-  for (const curve of [mainRouteCurve, eastBranchCurve, westBranchCurve]) {
-    const tube = new THREE.Mesh(ownGeo(new THREE.TubeGeometry(curve, 48, 0.11, 6, false)), routeMat);
+  for (const curve of [mainRouteCurve, eastBranchCurve, westBranchCurve, trailBranchCurve]) {
+    const tube = new THREE.Mesh(ownGeo(new THREE.TubeGeometry(curve, 44, 0.1, 6, false)), routeMat);
     tube.renderOrder = 3;
     group.add(tube);
   }
 
   // =========================================================================
-  // 4. Restrained Sunlit Morning Dust Motes (晨曦微尘)
+  // 4. Drifting Golden Osmanthus & Blossom Petals (桂花与落英飘瓣)
+  // =========================================================================
+  const petalCount = qualityTier === "high" ? 130 : qualityTier === "medium" ? 72 : 34;
+  const petalPos = new Float32Array(petalCount * 3);
+  const petalSeed = new Float32Array(petalCount * 3); // x: phase, y: speed, z: tint(0=gold,1=blossom)
+  for (let i = 0; i < petalCount; i++) {
+    const h1 = Math.sin(i * 73.13 + 1.1) * 43758.5453;
+    const h2 = Math.sin(i * 19.71 + 4.3) * 43758.5453;
+    const h3 = Math.sin(i * 53.97 + 9.2) * 43758.5453;
+    const r1 = h1 - Math.floor(h1);
+    const r2 = h2 - Math.floor(h2);
+    const r3 = h3 - Math.floor(h3);
+
+    petalPos[i * 3] = (r1 - 0.5) * 58;
+    petalPos[i * 3 + 1] = 2.0 + r2 * 18.0;
+    petalPos[i * 3 + 2] = -22 + r3 * 48;
+
+    petalSeed[i * 3] = r1 * Math.PI * 2;
+    petalSeed[i * 3 + 1] = 0.55 + r2 * 0.65;
+    petalSeed[i * 3 + 2] = r3 > 0.42 ? 0.0 : 1.0;
+  }
+  const petalGeo = ownGeo(new THREE.BufferGeometry());
+  petalGeo.setAttribute("position", new THREE.BufferAttribute(petalPos, 3));
+  petalGeo.setAttribute("aSeed", new THREE.BufferAttribute(petalSeed, 3));
+
+  const petalMat = ownMat(new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: pixelRatio },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aSeed;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying float vTint;
+      varying float vAngle;
+      varying float vAlpha;
+      void main() {
+        vec3 p = position;
+        float t = uTime * aSeed.y;
+        // Gentle autumn-morning downward drift with looping height
+        float fallSpan = 19.0;
+        p.y = 1.6 + mod(p.y - t * 0.72, fallSpan);
+        p.x += sin(t * 0.75 + aSeed.x) * 2.1 + cos(t * 0.32 + aSeed.x * 2.0) * 1.1;
+        p.z += cos(t * 0.62 + aSeed.x * 1.3) * 1.6;
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp((76.0 * uPixelRatio) / max(-mv.z, 1.0), 3.2, 9.2);
+        vTint = aSeed.z;
+        vAngle = t * 1.8 + aSeed.x;
+        float heightFade = smoothstep(1.6, 4.0, p.y) * (1.0 - smoothstep(17.5, 20.6, p.y));
+        vAlpha = 0.84 * heightFade;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vTint;
+      varying float vAngle;
+      varying float vAlpha;
+      void main() {
+        vec2 uv = gl_PointCoord - vec2(0.5);
+        float c = cos(vAngle);
+        float s = sin(vAngle);
+        vec2 r = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c);
+        // Sculpted elongated petal silhouette
+        vec2 petalSpace = vec2(r.x * 1.45, r.y * 2.45);
+        float d = length(petalSpace);
+        float mask = smoothstep(0.52, 0.14, d);
+        if (mask < 0.02) discard;
+        vec3 goldPetal = vec3(0.97, 0.85, 0.56);
+        vec3 ivoryBlossom = vec3(0.99, 0.92, 0.86);
+        vec3 col = mix(goldPetal, ivoryBlossom, vTint);
+        gl_FragColor = vec4(col, mask * vAlpha);
+      }
+    `,
+  }));
+  const petalsPoints = new THREE.Points(petalGeo, petalMat);
+  petalsPoints.renderOrder = 5;
+  group.add(petalsPoints);
+
+  // =========================================================================
+  // 5. Rising Zen Incense Smoke Wisps (袅袅禅烟) + Fountain Mist Sparkles
+  // =========================================================================
+  const wispCount = qualityTier === "high" ? 56 : qualityTier === "medium" ? 36 : 18;
+  const wispOrigins = [
+    new THREE.Vector3(0, sampleTerrainHeight(0, -19.5) + 2.35, -14.85), // Grand Buddha bronze cauldron
+    new THREE.Vector3(-18.6, sampleTerrainHeight(-18.5, 6.5) + 2.0, 9.0), // Xiangfu Temple censer
+    new THREE.Vector3(0, sampleTerrainHeight(0, 10.5) + 2.9, 10.5), // Nine Dragons spray mist
+  ];
+  const wispPos = new Float32Array(wispCount * 3);
+  const wispMeta = new Float32Array(wispCount * 3); // x: phase, y: radius, z: kind (0=incense,1=waterMist)
+  for (let i = 0; i < wispCount; i++) {
+    const originIdx = i % 3;
+    const orig = wispOrigins[originIdx];
+    const spread = originIdx === 2 ? 2.6 : 0.45;
+    const ang = i * 2.39996;
+    wispPos[i * 3] = orig.x + Math.cos(ang) * spread * ((i % 5) / 5);
+    wispPos[i * 3 + 1] = orig.y;
+    wispPos[i * 3 + 2] = orig.z + Math.sin(ang) * spread * ((i % 5) / 5);
+    wispMeta[i * 3] = (i / wispCount) * 6.28318;
+    wispMeta[i * 3 + 1] = originIdx === 2 ? 1.8 : 4.2; // rise height
+    wispMeta[i * 3 + 2] = originIdx === 2 ? 1.0 : 0.0;
+  }
+  const wispGeo = ownGeo(new THREE.BufferGeometry());
+  wispGeo.setAttribute("position", new THREE.BufferAttribute(wispPos, 3));
+  wispGeo.setAttribute("aMeta", new THREE.BufferAttribute(wispMeta, 3));
+
+  const wispMat = ownMat(new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: pixelRatio },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aMeta;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      varying float vKind;
+      void main() {
+        float cycle = fract(uTime * 0.16 + aMeta.x * 0.159);
+        vec3 p = position;
+        p.y += cycle * aMeta.y;
+        float sway = (0.35 + cycle * 0.85);
+        p.x += sin(uTime * 0.65 + aMeta.x + cycle * 3.5) * sway * 0.55;
+        p.z += cos(uTime * 0.52 + aMeta.x * 1.4) * sway * 0.35;
+
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        float baseSize = mix(115.0, 72.0, aMeta.z);
+        gl_PointSize = clamp((baseSize * (0.65 + cycle * 0.8) * uPixelRatio) / max(-mv.z, 1.0), 4.0, 22.0);
+        float env = smoothstep(0.0, 0.22, cycle) * (1.0 - smoothstep(0.55, 1.0, cycle));
+        vAlpha = env * mix(0.32, 0.42, aMeta.z);
+        vKind = aMeta.z;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      varying float vKind;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        float soft = pow(max(0.0, 1.0 - d * 2.0), 2.1);
+        vec3 incenseCol = vec3(0.96, 0.94, 0.88);
+        vec3 waterMistCol = vec3(0.84, 0.97, 0.95);
+        vec3 col = mix(incenseCol, waterMistCol, vKind);
+        gl_FragColor = vec4(col, soft * vAlpha);
+      }
+    `,
+  }));
+  const wispPoints = new THREE.Points(wispGeo, wispMat);
+  wispPoints.renderOrder = 4;
+  group.add(wispPoints);
+
+  // =========================================================================
+  // 6. Luminous Morning Sunlight Dust Motes (晨曦金辉微尘)
   // =========================================================================
   let motes = null;
   if (qualityTier !== "low") {
-    const moteCount = qualityTier === "high" ? 56 : 30;
+    const moteCount = qualityTier === "high" ? 88 : 48;
     const positions = new Float32Array(moteCount * 3);
     const phases = new Float32Array(moteCount);
     for (let i = 0; i < moteCount; i++) {
-      positions[i * 3] = (Math.sin(i * 41.3) * 0.5) * 44;
-      positions[i * 3 + 1] = 2.5 + ((i * 7.13) % 14);
-      positions[i * 3 + 2] = -20 + ((i * 11.7) % 44);
+      positions[i * 3] = Math.sin(i * 41.3) * 28;
+      positions[i * 3 + 1] = 2.2 + ((i * 7.13) % 16);
+      positions[i * 3 + 2] = -22 + ((i * 11.7) % 48);
       phases[i] = i * 0.73;
     }
     const moteGeo = ownGeo(new THREE.BufferGeometry());
@@ -190,7 +358,7 @@ export function buildAtmosphere(textures, qualityTier = "high") {
       blending: THREE.AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: pixelRatio },
       },
       vertexShader: /* glsl */ `
         attribute float aPhase;
@@ -199,20 +367,20 @@ export function buildAtmosphere(textures, qualityTier = "high") {
         varying float vAlpha;
         void main() {
           vec3 p = position;
-          p.x += sin(uTime * 0.25 + aPhase) * 0.9;
-          p.y += cos(uTime * 0.2 + aPhase * 1.3) * 0.45;
+          p.x += sin(uTime * 0.25 + aPhase) * 1.1;
+          p.y += cos(uTime * 0.22 + aPhase * 1.3) * 0.55;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp((18.0 * uPixelRatio) / max(-mv.z, 1.0), 1.5, 4.5);
-          vAlpha = 0.22 + 0.18 * sin(uTime * 0.9 + aPhase);
+          gl_PointSize = clamp((32.0 * uPixelRatio) / max(-mv.z, 1.0), 1.8, 5.2);
+          vAlpha = 0.28 + 0.24 * sin(uTime * 1.1 + aPhase);
         }
       `,
       fragmentShader: /* glsl */ `
         varying float vAlpha;
         void main() {
           float d = length(gl_PointCoord - vec2(0.5));
-          float mask = smoothstep(0.5, 0.08, d);
-          gl_FragColor = vec4(1.0, 0.92, 0.72, mask * vAlpha);
+          float mask = smoothstep(0.5, 0.05, d);
+          gl_FragColor = vec4(1.0, 0.93, 0.74, mask * vAlpha);
         }
       `,
     }));
@@ -234,8 +402,9 @@ export function buildAtmosphere(textures, qualityTier = "high") {
       routeCurrentHighlight += (routeTargetHighlight - routeCurrentHighlight) * Math.min(1, delta * 5);
       routeMat.uniforms.uTime.value = t;
       routeMat.uniforms.uHighlight.value = routeCurrentHighlight;
+      petalMat.uniforms.uTime.value = t;
+      wispMat.uniforms.uTime.value = t;
 
-      // Softly billboard and drift valley mist ribbons
       for (const { mesh, spec } of mistPlanes) {
         mesh.position.x = spec.x + Math.sin(t * spec.speed + spec.phase) * spec.amp;
         mesh.position.y = spec.y + Math.cos(t * spec.speed * 0.7 + spec.phase) * 0.35;
@@ -244,7 +413,6 @@ export function buildAtmosphere(textures, qualityTier = "high") {
         }
       }
 
-      // Update gliding white egrets
       for (const b of birds) {
         const angle = t * b.speed + b.phase;
         const nx = b.centerX + Math.cos(angle) * b.radiusX;

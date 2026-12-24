@@ -59,6 +59,19 @@ export const PORTAL_LANDMARK_META = Object.freeze({
     accent: "#8e352f",
     to: { path: "/tourist", query: { tool: "quiz" } },
   },
+  offline: {
+    id: "offline",
+    isPrimary: false,
+    isOfflineGame: true,
+    defaultTitle: "山径跑酷",
+    landmarkName: "鹿鸣山径",
+    landmarkSub: "离线伴游 · 纸雕跑酷",
+    description: "体验纸雕山水 Q 版「山径跑酷」小游戏，同时支持断网应急地图与景区求助。",
+    actionLabel: "畅玩山径跑酷",
+    icon: "trail",
+    accent: "#b4462f",
+    externalHref: "/offline.html",
+  },
 });
 
 export function resolvePortalEntries(touristSettings) {
@@ -79,7 +92,7 @@ export function resolvePortalEntries(touristSettings) {
   };
 
   const moduleIds = ["explore", "map", "route", "quiz"];
-  const toolEntries = moduleIds
+  const configuredToolEntries = moduleIds
     .map((id, fallbackIndex) => {
       const meta = PORTAL_LANDMARK_META[id];
       const remote = configuredMap.get(id);
@@ -93,6 +106,17 @@ export function resolvePortalEntries(touristSettings) {
     })
     .filter((item) => item.enabled)
     .sort((a, b) => a.order - b.order || a.fallbackIndex - b.fallbackIndex);
+
+  // Offline mini-game & companion entry is always available locally alongside online modules
+  const offlineEntry = {
+    ...PORTAL_LANDMARK_META.offline,
+    title: PORTAL_LANDMARK_META.offline.defaultTitle,
+    enabled: true,
+    order: 999,
+    fallbackIndex: 99,
+  };
+
+  const toolEntries = [...configuredToolEntries, offlineEntry];
 
   return {
     primaryEntry,

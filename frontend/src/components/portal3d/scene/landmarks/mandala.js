@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createFeiyanRoof, createPalaceLantern } from "./archHelpers.js";
 
 /**
  * Builds Five Mudras Mandala (五印坛城) perched on its Perfume Sea island:
@@ -125,32 +126,59 @@ export function buildMandalaLandmark(textures) {
     }
   }
 
-  // 3. Sweeping Upturned Golden Double-Eave Crown Roof (鎏金宝顶)
-  const lowerRoof = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(3.35, 1.15, 4)), goldRoofMat);
-  lowerRoof.rotation.y = Math.PI / 4;
-  lowerRoof.scale.set(1.06, 0.85, 0.96);
-  lowerRoof.position.y = 5.12;
-  lowerRoof.castShadow = true;
+  // 3. Sweeping Upturned Golden Double-Eave Crown Roof (鎏金飞檐宝顶)
+  const lowerRoof = createFeiyanRoof({
+    width: 5.35,
+    depth: 4.85,
+    height: 1.1,
+    ridgeWidthRatio: 0.56,
+    eaveFlare: 0.32,
+    roofMat: goldRoofMat,
+    ridgeMat: goldRoofMat,
+    ownGeo,
+  });
+  lowerRoof.position.y = 4.58;
   mandala.add(lowerRoof);
 
-  const upperLantern = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(2.15, 0.72, 1.95)), crimsonMat);
-  upperLantern.position.y = 5.72;
+  const upperLantern = new THREE.Mesh(ownGeo(new THREE.BoxGeometry(2.35, 0.76, 2.1)), crimsonMat);
+  upperLantern.position.y = 5.62;
   mandala.add(upperLantern);
 
-  const crownRoof = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(2.25, 1.05, 4)), goldRoofMat);
-  crownRoof.rotation.y = Math.PI / 4;
-  crownRoof.position.y = 6.52;
-  crownRoof.castShadow = true;
+  const crownRoof = createFeiyanRoof({
+    width: 3.45,
+    depth: 3.05,
+    height: 1.12,
+    ridgeWidthRatio: 0.52,
+    eaveFlare: 0.34,
+    roofMat: goldRoofMat,
+    ridgeMat: goldRoofMat,
+    ownGeo,
+  });
+  crownRoof.position.y = 5.95;
   mandala.add(crownRoof);
 
-  // Golden Dharma Wheel / Spire Finial (法轮宝刹)
-  const finial = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(0.24, 0.95, 10)), goldRoofMat);
+  // Golden Dharma Wheel & Tibetan Chuang Banner Finials (法轮与金幢)
+  const finial = new THREE.Mesh(ownGeo(new THREE.ConeGeometry(0.22, 0.92, 10)), goldRoofMat);
   finial.position.y = 7.42;
   mandala.add(finial);
 
-  const dharmaWheel = new THREE.Mesh(ownGeo(new THREE.TorusGeometry(0.28, 0.05, 8, 20)), goldRoofMat);
-  dharmaWheel.position.set(0, 6.22, 1.12);
+  const dharmaWheel = new THREE.Mesh(ownGeo(new THREE.TorusGeometry(0.3, 0.055, 8, 20)), goldRoofMat);
+  dharmaWheel.position.set(0, 6.18, 1.18);
   mandala.add(dharmaWheel);
+
+  // Warm glowing lanterns spaced along the lakeside covered walkway
+  const galleryLanternMat = ownMat(new THREE.MeshStandardMaterial({
+    color: "#ffdda0",
+    emissive: new THREE.Color("#eb8a30"),
+    emissiveIntensity: 0.85,
+    roughness: 0.35,
+  }));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const gl = createPalaceLantern({ lanternGlowMat: galleryLanternMat, capMat: goldRoofMat, ownGeo, scale: 0.62 });
+    gl.position.set(Math.sin(a) * (galleryRadius - 0.15), 0.92, Math.cos(a) * (galleryRadius - 0.15) * 0.9);
+    mandala.add(gl);
+  }
 
   // 4. Arched White-Stone Causeway Bridge connecting Mandala Island to the North Shore
   const bridgeGroup = new THREE.Group();

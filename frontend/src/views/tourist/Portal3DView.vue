@@ -39,9 +39,12 @@
         :markers="markers"
         :focused-id="effectiveFocusedId"
         :mode="cameraMode"
+        :audio-playing="audioState.playing"
+        :audio-waiting-gesture="audioState.waitingGesture"
         @skip-intro="handleSkipIntro"
         @replay-intro="handleReplayIntro"
         @reset-view="handleResetView"
+        @toggle-audio="handleToggleAudio"
         @focus="onOverlayFocus"
         @pin-click="onPinClick"
         @dock-tool-click="onDockToolClick"
@@ -52,7 +55,6 @@
       <transition name="loader-fade">
         <div v-if="!sceneReady" class="portal-loader" role="status" aria-live="polite">
           <div class="loader-inner">
-            <span class="loader-seal" aria-hidden="true">灵</span>
             <p class="loader-title">{{ brandName }}</p>
             <p class="loader-sub">正在展开灵山晨曦画卷…</p>
             <div class="loader-quick">
@@ -71,16 +73,20 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import PortalCanvas from "../../components/portal3d/PortalCanvas.vue";
 import PortalOverlay from "../../components/portal3d/PortalOverlay.vue";
 import PortalFallback from "../../components/portal3d/PortalFallback.vue";
+import { createOfflineStorage } from "../../offline/offline-storage.js";
 import {
   markPortalVisited,
   readPortalSessionFlags,
   usePortalConfig,
 } from "../../composables/portal3d/usePortalConfig.js";
+import { createPortalAudioEngine } from "../../composables/portal3d/usePortalAudio.js";
+
+const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
 
 const router = useRouter();
 const {
@@ -104,12 +110,19 @@ const hoveredCanvasId = ref("");
 const focusedOverlayId = ref("");
 const transitionActive = ref(false);
 
+const audioState = reactive({
+  enabled: true,
+  playing: false,
+  waitingGesture: false,
+});
+
 const sessionFlags = readPortalSessionFlags();
 const shortIntro = ref(sessionFlags.hasVisited);
 const reducedMotion = ref(
   typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true,
 );
 
+let audioEngine = null;
 let isEntering = false;
 let mobilePreviewId = "";
 let fallbackTimer = null;
@@ -131,7 +144,6 @@ function onSceneReady() {
     fallbackTimer = null;
   }
   markPortalVisited();
-  // Restore gentle focus hint if returning from a tool page
   if (sessionFlags.lastLandmarkId && allEntries.value.some((e) => e.id === sessionFlags.lastLandmarkId)) {
     focusedOverlayId.value = sessionFlags.lastLandmarkId;
   }
@@ -171,6 +183,10 @@ function handleResetView() {
   canvasRef.value?.resetView();
 }
 
+function handleToggleAudio() {
+  void audioEngine?.toggle();
+}
+
 function onLandmarkSelected(id) {
   if (isCompactViewport() && mobilePreviewId !== id) {
     mobilePreviewId = id;
@@ -198,17 +214,30 @@ function onDockToolClick(id) {
   enterWithFlight(id);
 }
 
-function navigateToEntry(entry) {
+async function navigateToEntry(entry) {
   markPortalVisited(entry.id);
-  // Explicitly free Portal WebGL context before /tourist mounts ThreeAvatar
+  // Gracefully fade out entrance music and release WebGL context before target route mounts
+  audioEngine?.dispose();
+  audioEngine = null;
   canvasRef.value?.teardownBeforeNavigate();
+
+  if (entry.externalHref) {
+    try {
+      const storage = createOfflineStorage({ appVersion: APP_VERSION });
+      await storage.save({ returnTarget: "/tourist" });
+    } catch {
+      // Proceed even if storage is restricted.
+    }
+    window.location.assign(entry.externalHref);
+    return;
+  }
   router.push(entry.to);
 }
 
 function enterImmediate(id) {
   if (isEntering) return;
   isEntering = true;
-  navigateToEntry(resolveEntry(id));
+  void navigateToEntry(resolveEntry(id));
 }
 
 function enterWithFlight(id) {
@@ -221,8 +250,8 @@ function enterWithFlight(id) {
   isEntering = true;
   focusedOverlayId.value = entry.id;
   cameraMode.value = "entering";
+  audioEngine?.pause({ fadeMs: 420 });
 
-  // Begin warm mist cross-dissolve in the final third of the camera glide
   window.setTimeout(() => {
     transitionActive.value = true;
   }, 480);
@@ -230,7 +259,7 @@ function enterWithFlight(id) {
   canvasRef.value.flyToLandmark(entry.id, () => {
     transitionActive.value = true;
     window.setTimeout(() => {
-      navigateToEntry(entry);
+      void navigateToEntry(entry);
     }, 160);
   });
 }
@@ -248,7 +277,16 @@ function onKeydown(event) {
 
 onMounted(() => {
   window.addEventListener("keydown", onKeydown);
-  // Safety net: if WebGL stalls without firing ready/error within 6s, expose fallback cleanly
+  audioEngine = createPortalAudioEngine({
+    reducedMotion: reducedMotion.value,
+    onStateChange(next) {
+      audioState.enabled = next.enabled;
+      audioState.playing = next.playing;
+      audioState.waitingGesture = next.waitingGesture;
+    },
+  });
+  audioEngine.start();
+
   fallbackTimer = window.setTimeout(() => {
     if (!sceneReady.value && !webglFailed.value) {
       onSceneError("三维画卷加载超时，已切换至快捷导览入口。");
@@ -258,6 +296,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", onKeydown);
+  audioEngine?.dispose();
+  audioEngine = null;
   if (fallbackTimer) {
     window.clearTimeout(fallbackTimer);
     fallbackTimer = null;
@@ -290,25 +330,11 @@ onBeforeUnmount(() => {
   padding: 24px;
 }
 
-.loader-seal {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 8px;
-  background: #8f322b;
-  color: #f8f2e4;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 24px;
-  margin-bottom: 12px;
-  box-shadow: 0 10px 26px rgba(32, 42, 34, 0.2);
-}
-
 .loader-title {
   margin: 0;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 26px;
-  letter-spacing: 0.18em;
+  font-family: "Guide Name Serif", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 28px;
+  letter-spacing: 0.16em;
 }
 
 .loader-sub {
@@ -321,7 +347,7 @@ onBeforeUnmount(() => {
 .loader-skip {
   appearance: none;
   border: 1px solid rgba(29, 58, 48, 0.28);
-  background: rgba(248, 244, 236, 0.84);
+  background: rgba(248, 244, 236, 0.86);
   color: #1d3a30;
   padding: 8px 18px;
   border-radius: 999px;
@@ -345,7 +371,7 @@ onBeforeUnmount(() => {
   z-index: 50;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 45%, rgba(247, 242, 232, 0.96) 0%, rgba(235, 229, 215, 0.99) 100%);
+  background: radial-gradient(circle at 50% 45%, rgba(242, 245, 236, 0.96) 0%, rgba(224, 234, 226, 0.99) 100%);
   transition: opacity 380ms ease;
 }
 

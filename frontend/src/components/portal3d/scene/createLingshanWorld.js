@@ -8,6 +8,7 @@ import { buildBrahmaPalace } from "./landmarks/brahmaPalace.js";
 import { buildMandalaLandmark } from "./landmarks/mandala.js";
 import { buildNineDragons } from "./landmarks/nineDragons.js";
 import { buildGateAndTemple } from "./landmarks/gateAndTemple.js";
+import { buildMountainTrailLandmark } from "./landmarks/mountainTrail.js";
 import { buildFoliage } from "./foliage.js";
 import { buildAtmosphere } from "./atmosphere.js";
 
@@ -71,6 +72,7 @@ export function createLingshanWorld({ qualityTier = "high" } = {}) {
     buildGateAndTemple(textures),
     buildNineDragons(textures),
     buildMandalaLandmark(textures),
+    buildMountainTrailLandmark(textures),
   ];
 
   const landmarkMap = new Map();
