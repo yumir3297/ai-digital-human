@@ -2,16 +2,9 @@
   <div class="portal-overlay" :class="{ 'is-intro': mode === 'intro', 'is-entering': mode === 'entering' }">
     <!-- Top Editorial Monograph Bar -->
     <header class="portal-topbar">
-      <!-- Architectural Typography Masthead (No AI glow/gradient gimmicks, pure print-editorial presence) -->
+      <!-- Pure Architectural Title Only -->
       <div class="hero-masthead" aria-label="作品名称">
-        <div class="masthead-kicker">
-          <span class="kicker-dot" aria-hidden="true"></span>
-          <span>三维空间导览入口</span>
-          <span class="kicker-slash" aria-hidden="true">/</span>
-          <span>数字人文</span>
-        </div>
         <h1 class="masthead-title">{{ brandName }}</h1>
-        <p class="masthead-subtitle">{{ brandTagline }}</p>
       </div>
 
       <!-- Crisp Matte Paper Segmented Utility Bar -->
@@ -289,76 +282,44 @@ const renderedPins = computed(() => {
   position: relative;
   z-index: 30;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: max(20px, env(safe-area-inset-top)) clamp(18px, 2.8vw, 36px) 0;
+  padding: max(22px, env(safe-area-inset-top)) clamp(20px, 3vw, 40px) 0;
 }
 
-/* Pure Architectural Print-Editorial Masthead */
+/* Pure Architectural Print-Editorial Title */
 .hero-masthead {
   position: relative;
   isolation: isolate;
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
   pointer-events: auto;
 }
 
 .hero-masthead::before {
   content: "";
   position: absolute;
-  inset: -44px -140px -74px -52px;
+  inset: -40px -120px -56px -52px;
   z-index: -1;
   background: radial-gradient(
-    ellipse 70% 66% at 24% 38%,
-    rgba(16, 28, 23, 0.56) 0%,
-    rgba(16, 28, 23, 0.22) 48%,
+    ellipse 70% 66% at 24% 42%,
+    rgba(16, 28, 23, 0.54) 0%,
+    rgba(16, 28, 23, 0.2) 48%,
     transparent 74%
   );
   pointer-events: none;
 }
 
-.masthead-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  color: rgba(247, 244, 236, 0.84);
-  text-shadow: 0 1px 6px rgba(10, 18, 14, 0.72);
-}
-
-.kicker-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #c85845;
-  flex: 0 0 auto;
-}
-
-.kicker-slash {
-  opacity: 0.45;
-}
-
 .masthead-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(22px, 2.4vw, 34px);
+  font-size: clamp(24px, 2.5vw, 36px);
   font-weight: 600;
-  line-height: 1.16;
+  line-height: 1.15;
   letter-spacing: 0.11em;
   color: #fbf9f3;
   text-shadow: 0 2px 14px rgba(10, 20, 15, 0.62), 0 1px 2px rgba(10, 20, 15, 0.78);
-}
-
-.masthead-subtitle {
-  margin: 0;
-  font-size: 12.5px;
-  letter-spacing: 0.14em;
-  color: rgba(244, 241, 233, 0.84);
-  text-shadow: 0 1px 8px rgba(10, 20, 15, 0.7);
 }
 
 /* Crisp Matte Paper Segmented Utility Toolbar */
@@ -366,10 +327,10 @@ const renderedPins = computed(() => {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  height: 38px;
+  height: 42px;
   background: var(--paper-soft);
   border: 1px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 5px;
   box-shadow: 0 8px 24px rgba(14, 24, 20, 0.12);
   color: var(--ink);
   overflow: hidden;
@@ -382,11 +343,11 @@ const renderedPins = computed(() => {
   background: transparent;
   color: var(--ink);
   height: 100%;
-  padding: 0 12px;
+  padding: 0 15px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -404,7 +365,7 @@ const renderedPins = computed(() => {
 
 .util-divider {
   width: 1px;
-  height: 16px;
+  height: 18px;
   background: var(--rule);
   flex: 0 0 auto;
 }
@@ -412,9 +373,9 @@ const renderedPins = computed(() => {
 .header-weather {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 11px;
-  font-size: 12px;
+  gap: 7px;
+  padding: 0 13px;
+  font-size: 13px;
   color: var(--ink-secondary);
   white-space: nowrap;
 }
@@ -464,13 +425,13 @@ const renderedPins = computed(() => {
 .pin-card {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 3px;
-  background: rgba(247, 244, 236, 0.94);
+  gap: 8px;
+  padding: 8px 15px;
+  border-radius: 4px;
+  background: rgba(247, 244, 236, 0.95);
   border: 1px solid rgba(24, 35, 30, 0.16);
   color: var(--ink);
-  box-shadow: 0 6px 18px rgba(14, 24, 20, 0.14);
+  box-shadow: 0 8px 22px rgba(14, 24, 20, 0.16);
   white-space: nowrap;
   transition: transform 180ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease;
 }
@@ -479,12 +440,12 @@ const renderedPins = computed(() => {
   background: var(--pine);
   border-color: var(--pine);
   color: var(--paper);
-  padding: 6px 12px;
+  padding: 9px 18px;
 }
 
 .pin-seal-dot {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #d56552;
   flex: 0 0 auto;
@@ -492,41 +453,45 @@ const renderedPins = computed(() => {
 
 .pin-landmark {
   font-family: var(--font-serif);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.07em;
 }
 
+.spatial-pin.is-primary .pin-landmark {
+  font-size: 16px;
+}
+
 .pin-sep {
-  opacity: 0.32;
-  font-size: 10.5px;
+  opacity: 0.34;
+  font-size: 12px;
 }
 
 .pin-module {
-  font-size: 11.5px;
+  font-size: 13px;
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
 }
 
 .spatial-pin.is-primary .pin-module {
-  color: rgba(247, 244, 236, 0.78);
+  color: rgba(247, 244, 236, 0.82);
 }
 
 .pin-stem {
   width: 1px;
-  height: 20px;
-  background: rgba(247, 244, 236, 0.85);
+  height: 24px;
+  background: rgba(247, 244, 236, 0.88);
   box-shadow: 0 0 2px rgba(16, 28, 23, 0.45);
   transition: height 180ms ease;
 }
 
 .spatial-pin.is-primary .pin-stem {
-  height: 24px;
+  height: 28px;
 }
 
 .pin-anchor {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--paper);
   border: 1.5px solid var(--pine);
@@ -543,25 +508,25 @@ const renderedPins = computed(() => {
 
 .spatial-pin:hover .pin-module,
 .spatial-pin.is-focused .pin-module {
-  color: rgba(247, 244, 236, 0.76);
+  color: rgba(247, 244, 236, 0.78);
 }
 
 .spatial-pin:hover .pin-stem,
 .spatial-pin.is-focused .pin-stem {
-  height: 25px;
+  height: 29px;
 }
 
-/* ==================== Museum Exhibition Placard Card (De-AI'd!) ==================== */
+/* ==================== Museum Exhibition Placard Card ==================== */
 .focus-brief {
   position: absolute;
-  left: clamp(18px, 2.8vw, 36px);
-  bottom: 122px;
+  left: clamp(20px, 3vw, 40px);
+  bottom: 144px;
   z-index: 28;
-  width: min(336px, calc(100vw - 36px));
-  border-radius: 5px;
+  width: min(428px, calc(100vw - 40px));
+  border-radius: 6px;
   background: var(--paper-soft);
   border: 1px solid var(--rule);
-  box-shadow: 0 16px 40px rgba(14, 24, 20, 0.18);
+  box-shadow: 0 20px 48px rgba(14, 24, 20, 0.2);
   pointer-events: auto;
   overflow: hidden;
 }
@@ -570,16 +535,16 @@ const renderedPins = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 14px;
+  gap: 10px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--rule);
 }
 
 .placard-meta-left {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11px;
+  gap: 8px;
+  font-size: 12.5px;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
   min-width: 0;
@@ -590,7 +555,7 @@ const renderedPins = computed(() => {
 
 .placard-index {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--vermilion);
   letter-spacing: 0.04em;
@@ -610,10 +575,10 @@ const renderedPins = computed(() => {
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   margin-right: -4px;
-  border-radius: 3px;
+  border-radius: 4px;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -627,18 +592,18 @@ const renderedPins = computed(() => {
 }
 
 .close-icon {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 
 .placard-body {
-  padding: 13px 16px 14px;
+  padding: 18px 20px 20px;
 }
 
 .placard-title {
-  margin: 0 0 6px;
+  margin: 0 0 9px;
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--ink);
@@ -647,8 +612,8 @@ const renderedPins = computed(() => {
 
 .placard-desc {
   margin: 0;
-  font-size: 12.6px;
-  line-height: 1.65;
+  font-size: 14.5px;
+  line-height: 1.72;
   color: var(--ink-secondary);
 }
 
@@ -658,11 +623,11 @@ const renderedPins = computed(() => {
   border-top: 1px solid var(--rule);
   background: transparent;
   width: 100%;
-  padding: 11px 16px;
+  padding: 14px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12.8px;
+  font-size: 14.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--pine);
@@ -676,7 +641,7 @@ const renderedPins = computed(() => {
 }
 
 .placard-arrow {
-  font-size: 14px;
+  font-size: 16px;
   transition: transform 180ms ease;
 }
 
@@ -703,24 +668,24 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 12px clamp(14px, 2vw, 24px) max(18px, env(safe-area-inset-bottom));
+  gap: 10px;
+  padding: 12px clamp(16px, 2.2vw, 32px) max(22px, env(safe-area-inset-bottom));
 }
 
 .portal-dock-wrap::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -24px 0 0;
+  inset: -28px 0 0;
   background: linear-gradient(to bottom, transparent 0%, rgba(12, 22, 18, 0.34) 68%, rgba(12, 22, 18, 0.52) 100%);
   pointer-events: none;
 }
 
 .scene-cue {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 12.5px;
   letter-spacing: 0.1em;
-  color: rgba(247, 244, 236, 0.88);
+  color: rgba(247, 244, 236, 0.9);
   text-shadow: 0 1px 6px rgba(10, 18, 14, 0.72);
   transition: opacity 160ms ease;
 }
@@ -736,10 +701,10 @@ const renderedPins = computed(() => {
   align-items: stretch;
   background: var(--paper-soft);
   border: 1px solid var(--rule);
-  border-radius: 5px;
-  box-shadow: 0 16px 40px rgba(12, 22, 18, 0.22);
+  border-radius: 6px;
+  box-shadow: 0 20px 48px rgba(12, 22, 18, 0.24);
   overflow: hidden;
-  max-width: min(980px, calc(100vw - 28px));
+  width: min(1240px, calc(100vw - 40px));
 }
 
 /* Primary Matte Deep Pine Focal Action */
@@ -748,12 +713,13 @@ const renderedPins = computed(() => {
   border: 0;
   background: var(--pine);
   color: var(--paper);
-  padding: 11px 18px;
+  padding: 16px 26px;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   cursor: pointer;
   flex: 0 0 auto;
+  min-width: 268px;
   transition: background 160ms ease;
 }
 
@@ -763,9 +729,9 @@ const renderedPins = computed(() => {
 }
 
 .primary-icon {
-  width: 20px;
-  height: 20px;
-  color: rgba(247, 244, 236, 0.86);
+  width: 24px;
+  height: 24px;
+  color: rgba(247, 244, 236, 0.88);
   flex: 0 0 auto;
 }
 
@@ -773,27 +739,29 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
   line-height: 1.24;
 }
 
 .dock-primary-text strong {
   font-family: var(--font-serif);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--paper);
 }
 
 .dock-primary-text small {
-  font-size: 11px;
-  color: rgba(247, 244, 236, 0.68);
+  font-size: 12.5px;
+  color: rgba(247, 244, 236, 0.72);
   letter-spacing: 0.04em;
 }
 
 .dock-go-arrow {
-  font-size: 15px;
-  color: rgba(247, 244, 236, 0.82);
-  margin-left: 6px;
+  font-size: 17px;
+  color: rgba(247, 244, 236, 0.86);
+  margin-left: auto;
+  padding-left: 8px;
   transition: transform 180ms ease;
 }
 
@@ -803,7 +771,10 @@ const renderedPins = computed(() => {
 
 /* Clean Hairline Architectural Module Strip */
 .dock-tools {
-  display: flex;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: stretch;
 }
 
@@ -814,10 +785,11 @@ const renderedPins = computed(() => {
   border-left: 1px solid var(--rule);
   background: transparent;
   color: var(--ink);
-  padding: 10px 15px;
-  display: inline-flex;
+  padding: 15px 18px;
+  display: flex;
   align-items: center;
-  gap: 9px;
+  justify-content: center;
+  gap: 11px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 150ms ease, color 150ms ease;
@@ -829,7 +801,7 @@ const renderedPins = computed(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2px;
+  height: 2.5px;
   background: var(--pine);
   transform: scaleX(0);
   transform-origin: left;
@@ -852,7 +824,7 @@ const renderedPins = computed(() => {
 
 .tool-index {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink-muted);
   align-self: flex-start;
   margin-top: 2px;
@@ -863,8 +835,8 @@ const renderedPins = computed(() => {
 }
 
 .dock-icon {
-  width: 17px;
-  height: 17px;
+  width: 21px;
+  height: 21px;
   color: var(--pine);
   flex: 0 0 auto;
 }
@@ -877,33 +849,45 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 2px;
   line-height: 1.24;
 }
 
 .dock-tool-copy strong {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--ink);
 }
 
 .dock-tool-copy small {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--ink-muted);
 }
 
 /* ==================== Tablet & Compact Desktop ==================== */
-@media (max-width: 1080px) {
-  .dock-tool-btn {
-    padding: 10px 11px;
+@media (max-width: 1180px) {
+  .portal-dock {
+    width: calc(100vw - 32px);
   }
 
-  .tool-index,
-  .dock-tool-copy small {
+  .dock-primary {
+    min-width: 224px;
+    padding: 14px 18px;
+  }
+
+  .dock-tool-btn {
+    padding: 13px 10px;
+    gap: 8px;
+  }
+
+  .tool-index {
     display: none;
   }
+}
 
-  .masthead-subtitle {
+@media (max-width: 960px) {
+  .dock-tool-copy small {
     display: none;
   }
 }
@@ -911,23 +895,14 @@ const renderedPins = computed(() => {
 /* ==================== Mobile Portrait Layout (390x844 / 430x932) ==================== */
 @media (max-width: 767px) {
   .portal-topbar {
-    padding: max(12px, env(safe-area-inset-top)) 12px 0;
+    padding: max(14px, env(safe-area-inset-top)) 12px 0;
     gap: 8px;
   }
 
   .hero-masthead {
-    gap: 2px;
-    max-width: calc(100vw - 118px);
+    max-width: calc(100vw - 122px);
   }
 
-  .masthead-kicker {
-    font-size: 10px;
-    letter-spacing: 0.14em;
-  }
-
-  .kicker-slash,
-  .masthead-kicker span:last-child,
-  .masthead-subtitle,
   .header-weather,
   .util-label,
   .util-desktop-only,
@@ -936,31 +911,35 @@ const renderedPins = computed(() => {
   }
 
   .masthead-title {
-    font-size: 18px;
+    font-size: 19px;
     letter-spacing: 0.06em;
   }
 
   .portal-header-actions {
-    height: 34px;
+    height: 36px;
   }
 
   .util-btn {
-    padding: 0 9px;
-    font-size: 11.5px;
+    padding: 0 10px;
+    font-size: 12px;
   }
 
-  /* Compact spatial pins on narrow viewports */
+  /* Readable spatial pins on narrow viewports */
   .pin-card {
-    padding: 4px 8px;
-    gap: 4px;
+    padding: 5px 10px;
+    gap: 5px;
   }
 
   .spatial-pin.is-primary .pin-card {
-    padding: 5px 10px;
+    padding: 6px 12px;
   }
 
   .pin-landmark {
-    font-size: 11.5px;
+    font-size: 13px;
+  }
+
+  .spatial-pin.is-primary .pin-landmark {
+    font-size: 13.5px;
   }
 
   .pin-sep,
@@ -973,46 +952,50 @@ const renderedPins = computed(() => {
   .spatial-pin.is-primary .pin-sep,
   .spatial-pin.is-primary .pin-module {
     display: inline;
-    font-size: 10.5px;
+    font-size: 11.5px;
   }
 
   .pin-stem {
-    height: 14px;
+    height: 16px;
   }
 
   .spatial-pin.is-primary .pin-stem {
-    height: 18px;
+    height: 20px;
   }
 
-  /* Crisp compact Xuanzhi museum placard above bottom dock */
+  /* Spacious Xuanzhi museum placard above bottom dock */
   .focus-brief {
     left: 12px;
     right: 12px;
     width: auto;
-    bottom: 148px;
+    bottom: 162px;
   }
 
   .placard-meta {
-    padding: 7px 12px;
+    padding: 9px 14px;
+  }
+
+  .placard-meta-left {
+    font-size: 11.5px;
   }
 
   .placard-body {
-    padding: 10px 12px 11px;
+    padding: 13px 14px 14px;
   }
 
   .placard-title {
-    font-size: 16.5px;
-    margin-bottom: 4px;
+    font-size: 19px;
+    margin-bottom: 5px;
   }
 
   .placard-desc {
-    font-size: 12px;
-    line-height: 1.55;
+    font-size: 13.5px;
+    line-height: 1.62;
   }
 
   .placard-action {
-    padding: 9px 12px;
-    font-size: 12.2px;
+    padding: 12px 14px;
+    font-size: 13.5px;
   }
 
   .cue-mobile {
@@ -1048,9 +1031,9 @@ const renderedPins = computed(() => {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 4px;
-    padding: 9px 2px 8px;
-    min-height: 54px;
+    gap: 5px;
+    padding: 10px 2px 9px;
+    min-height: 62px;
   }
 
   .dock-tool-btn:last-child {
@@ -1066,12 +1049,17 @@ const renderedPins = computed(() => {
     display: none;
   }
 
+  .dock-icon {
+    width: 20px;
+    height: 20px;
+  }
+
   .dock-tool-copy {
     align-items: center;
   }
 
   .dock-tool-copy strong {
-    font-size: 11px;
+    font-size: 12px;
     letter-spacing: 0;
   }
 
@@ -1081,9 +1069,10 @@ const renderedPins = computed(() => {
 
   .dock-primary {
     width: 100%;
+    min-width: 0;
     border-top: 1px solid rgba(24, 35, 30, 0.14);
-    padding: 11px 14px;
-    min-height: 50px;
+    padding: 13px 16px;
+    min-height: 56px;
   }
 
   .dock-primary-text {
@@ -1092,7 +1081,11 @@ const renderedPins = computed(() => {
   }
 
   .dock-primary-text strong {
-    font-size: 14.5px;
+    font-size: 15.5px;
+  }
+
+  .dock-primary-text small {
+    font-size: 12px;
   }
 
   .dock-go-arrow {
@@ -1102,7 +1095,6 @@ const renderedPins = computed(() => {
 
 /* Landscape short phones */
 @media (max-height: 500px) and (orientation: landscape) {
-  .masthead-subtitle,
   .scene-cue,
   .focus-brief {
     display: none;
@@ -1117,7 +1109,8 @@ const renderedPins = computed(() => {
   }
 
   .dock-primary {
-    padding: 7px 14px;
+    padding: 8px 14px;
+    min-width: 0;
   }
 
   .dock-primary-text small {
