@@ -53,11 +53,6 @@ def main() -> None:
         raise ValueError("four-stage QA denominator changed")
     if len(before["cases"]) != 27 or len(after["cases"]) != 27:
         raise ValueError("27-case retrieval evidence incomplete")
-    if any(not row["passed"] for row in v1["cases"] + v2["cases"]):
-        # Do not exclude failures from fixed denominators; output still records
-        # the failed IDs and counts below.
-        pass
-
     retrieval = []
     for arm, label in (("production_default", "default_vector"),
                        ("pure_bm25", "full_corpus_bm25"),
@@ -88,6 +83,16 @@ def main() -> None:
         "should_not_reuse", "raw_false_reuse", "system_false_reuse", "intercepted_false_reuse",
         "correct_reuse", "reusable_but_not_reused", "actual_retrieval_fallbacks_observed",
     )}
+    guide_comparison = [
+        {"stage": "archived_prediction", "scored_pairs": 23, "correct": guide_summary["raw_correct"],
+         "should_not_reuse": 12, "false_reuse": guide_summary["raw_false_reuse"],
+         "correct_reuse": None, "correct_retrieval_fallback": None,
+         "meaning": "historical local-model/guard archive, not a new forward"},
+        {"stage": "current_guard_replay", "scored_pairs": 23, "correct": guide_summary["system_correct"],
+         "should_not_reuse": 12, "false_reuse": guide_summary["system_false_reuse"],
+         "correct_reuse": guide_summary["correct_reuse"], "correct_retrieval_fallback": None,
+         "meaning": "current deterministic guards on archived predictions; downstream retrieval unobserved"},
+    ]
     scenes = []
     for revision, result, key in (("v1_mechanisms", v1, "per_scenario"),
                                   ("v2_tasks", v2, "per_category")):
@@ -103,11 +108,13 @@ def main() -> None:
                                   ("before", "after", "qa", "guide", "v1", "v2")},
               "retrieval": retrieval, "qa_four_stages": qa_rows,
               "guide_system_decision_replay": guide_summary,
+              "guide_system_decision_comparison": guide_comparison,
               "scenario_contracts": scenes}
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "summary.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     write_csv(args.out / "retrieval-comparison.csv", retrieval)
     write_csv(args.out / "qa-four-stages.csv", qa_rows)
+    write_csv(args.out / "guide-system-decision-comparison.csv", guide_comparison)
     write_csv(args.out / "scenario-contracts.csv", scenes)
     print(json.dumps({"qa": qa_rows, "guide": guide_summary, "scene_failures":
                       {row["rubric"] + "/" + row["category"]: row["failed_ids"] for row in scenes if row["failed_ids"]}},

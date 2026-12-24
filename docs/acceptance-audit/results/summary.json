@@ -96,6 +96,28 @@
     "reusable_but_not_reused": 5,
     "actual_retrieval_fallbacks_observed": null
   },
+  "guide_system_decision_comparison": [
+    {
+      "stage": "archived_prediction",
+      "scored_pairs": 23,
+      "correct": 14,
+      "should_not_reuse": 12,
+      "false_reuse": 4,
+      "correct_reuse": null,
+      "correct_retrieval_fallback": null,
+      "meaning": "historical local-model/guard archive, not a new forward"
+    },
+    {
+      "stage": "current_guard_replay",
+      "scored_pairs": 23,
+      "correct": 18,
+      "should_not_reuse": 12,
+      "false_reuse": 0,
+      "correct_reuse": 6,
+      "correct_retrieval_fallback": null,
+      "meaning": "current deterministic guards on archived predictions; downstream retrieval unobserved"
+    }
+  ],
   "scenario_contracts": [
     {
       "rubric": "v1_mechanisms",
