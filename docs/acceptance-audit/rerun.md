@@ -1,0 +1,74 @@
+# 实验复跑和本地原始证据索引
+
+本目录 `results/` 仅放脱敏聚合数据。以下本机路径为**私有原始证据**，不能把文件或逐例原题、生成文本提交到 Git。不要把本说明中的绝对路径误当其他机器通用安装路径。
+
+## 固定输入、身份与路径
+
+| 项目 | 本机位置或身份 |
+| --- | --- |
+| 实验独立分支 | `experiment/competition-minimal-acceptance`，由 `release/competition-rc` `0ad5f67a51426f30a73e8060e757990f10929401` 分出 |
+| 历史生产源码 | `db06e2b8978c73d990ed2dc1057e1b043cd4051e`，RC 后端／前端 Git 树相同；每次新修复以本分支单独提交记录 |
+| 原始历史包 | `/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/`；`results/{retrieval,workflow}.json` |
+| RAG 修改前、修改后检索 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-evidence-{before,after}.json` |
+| 36 题四阶段未通过的逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-acceptance-final.json`；冻结新题 `backend/app/tests/subject_scope_holdout.json` |
+| GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
+| 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
+| 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
+
+`results/summary.json` 记录各原件 SHA-256；若更换本机输出，请重算并与哈希比对。旧检索为 Python 3.13.16、SQLite 3.53.4、Chroma 1.5.9，BGE-small-zh-v1.5 权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，CPU。v1 计分使用 Python 3.12.9；v2 使用项目私有 venv Python 版本在逐例 JSON 的 metadata 中；均为 macOS arm64。原工作流的生成和视觉为替身，CASS 时钟与天气为合成；本轮**未新增付费服务调用**。
+
+## 复核指令（从本分支根目录执行）
+
+前提：`backend/.venv` 可用且与项目依赖一致；先复制或指向**已有获授权、只读**本地模型和证据。切勿把绝对路径输出复制到公开结果目录。以下变量只指本地位置，不包含凭据：
+
+```sh
+ROOT_PRIVATE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode
+EVIDENCE="$ROOT_PRIVATE/competition-evidence.JTTA4h"
+RC=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/results
+PILOT=/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv
+PY=/Users/yumir/RuanJianBei/backend/.venv/bin/python
+```
+
+只读校验 v1 冻结规则与本地计分器单测：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 eval/scenario_rubric/verify_frozen.py
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s eval/scenario_rubric -p 'test_*.py' -v
+```
+
+用本机已执行 runner 的原始输出重算 v1/v2（v1 是七机制组，v2 是七任务组，不可相加成准确率）：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 "$PY" -B eval/scenario_rubric/score_existing.py \
+  --retrieval "$RC/retrieval.json" --workflow "$RC/workflow.json" \
+  --context "$EVIDENCE/context-baseline.json" --guidematch "$EVIDENCE/guidematch-baseline.json" \
+  --evolution "$EVIDENCE/evolution-baseline.json" --output "$EVIDENCE/scenarios-v1.json"
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -B eval/scenario_rubric/score_v2.py \
+  --retrieval "$RC/retrieval.json" --workflow "$RC/workflow.json" \
+  --context "$EVIDENCE/context-baseline.json" --guidematch "$EVIDENCE/guidematch-baseline.json" \
+  --evolution "$EVIDENCE/evolution-baseline.json" --output "$EVIDENCE/scenarios-v2.json"
+```
+
+**注意：**这两个 scorer 只接受实测旧代码身份（`db06e2b` 的应用树必须与 `0ad5f67` 一致）和冻结 runner hash；不能把随后当前集成分支新跑的输出硬标作 RC。若要测修复后的**整体**生产应用，必须在新代码上重新执行各 runner、冻结新的版本化对比并另行报告。`score_v2.py` 中新输入执行当前分支函数、历史 RC 输出仍用旧源码；metadata 将两个身份分别记录。
+
+GuideMatch 历史预测经现行守卫离线重放：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -B eval/scenario_rubric/guide_replay.py --archive "$PILOT" --output "$EVIDENCE/guide-replay.json"
+```
+
+完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
+
+生成脱敏聚合（输出前请人工复核路径及哈希；输出只含分组计数）：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 eval/scenario_rubric/export_summary.py \
+  --before "$ROOT_PRIVATE/rag-evidence-before.json" --after "$ROOT_PRIVATE/rag-evidence-after.json" \
+  --qa "$ROOT_PRIVATE/rag-qa-acceptance-final.json" \
+  --guide "$EVIDENCE/guide-replay.json" --v1 "$EVIDENCE/scenarios-v1.json" \
+  --v2 "$EVIDENCE/scenarios-v2.json" --out docs/acceptance-audit/results
+```
+
+成功标准是**输出身份、分母及哈希匹配且负结果没有被隐藏**；不是全部断言通过即宣布真实生成或浏览器通过。数据本机目录已设置为用户独占；复跑后若输出权限宽松，请将**原件**限制为用户可读。公开仓库绝不包含模型权重、真实凭据、私有截图或逐题回答。
