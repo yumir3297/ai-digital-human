@@ -71,6 +71,8 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
   "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_actual_fallback.py -q
 ```
 
+前端来源展示的合成 SSE 回归：在 `frontend/` 安装已有项目依赖后，运行 `node --test tests/chat-stream.test.mjs`（定向）或 `npm test`（前端全部单测）。测试涵盖来源先于成功、错误、未完成或游客停止到达的行为；不是浏览器页面截图或真实生成的事实支持审核。
+
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
 
 当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`；第一次改用开发 venv 因缺少 `chromadb` 在出版前退出，随后用私有 venv 运行成功。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。此 JSON 是**当前新增改动的增量证据**，没有替换 `results/summary.json` 里来源于旧源码的原始哈希或历史基线。
