@@ -6,6 +6,7 @@ from pathlib import Path
 import logging
 import threading
 import re
+from datetime import date
 
 logger = logging.getLogger(__name__)
 
@@ -22,9 +23,54 @@ def structured_hard_rule(left_meta, right_meta):
 
 
 def text_date_conflict(query, candidate):
-    pattern = r"(?:今天|明天|后天|昨天|前天|\d{4}[-/年]\d{1,2}[-/月]\d{1,2}日?)"
-    left, right = set(re.findall(pattern, query)), set(re.findall(pattern, candidate))
+    # Normalize explicit dates before comparing: different spellings of the
+    # same day must not suppress a valid reuse decision.
+    pattern = r"(?<!\d)(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?!\d)"
+    relative = r"前天|昨天|今天|明天|后天|前(?:早|晚|夜)|昨(?:早|午|晚|夜)|今(?:早|晨|午|晚|夜)|明(?:早|晨|午|晚|夜)|后(?:早|晚|夜)"
+
+    def dates(text):
+        text = re.sub(r"(前天|昨天|今天|明天|后天)(早上|上午|中午|下午|晚上|夜里)",
+                      lambda match: match[1][0] + {"早上": "早", "上午": "早", "中午": "午", "下午": "午", "晚上": "晚", "夜里": "夜"}[match[2]], text)
+        absolute = set()
+        for year, month, day in re.findall(pattern, text):
+            try:
+                absolute.add(date(int(year), int(month), int(day)).isoformat())
+            except ValueError:
+                # Invalid dates should never be equated with a valid day.
+                absolute.add((year, month, day))
+        return absolute | set(re.findall(relative, text))
+
+    left, right = dates(query), dates(candidate)
     return bool((left or right) and left != right)
+
+
+def answer_scope_conflict(query: str, candidate: str) -> bool:
+    """Reject explicit, mutually exclusive answer qualifiers before inference.
+
+    These are answer-defining slots, not similarity scores. Do not infer a slot
+    from an absent word: paraphrases without an explicit conflict still reach
+    the model (or the normal FAQ evidence path).
+    """
+    left, right = query.lower(), candidate.lower()
+    for values in (("寄存", "租借"), ("当天", "提前一天")):
+        left_values = {value for value in values if value in left}
+        right_values = {value for value in values if value in right}
+        if left_values and right_values and left_values.isdisjoint(right_values):
+            return True
+    ticket = re.compile(r"(?:能否|可以|能|可)(退|改)(?:票|吗|呢|？|\?)")
+    if "票" in left and "票" in right:
+        left_ticket, right_ticket = set(ticket.findall(left)), set(ticket.findall(right))
+        if left_ticket and right_ticket and left_ticket.isdisjoint(right_ticket):
+            return True
+    floors = re.compile(r"(地下|地上)?([一二三四五六七八九\d]+)层")
+    numerals = {char: str(number) for number, char in enumerate("一二三四五六七八九", 1)}
+
+    def floor_slots(text):
+        return {(direction or "地上", "".join(numerals.get(char, char) for char in number))
+                for direction, number in floors.findall(text)}
+
+    left_floors, right_floors = floor_slots(left), floor_slots(right)
+    return bool(left_floors and right_floors and left_floors.isdisjoint(right_floors))
 
 
 class GuideMatchGate:
@@ -71,6 +117,8 @@ class GuideMatchGate:
             return hard
         if text_date_conflict(query, candidate):
             return "clarify"
+        if answer_scope_conflict(query, candidate):
+            return "distinct"
         tokens = self.tokenizer([query], [candidate], padding=True, truncation=True, max_length=128, return_tensors="pt")
         tokens = {key: value.to(self.device) for key, value in tokens.items()}
         with self.lock, self.torch.inference_mode():

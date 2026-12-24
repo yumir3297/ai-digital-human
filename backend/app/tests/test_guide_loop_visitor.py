@@ -42,14 +42,28 @@ def test_visitor_answer_requires_bound_current_reviewed_and_confirmed_revision(t
             assert (await resolve_visitor_answer(session, entry_id=13, query="演示问题呀", guidematch_gate=Gate("reuse")))["decision"] == "answer"
             assert (await resolve_visitor_answer(session, entry_id=13, query="演示问题呀", guidematch_gate=Gate("distinct")))["decision"] == "pass"
             assert (await resolve_visitor_answer(session, entry_id=13, query="演示问题呀"))["decision"] == "pass"
+            # This route also reuses the model but previously skipped the FAQ
+            # route's date fence; a permissive model must not bypass it.
+            guide_revision = await session.get(GuideLoopRevision, "gl-v1")
+            guide_revision.alias = "今晚几点开门"
+            await session.commit()
+            calls = []
+            class PermissiveGate:
+                def decide(self, query, candidate):
+                    calls.append((query, candidate))
+                    return "reuse"
+            assert (await resolve_visitor_answer(session, entry_id=13, query="明晚几点开门", guidematch_gate=PermissiveGate()))["decision"] == "pass"
+            assert calls == []
+            assert (await resolve_visitor_answer(session, entry_id=13, query="今晚几点开门呀", guidematch_gate=PermissiveGate()))["decision"] == "answer"
+            assert calls == [("今晚几点开门呀", "今晚几点开门")]
             assert (await resolve_visitor_answer(session, entry_id=999, query="演示问题"))["decision"] == "pass"
             case.status = "published_pending_check"
             await session.commit()
-            assert (await resolve_visitor_answer(session, entry_id=13, query="演示问题"))["decision"] == "unavailable"
+            assert (await resolve_visitor_answer(session, entry_id=13, query="今晚几点开门"))["decision"] == "unavailable"
             case.status = "closed"
             entry.withdrawn_at = now
             await session.commit()
-            withheld = await resolve_visitor_answer(session, entry_id=13, query="演示问题")
+            withheld = await resolve_visitor_answer(session, entry_id=13, query="今晚几点开门")
             assert withheld["decision"] == "unavailable" and "合成已审核回答" not in str(withheld)
         finally:
             await session.close()

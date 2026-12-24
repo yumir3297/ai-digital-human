@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.guide_loop import GuideLoopCase, GuideLoopCheck, GuideLoopPointer, GuideLoopRevision
 from app.schemas.guide_loop import DraftRequest
 from app.services.knowledge.visibility import VisibilityService
+from app.services.qa.guidematch_gate import answer_scope_conflict, text_date_conflict
 
 
 def _time(value: str) -> datetime:
@@ -310,6 +311,8 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
         if len(candidates) > 8:
             return {"decision": "pass"}
         for row, alias in candidates:
+            if text_date_conflict(query, alias) or answer_scope_conflict(query, alias):
+                continue
             try:
                 decision = await asyncio.to_thread(guidematch_gate.decide, query, alias)
             except Exception:
