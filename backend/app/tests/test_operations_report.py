@@ -62,6 +62,10 @@ def test_shanghai_windows_feedback_attribution_and_evidence():
             assert month["satisfaction_rate"] == 50
             assert len(month["trend"]) == 30
             assert sum(item["count"] for item in month["hit_distribution"]) == 4
+            assert await operations.qa_trend(str) == {
+                "daily_trend": [{key: item[key] for key in ("date", "count")} for item in month["trend"]],
+                "hit_distribution": month["hit_distribution"],
+            }
             first = await operations.questions("month", None, None, None, 2)
             second = await operations.questions("month", None, None, first["next_before_id"], 2)
             assert [item["id"] for item in first["items"] + second["items"]] == [4, 3, 2, 1]
@@ -72,6 +76,56 @@ def test_shanghai_windows_feedback_attribution_and_evidence():
             assert (demo["synthetic_count"], demo["live_count"], demo["feedback_count"]) == (1, 2, 2)
             empty = await OperationsReport(db, False, now=now - timedelta(days=60)).build("month", str)
             assert empty["satisfaction_rate"] is None and empty["feedback_coverage"] is None
+        await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_full_history_insights_preserve_legacy_payloads_and_demo_scope():
+    from app.services.insights import build_emotion_insights
+
+    async def scenario():
+        engine, db = await open_test_session()
+        async with db:
+            now = datetime(2026, 12, 24, 4, tzinfo=UTC)
+            for log_id, sources, modalities, audio, fused, session in (
+                (1, '[" Z ", {"title":"Z"}, {"name":"A"}, 42]', '["text", "audio"]', "", "", "live"),
+                (2, '[" Z ", {"title":"Z"}, {"name":"A"}, 42]', '["text", "audio"]', "", "unknown", "live"),
+                (3, '[{"source":" A "}]', '{"audio":true}', "anxious", "urgent", "live"),
+                (4, 'malformed', '["audio"', None, "confused", "live"),
+                (5, '["synthetic-one"]', '["audio"]', "neutral", "urgent", "ops-demo:seed"),
+                (6, '["synthetic-two"]', '[]', None, "dissatisfied", "demo-visitor-a"),
+                (7, '["synthetic-three"]', '[]', None, "neutral", "showcase-visitor-a"),
+                (8, '["old"]', '[]', None, "neutral", "live"),
+            ):
+                db.add(ChatLog(id=log_id, session_id=session, raw_query="问", normalized_query="问", answer="答",
+                               sources=sources, fused_emotion=fused, audio_emotion=audio, emotion_modalities=modalities,
+                               emotion_conflict=log_id in (1, 3),
+                               created_at=now - timedelta(days=40) if log_id == 8 else now))
+            db.add_all(ChatLog(id=log_id, session_id="live", raw_query="问", normalized_query="问", answer="答",
+                               created_at=now - timedelta(days=20)) for log_id in range(9, 16))
+            await db.commit()
+            for demo in (False, True):
+                settings = Settings(_env_file=None, admin_demo_mode=demo)
+                report = await insights.get_emotion_summary(db=db, settings=settings)
+                expected = (await db.scalars(select(ChatLog).where(
+                    ChatLog.id.not_in((5, 6, 7)) if not demo else True
+                ).order_by(ChatLog.created_at.desc(), ChatLog.id.desc()))).all()
+                assert report == build_emotion_insights(list(expected))
+                assert report.total_analyzed == (15 if demo else 12)
+                assert report.multimodal_count == (4 if demo else 3)
+                assert len(report.recent) == 10
+                attention = await insights.get_spot_attention(db=db, settings=settings)
+                assert [(item.name, item.count, item.ratio) for item in attention[:3]] == [
+                    ("Z", 4, 0.31 if demo else 0.4), ("A", 3, 0.23 if demo else 0.3),
+                    ("42", 2, 0.15 if demo else 0.2),
+                ]
+                assert [item.name for item in attention[3:]] == (
+                    ["synthetic-one", "synthetic-two", "synthetic-three", "old"] if demo else ["old"]
+                )
+                operations = await OperationsReport(db, demo, now=now).build("month", str)
+                assert [(item["name"], item["count"]) for item in operations["top_sources"]][:2] == [("A", 3), ("Z", 2)]
+                assert operations["top_sources"][0]["ratio"] == (0.375 if demo else 0.6)
         await engine.dispose()
 
     asyncio.run(scenario())

@@ -73,6 +73,22 @@ def operations_session_scope(column, demo: bool):
     return True if demo else ~_synthetic_session_sql(column)
 
 
+async def source_payload_counts(session: AsyncSession, scope, *, first_seen_order: bool = False):
+    # Group raw payloads before parsing: their multiplicities are independent of
+    # the caller's title normalization and per-answer deduplication rules.
+    stmt = (select(ChatLog.sources, func.count()).where(scope, ChatLog.sources != "[]")
+            .group_by(ChatLog.sources))
+    if first_seen_order:
+        stmt = stmt.order_by(func.min(ChatLog.id))
+    rows = await session.stream(stmt)
+    try:
+        async for batch in rows.partitions(512):
+            for row in batch:
+                yield row
+    finally:
+        await rows.close()
+
+
 def as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
@@ -108,6 +124,27 @@ class OperationsReport:
             return func.date(ChatLog.created_at, "+8 hours")
         return func.date(func.timezone(BUSINESS_ZONE.key, ChatLog.created_at))
 
+    def _volume(self, scope):
+        day = self._date()
+        return (select(cast(day, String).label("day"), ChatLog.hit_level, func.count().label("count"))
+                .where(scope).group_by(day, ChatLog.hit_level))
+
+    @staticmethod
+    def _hit_distribution(paths: Counter, total: int, label) -> list[dict]:
+        return [dict(level=path or "unknown", label=label(path), count=count, ratio=round(count / total, 4))
+                for path, count in sorted(paths.items(), key=lambda item: (-item[1], item[0]))]
+
+    async def qa_trend(self, label) -> dict:
+        window = ReportWindow.for_range("month", self.now)
+        rows = (await self.session.execute(self._volume(self._scope(window)))).all()
+        daily: Counter[str] = Counter()
+        paths: Counter[str] = Counter()
+        for day, path, count in rows:
+            daily[day] += count
+            paths[path] += count
+        return dict(daily_trend=[dict(date=day, count=daily[day]) for day in window.dates],
+                    hit_distribution=self._hit_distribution(paths, daily.total(), label))
+
     def _feedback(self, scope, cutoff: datetime):
         """Latest valid evaluation per answer, using question time for attribution."""
         submitted_at = VisitorFeedback.created_at
@@ -136,35 +173,32 @@ class OperationsReport:
         day = self._date()
         feedback = self._feedback(scope, window.now.astimezone(UTC))
         # Keep all denominators and their breakdowns in a single database snapshot.
+        volume = self._volume(scope).subquery()
+        synthetic_count = func.count().filter(_synthetic_session_sql(ChatLog.session_id)) if self.demo else literal(0)
         rows = (await self.session.execute(union_all(
-            select(literal("total"), literal(""), literal(""), literal(""), func.count()).select_from(ChatLog).where(scope),
-            select(literal("sessions"), literal(""), literal(""), literal(""), func.count(distinct(ChatLog.session_id))).where(scope),
-            select(literal("synthetic"), literal(""), literal(""), literal(""), func.count()).select_from(ChatLog)
-            .where(scope, _synthetic_session_sql(ChatLog.session_id)),
-            select(literal("day"), cast(day, String), literal(""), literal(""), func.count()).where(scope).group_by(day),
-            select(literal("path"), ChatLog.hit_level, literal(""), literal(""), func.count()).where(scope).group_by(ChatLog.hit_level),
-            select(literal("feedback"), cast(day, String), feedback.c.rating, feedback.c.reason_code, func.count())
+            select(literal("totals"), literal(""), literal(""), literal(""),
+                   func.count(distinct(ChatLog.session_id)), synthetic_count).where(scope),
+            select(literal("volume"), volume.c.day, volume.c.hit_level, literal(""), volume.c.count, literal(0)),
+            select(literal("feedback"), cast(day, String), feedback.c.rating, feedback.c.reason_code, func.count(), literal(0))
             .select_from(feedback).join(ChatLog, ChatLog.id == feedback.c.chat_log_id)
             .group_by(day, feedback.c.rating, feedback.c.reason_code),
         ))).all()
-        totals: dict[str, int] = {}
-        daily: dict[str, int] = {}
-        paths: list[tuple[str, int]] = []
+        sessions = synthetic = 0
+        daily: Counter[str] = Counter()
+        paths: Counter[str] = Counter()
         by_day: dict[str, Counter] = {key: Counter() for key in window.dates}
         reasons: Counter[str] = Counter()
-        for kind, key, rating, reason, count in rows:
-            if kind == "day":
-                daily[key] = count
-            elif kind == "path":
-                paths.append((key, count))
+        for kind, key, value, reason, count, synthetic_rows in rows:
+            if kind == "volume":
+                daily[key] += count
+                paths[value] += count
             elif kind == "feedback":
-                by_day[key][rating] += count
-                if rating == "negative":
+                by_day[key][value] += count
+                if value == "negative":
                     reasons[REASON_LABELS.get(reason, REASON_LABELS["other"])] += count
             else:
-                totals[kind] = count
-        total, sessions, synthetic = (totals[key] for key in ("total", "sessions", "synthetic"))
-        paths.sort(key=lambda item: (-item[1], item[0]))
+                sessions, synthetic = count, synthetic_rows
+        total = daily.total()
         positive = sum(bucket["positive"] for bucket in by_day.values())
         negative = sum(bucket["negative"] for bucket in by_day.values())
         trend = [dict(date=key, count=daily.get(key, 0), positive=bucket["positive"], negative=bucket["negative"],
@@ -176,8 +210,7 @@ class OperationsReport:
             feedback_coverage=_percent(positive + negative, total),
             satisfaction_rate=_percent(positive, positive + negative), positive_count=positive, negative_count=negative,
             comparison=None, trend=trend, synthetic_count=synthetic, live_count=total - synthetic,
-            hit_distribution=[dict(level=path or "unknown", label=label(path), count=count, ratio=round(count / total, 4))
-                              for path, count in paths],
+            hit_distribution=self._hit_distribution(paths, total, label),
             negative_reasons=[dict(label=key, count=count) for key, count in sorted(reasons.items(), key=lambda item: (-item[1], item[0]))],
         )
         if extended:
@@ -193,9 +226,9 @@ class OperationsReport:
 
     async def sources(self, scope) -> list[dict]:
         counts: Counter[str] = Counter()
-        rows = await self.session.stream_scalars(select(ChatLog.sources).where(scope, ChatLog.sources != "[]"))
-        async for payload in rows:
-            counts.update({source["title"] for source in parse_sources(payload)})
+        async for payload, occurrences in source_payload_counts(self.session, scope):
+            for title in {source["title"] for source in parse_sources(payload)}:
+                counts[title] += occurrences
         total = counts.total()
         return [dict(name=name, count=count, ratio=round(count / total, 4))
                 for name, count in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:10]]

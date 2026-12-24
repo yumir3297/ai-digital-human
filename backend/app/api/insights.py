@@ -27,8 +27,8 @@ from app.schemas.insights import (
     VisitorGroups,
 )
 from app.services.experience_report import ExperienceReportService
-from app.services.insights import build_emotion_insights
-from app.services.operations import OperationsReport, operations_session_scope, synthetic_session
+from app.services.insights.emotion import query_emotion_insights
+from app.services.operations import OperationsReport, operations_session_scope, source_payload_counts, synthetic_session
 
 logger = logging.getLogger(__name__)
 
@@ -115,14 +115,11 @@ async def get_spot_attention(
     _: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> list[SpotAttentionItem]:
-    logs = (await db.execute(select(ChatLog.sources).where(
-        operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
-    ))).scalars().all()
-
     spot_counts: Counter[str] = Counter()
-    for sources in logs:
-        for title in _source_titles(sources):
-            spot_counts[title] += 1
+    scope = operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
+    async for payload, occurrences in source_payload_counts(db, scope, first_seen_order=True):
+        for title in _source_titles(payload):
+            spot_counts[title] += occurrences
 
     total = sum(spot_counts.values()) or 1
     return [
@@ -169,9 +166,11 @@ async def get_visitor_groups(
 
 
 @router.get("/qa-trend", response_model=QATrend)
-async def get_qa_trend(_: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session)) -> QATrend:
-    report = await OperationsReport(db, get_app_settings().admin_demo_mode).build("month", _hit_level_label, extended=False)
-    return QATrend(daily_trend=report["trend"], hit_distribution=report["hit_distribution"])
+async def get_qa_trend(
+    _: None = Depends(require_admin_token), db: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> QATrend:
+    return QATrend(**await OperationsReport(db, settings.admin_demo_mode).qa_trend(_hit_level_label))
 
 
 @router.get("/blind-spot-top", response_model=list[BlindSpotTopItem])
@@ -195,10 +194,7 @@ async def get_emotion_summary(
     db: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> EmotionInsights:
-    logs = (await db.execute(select(ChatLog).where(
-        operations_session_scope(ChatLog.session_id, settings.admin_demo_mode)
-    ).order_by(ChatLog.created_at.desc(), ChatLog.id.desc()))).scalars().all()
-    return build_emotion_insights(list(logs))
+    return await query_emotion_insights(db, operations_session_scope(ChatLog.session_id, settings.admin_demo_mode))
 
 
 @router.post("/feedback", response_model=FeedbackResponse)

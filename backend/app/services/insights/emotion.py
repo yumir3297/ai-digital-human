@@ -4,6 +4,9 @@ import json
 from collections import Counter
 from typing import Any
 
+from sqlalchemy import func, literal, null, select, type_coerce, union_all
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.chat_log import ChatLog
 from app.schemas.insights import EmotionDistributionItem, EmotionInsights, RecentEmotionItem
 
@@ -37,6 +40,52 @@ def build_emotion_insights(logs: list[ChatLog]) -> EmotionInsights:
         for log in logs
         if "audio" in _modalities(log.emotion_modalities) or log.audio_emotion
     )
+    return _summary(total, distribution, multimodal_count, sum(1 for log in logs if log.emotion_conflict), logs[:10])
+
+
+async def query_emotion_insights(db: AsyncSession, scope) -> EmotionInsights:
+    # Group exact stored modalities before decoding, so malformed legacy JSON
+    # has the same semantics on both databases. Keep detail and totals in one
+    # statement so that recent rows and counts share a snapshot.
+    has_audio = (ChatLog.audio_emotion.is_not(None) & (ChatLog.audio_emotion != "")).label("has_audio")
+    detail_columns = (
+        ChatLog.id, ChatLog.raw_query, ChatLog.input_mode, ChatLog.text_emotion,
+        ChatLog.audio_emotion, ChatLog.emotion_confidence, ChatLog.response_strategy, ChatLog.created_at,
+    )
+    emotion_columns = (ChatLog.fused_emotion, ChatLog.emotion_modalities, ChatLog.emotion_conflict)
+    recent_rows = (
+        select(*emotion_columns, *detail_columns).where(scope)
+        .order_by(ChatLog.created_at.desc(), ChatLog.id.desc()).limit(10).subquery()
+    )
+    report = union_all(
+        select(*emotion_columns, has_audio, func.count().label("size"),
+               *(type_coerce(null(), column.type).label(column.key) for column in detail_columns))
+        .where(scope).group_by(*emotion_columns, has_audio),
+        select(*(recent_rows.c[column.key] for column in emotion_columns), literal(False), literal(0),
+               *(recent_rows.c[column.key] for column in detail_columns)),
+    ).subquery()
+    rows = await db.stream(select(report).order_by(report.c.size.desc(), report.c.created_at.desc(), report.c.id.desc()))
+    total = multimodal_count = conflict_count = 0
+    distribution: Counter[str] = Counter()
+    recent = []
+    try:
+        async for batch in rows.partitions(512):
+            for row in batch:
+                if not row.size:
+                    recent.append(row)
+                    continue
+                total += row.size
+                distribution[row.fused_emotion or "neutral"] += row.size
+                if row.emotion_conflict:
+                    conflict_count += row.size
+                if row.has_audio or "audio" in _modalities(row.emotion_modalities):
+                    multimodal_count += row.size
+    finally:
+        await rows.close()
+    return _summary(total, distribution, multimodal_count, conflict_count, recent)
+
+
+def _summary(total: int, distribution: Counter[str], multimodal_count: int, conflict_count: int, recent_rows) -> EmotionInsights:
     recent = [
         RecentEmotionItem(
             id=log.id,
@@ -51,13 +100,13 @@ def build_emotion_insights(logs: list[ChatLog]) -> EmotionInsights:
             response_strategy=log.response_strategy or "neutral",
             created_at=log.created_at,
         )
-        for log in logs[:10]
+        for log in recent_rows
     ]
     return EmotionInsights(
         total_analyzed=total,
         multimodal_count=multimodal_count,
-        conflict_count=sum(1 for log in logs if log.emotion_conflict),
-        attention_count=sum(1 for log in logs if log.fused_emotion in ATTENTION_EMOTIONS),
+        conflict_count=conflict_count,
+        attention_count=sum(distribution[emotion] for emotion in ATTENTION_EMOTIONS),
         urgent_count=distribution["urgent"],
         distribution=[
             EmotionDistributionItem(
