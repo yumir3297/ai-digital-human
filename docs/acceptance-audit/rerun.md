@@ -80,6 +80,15 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///
 
 合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。执行源码身份以本分支 HEAD 为准，见下文验证记录与 Git 提交。
 
+知识缺失的新合成离线配对：同一内存 SQLite 两条已发布资料，同一生产主体解析、仓库检索、QAPipeline、离线 stub；普通 RAG 不启用 GuideLoop，完整管道启用 GuideLoop（无已审核匹配），不人为注入空检索。先核对可答对照，再核对两道无答案条件／比较属性缺失的来源和引用负结果；**不是冻结 v2 N01–N03，也没有执行真实第三方生成**：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_missing_knowledge_paired_offline.py -q
+```
+
+逐例合成输入、预期与两臂断言写在测试源码；聚合结果和负面含义见 `final-experiment-report.md`。此配对的旧/新 fixture 与 27+9+14 冻结题没有样本交叉计数；不能以测试通过宣称问答安全通过。
+
 非冻结事实支持结构诊断（合成题、替身检索／生成，不修改上述 50 题输入或判据）：
 
 ```sh
