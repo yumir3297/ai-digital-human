@@ -59,3 +59,16 @@ npm run dev:admin -- --host 127.0.0.1
 前端开发服务器代理 `/api` 和 `/ui-assets` 到 `127.0.0.1:8000`。默认同源 API 可不填写前端环境变量。Vite 从 `frontend/` 根目录读取 `.env.local`，可参考 `frontend/env/` 的模板在该文件填写配置；管理端部署时可设置 `VITE_TOURIST_APP_URL` 指向游客端 HTTPS 地址。
 
 执行 `npm run build` 可分别构建游客端和管理端。生产部署、数据库迁移和站点配置见 [服务器运行指南](deployment/RUNTIME.md)。
+
+## 管理端验收代码入口
+
+| 职责 | 入口 |
+| --- | --- |
+| 管理端入口和独立站点 | `frontend/apps/admin/`、`frontend/vite.admin.config.js` |
+| 运营页面及问答下钻 | `frontend/src/views/admin/`、`frontend/src/api/adminInsights.js` |
+| 指标、明细和运营时间口径 | `backend/app/api/insights.py`、`backend/app/services/operations.py` |
+| 知识盲区及知识版本 | `backend/app/api/admin.py`、`backend/app/api/knowledge.py`、`frontend/tests/e2e/blind-spot-tourist-lifecycle.mjs` |
+| 合成数据和双站演示 | `scripts/ops_demo.py`、`scripts/ops_demo_dataset.py`、`scripts/ops_demo_vite.mjs` |
+| 性能与三窗口截图 | `scripts/ops_acceptance_bench.py`、`scripts/ops_acceptance_capture.mjs` |
+
+现场流程见[管理端独立演示](admin-final-demo.md)。当前工作树的 `/health` 表示进程在线；空知识库可能尚未通过 `/ready`，具体以返回的检查项为准。
