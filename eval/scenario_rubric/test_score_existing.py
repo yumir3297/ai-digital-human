@@ -27,6 +27,7 @@ class ScoreExistingTests(unittest.TestCase):
         self.assertTrue(evaluate_assertion({"full": {"present": None}}, assertion)[0])
         self.assertFalse(evaluate_assertion({"full": {"missing": None}}, assertion)[0])
         self.assertFalse(evaluate_assertion({}, assertion)[0])
+        self.assertFalse(evaluate_assertion({"full": {}}, {**assertion, "path": "/parent/missing"})[0])
 
 
 if __name__ == "__main__":

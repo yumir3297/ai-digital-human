@@ -35,6 +35,20 @@ def pointer(value, path):
     return value
 
 
+def pointer_absent(value, path):
+    """Only a missing leaf property counts; missing ancestors are invalid."""
+    tokens = path.split("/")[1:]
+    if not tokens or not path.startswith("/"):
+        return False
+    for token in tokens[:-1]:
+        token = token.replace("~1", "/").replace("~0", "~")
+        if not isinstance(value, dict) or token not in value:
+            return False
+        value = value[token]
+    leaf = tokens[-1].replace("~1", "/").replace("~0", "~")
+    return isinstance(value, dict) and leaf not in value
+
+
 def check(actual, item):
     op = item["op"]
     expected = item.get("value")
@@ -56,11 +70,14 @@ def check(actual, item):
 
 
 def evaluate_assertion(arms, assertion):
+    if assertion["op"] == "absent":
+        if assertion["arm"] not in arms:
+            return False, {"error": "missing arm"}
+        absent = pointer_absent(arms[assertion["arm"]], assertion["path"])
+        return absent, {"property": "absent" if absent else "present or invalid parent"}
     try:
         value = pointer(arms[assertion["arm"]], assertion["path"])
     except KeyError as exc:
-        if assertion["op"] == "absent" and assertion["arm"] in arms:
-            return True, {"property": "absent"}
         return False, {"error": str(exc)}
     except (TypeError, ValueError) as exc:
         return False, {"error": str(exc)}
