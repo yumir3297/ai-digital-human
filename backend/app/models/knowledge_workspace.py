@@ -149,6 +149,30 @@ class RevisionEvidence(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
 
+class ClaimReview(Base):
+    """Human review receipt; a literal quote alone never creates approval."""
+
+    __tablename__ = "knowledge_claim_reviews"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    entry_id: Mapped[int] = mapped_column(ForeignKey("knowledge_entries.id", ondelete="CASCADE"), nullable=False, index=True)
+    revision_id: Mapped[str] = mapped_column(ForeignKey("knowledge_revisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject_entry_id: Mapped[int] = mapped_column(ForeignKey("knowledge_entries.id", ondelete="CASCADE"), nullable=False)
+    subject_revision_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    attribute: Mapped[str] = mapped_column(String(120), nullable=False)
+    value: Mapped[str] = mapped_column(String(500), nullable=False)
+    conditions_json: Mapped[str] = mapped_column(Text, nullable=False)
+    quote: Mapped[str] = mapped_column(Text, nullable=False)
+    document_block_id: Mapped[str] = mapped_column(ForeignKey("knowledge_document_blocks.id", ondelete="CASCADE"), nullable=False)
+    document_version_id: Mapped[str] = mapped_column(ForeignKey("source_document_versions.id", ondelete="CASCADE"), nullable=False)
+    block_content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    revision_content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    reviewer_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
 class RevisionSubjectLink(Base):
     """Links one immutable revision to an attraction knowledge entry."""
 

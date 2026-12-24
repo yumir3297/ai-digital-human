@@ -111,6 +111,18 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///
 
 第五例刻意展示：只有逐字引句及版本绑定、没有独立事实审核时，虚构属性仍被接纳。通过该探针**不能**外推为问答安全改善；冻结 50 题不因这段离线代码改变。
 
+非冻结人工声明审核记录及迁移验证（仅内部原语，**没有实际审核事实与生产问答门禁**）：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_claim_review_contract.py -q
+# 从 backend/ 目录，DATABASE_URL 须指向新建的本地临时 SQLite 文件；不可对正式库执行。
+DATABASE_URL=sqlite:////path/to/private/new-review-check.sqlite \
+  "$PY" -m alembic upgrade head
+```
+
+本地全新离线 SQLite 迁移已通过；审核结论本身仍由获授权审核员负责，接口与生产前门禁尚未接入。详细边界及下一条件见 `claim-review-contract.md`。
+
 前端来源展示的合成 SSE 回归：在 `frontend/` 安装已有项目依赖后，运行 `node --test tests/chat-stream.test.mjs`（定向）或 `npm test`（前端全部单测）。测试涵盖来源先于成功、错误、未完成或游客停止到达的行为；不是浏览器页面截图或真实生成的事实支持审核。
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
