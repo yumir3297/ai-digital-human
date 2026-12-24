@@ -16,7 +16,9 @@ if (base.protocol !== 'http:' || base.hostname !== '127.0.0.1' || !base.port || 
 if (!['baseline', 'final'].includes(OPS_CAPTURE_PHASE) || !/^[a-f0-9]{40}$/.test(OPS_CAPTURE_SHA || '')) fail('phase baseline/final and full SHA required');
 if (!OPS_CAPTURE_DIR || !path.isAbsolute(OPS_CAPTURE_DIR)) fail('new absolute output directory required');
 const parent = realpathSync(path.dirname(OPS_CAPTURE_DIR));
-if (parent === realpathSync(root) || parent.startsWith(realpathSync(root) + path.sep)) fail('output must be outside source checkout');
+const target = path.resolve(parent, path.basename(OPS_CAPTURE_DIR));
+const checkout = realpathSync(root);
+if (target === checkout || target.startsWith(checkout + path.sep)) fail('output must be outside source checkout');
 await mkdir(OPS_CAPTURE_DIR, { mode: 0o700 });
 const routes = ['dashboard', 'analytics', 'experience-report', 'blind-spots', 'knowledge', 'avatar', 'assets', 'evolution'];
 const sizes = [[1366, 768], [1440, 900], [1920, 1080]];
