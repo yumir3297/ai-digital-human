@@ -1,4 +1,4 @@
-from app.services.qa.faq_matcher import FAQEntry, FAQMatchResult
+from app.services.qa.faq_matcher import FAQEntry, FAQMatchResult, faq_version
 from app.services.qa.answer_fast_paths import (
     resolve_faq_path,
     resolve_ticket_answer,
@@ -33,6 +33,8 @@ def test_default_audience_faq_resolves_to_direct_answer_without_documents():
         "title": "FAQ",
         "snippet": "灵山胜境位于无锡马山。",
         "source": "景区官方公告",
+        "faq_id": "faq-location",
+        "faq_version": faq_version("practical", ["景区在哪里"], "灵山胜境位于无锡马山。", ["景区官方公告"]),
     }]
 
 
