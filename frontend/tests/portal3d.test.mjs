@@ -63,12 +63,13 @@ test("detectInitialQualityTier scales cleanly for desktop, mobile, and low-spec 
   assert.equal(detectInitialQualityTier({ width: 390, deviceMemory: 4, cores: 4 }), "low");
 });
 
-test("tourist router exposes /portal-3d while keeping default / pointed to /tourist unless opted in", async () => {
+test("tourist router defaults / to /portal-3d with VITE_ENABLE_PORTAL_3D_HOME=false rollback and preserves /tourist", async () => {
   const touristRouter = await readFile(resolve(frontendRoot, "apps/tourist/router.js"), "utf8");
   const legacyRouter = await readFile(resolve(frontendRoot, "src/router/index.js"), "utf8");
   for (const src of [touristRouter, legacyRouter]) {
     assert.match(src, /path:\s*["']\/portal-3d["']/);
-    assert.match(src, /VITE_ENABLE_PORTAL_3D_HOME/);
+    assert.match(src, /path:\s*["']\/tourist["']/);
+    assert.match(src, /VITE_ENABLE_PORTAL_3D_HOME\s*!==\s*["']false["']/);
     assert.match(src, /enablePortalHome\s*\?\s*["']\/portal-3d["']\s*:\s*["']\/tourist["']/);
   }
 });

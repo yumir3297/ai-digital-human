@@ -34,7 +34,7 @@ await context.route("**/*", async (route) => {
 const page = await context.newPage();
 page.on("pageerror", (error) => errors.push(error.message));
 try {
-  await page.goto(tourist.origin);
+  await page.goto(`${tourist.origin}/tourist`);
   await page.waitForURL("**/tourist");
   await page.getByRole("heading", { name: "小灵", exact: true }).waitFor();
   await page.getByRole("img", { name: "原创二维数字人导游小灵" }).waitFor();

@@ -1,7 +1,7 @@
 # 灵山入境 3D 功能导览入口 — 交付验收与主线接入指南
 
-- **开发分支**：`feat/antigravity-3d-portal`
-- **基线分支与提交**：`release/competition-rc` (`0ad5f67a51426f30a73e8060e757990f10929401`)
+- **开发分支**：`feat/antigravity-3d-portal`（基线 `release/competition-rc` `0ad5f67a51426f30a73e8060e757990f10929401`）
+- **主线集成分支**：`integration/competition-portal-3d`（基于 `delivery/admin-round2` `d455245`）
 - **独立预览路由**：`http://127.0.0.1:5188/portal-3d`
 - **推荐启动命令（完整含 `/offline.html` 纸雕跑酷样式）**：
   ```bash
@@ -22,6 +22,7 @@
 | **Round 3** | 全尺寸稳定性 | 390px 初始帧边缘偏右未入画的梵宫标注微贴边 | 收紧移动端视口内可见判定阈值；全 5 尺寸稳定 60 FPS |
 | **Round 4** | 雅乐 + 离线小游戏 + 飞檐细节 + 主页视觉对齐 | 接入 Web Audio 古筝晨钟入场雅乐、第 6 地标「鹿鸣山径 · 山径跑酷」、参数化飞檐斗拱与落英禅烟粒子，并将标题/卡片/底栏全面对齐 `guide-page.css`；实拍抓出六角/八角飞檐 `LatheGeometry` 绕序法线翻转、左上角径向渐隐边缘微现矩形及雅乐按钮首次点击竞态 | 反转多角飞檐轮廓点序为自底向上并加双面渲染；扩大左上角径向渐隐边界彻底无痕；修复 `pointerdown` 与 `.music-toggle` 竞态；增强桂花落英与禅烟可读性 |
 | **Round 5** | 终审复验 | 确认全部修复无回归，并在生产预览模式下验证 `/offline.html` 纸雕跑酷完整呈现 | 6 大地标（含离线跑酷）与 7/7 链路全通过，雅乐开关切换 `true → false → true` 干净无误，全 5 尺寸 **60 FPS** |
+| **Round 6–8** | 去 AI 味与大屏比例精调 | 去除「无锡灵山胜境」文案及暗黑玻璃/流光等 AI 模板感；左上角仅留作品名 `AI 数字人智能导览平台`；卡片与底栏在大屏投影下偏小 | 重构为哑光宣纸（`#f7f4ec`）× 墨色字 × 实色深松绿 × 1px 细线的美术馆展签体系；放大底栏五列索引、地标展签（428px）与空间标牌；全 5 尺寸稳定 **60 FPS** |
 
 ---
 
@@ -58,5 +59,5 @@
 ## 4. 核心资产许可与主线接入/回退
 
 - **资产许可**：100% 项目原创代码生成（几何、飞檐算法、GLSL 着色器、Canvas PBR 纹理、Web Audio 五声音阶古筝/晨钟合成），0 外部受限资源、0 CDN 依赖、0 元费用（见 [LICENSE.md](file:///Users/yumir/RuanJianBei-3d-portal/frontend/public/portal3d/LICENSE.md)）。
-- **受控首页接入**：默认 `/` 仍指向 `/tourist`；设置 `VITE_ENABLE_PORTAL_3D_HOME=true` 即可启用 3D 入口为首页，取消该环境变量即一键回退。
+- **主线首页接入与一键回退**：在 `integration/competition-portal-3d` 中，游客端默认首页 `/` 已直接跳转至 `/portal-3d`（保留 `/tourist` 及全部 `?tool=...` 深链接直达）；如需秒级回退到旧首页，构建或启动时设置 `VITE_ENABLE_PORTAL_3D_HOME=false` 即可恢复 `/` → `/tourist`。
 - **已知局限**：程序化微缩雕刻近景细节不及离线高模 GLB；离线小游戏 `/offline.html` 需在生产构建预览（`npm run build:tourist && vite preview`）下加载完整内联样式；物理低端安卓实机建议现场核查动态降 DPR 表现。

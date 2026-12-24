@@ -3,7 +3,7 @@ import { createRouter, createWebHistory } from "vue-router";
 const TouristView = () => import("../../src/views/tourist/TouristView.vue");
 const Portal3DView = () => import("../../src/views/tourist/Portal3DView.vue");
 
-const enablePortalHome = import.meta.env.VITE_ENABLE_PORTAL_3D_HOME === "true";
+const enablePortalHome = import.meta.env.VITE_ENABLE_PORTAL_3D_HOME !== "false";
 
 function guideRedirect(to, tool) {
   const query = { ...to.query };
