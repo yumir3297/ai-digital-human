@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+import heapq
 import inspect
 from types import SimpleNamespace
 
@@ -238,6 +239,7 @@ class RepositoryBackedRAGService(BaseRAGService):
         knowledge_id: int | None,
         subject_entry_id: int | None,
         category: str | None,
+        after_id: int | None = None,
     ):
         session = self._fresh_session()
         if session is None:
@@ -262,6 +264,8 @@ class RepositoryBackedRAGService(BaseRAGService):
             KnowledgeEntry.published_revision_id.is_not(None),
             KnowledgeEntry.withdrawn_at.is_(None),
         )
+        if after_id is not None:
+            statement = statement.where(KnowledgeEntry.id > after_id)
         if knowledge_id is not None:
             statement = statement.where(KnowledgeEntry.id == knowledge_id)
             if category is not None:
@@ -313,6 +317,11 @@ class RepositoryBackedRAGService(BaseRAGService):
         scope: RetrievalScope | None = None,
     ) -> list[RetrievedDocument]:
         normalized = normalized_query or self.query_rewriter.rewrite(query)
+        candidate_limit = max(top_k * 4, 10)
+        subject_scope = scope is not None and scope.subject_entry_id is not None
+        query_tokens = Counter(tokenize_for_bm25(normalized)) if subject_scope else Counter(
+            token for token in normalized.split(" ") if token
+        )
         if scope and scope.source_entry_ids:
             candidates = []
             for entry_id in scope.source_entry_ids:
@@ -320,20 +329,42 @@ class RepositoryBackedRAGService(BaseRAGService):
                     normalized, 1, knowledge_id=entry_id, category=scope.category,
                     subject_entry_id=None,
                 ))
+        elif subject_scope and self._fresh_session() is not None:
+            # Page through the entire published subject relation, keeping only
+            # the best bounded window for the reranker. Limiting by ID before
+            # scoring permanently excludes a relevant late-published entry.
+            best: list[tuple[int, int, object]] = []
+            after_id = None
+            while True:
+                page = await self._fresh_search_entries(
+                    normalized, candidate_limit, knowledge_id=None,
+                    subject_entry_id=scope.subject_entry_id, category=scope.category,
+                    after_id=after_id,
+                )
+                if not page:
+                    break
+                for entry in page:
+                    terms = Counter(tokenize_for_bm25(f"{entry.title} {entry.content} {entry.aliases}"))
+                    score = sum(min(terms[token], count) for token, count in query_tokens.items())
+                    candidate = (score, -entry.id, entry)
+                    if len(best) < candidate_limit:
+                        heapq.heappush(best, candidate)
+                    elif candidate[:2] > best[0][:2]:
+                        heapq.heapreplace(best, candidate)
+                after_id = page[-1].id
+                if len(page) < candidate_limit:
+                    break
+            candidates = [entry for _score, _id, entry in sorted(best, key=lambda item: item[:2], reverse=True)]
         else:
             candidates = await self._fresh_search_entries(
                 normalized,
-                max(top_k * 4, 10),
+                candidate_limit,
                 knowledge_id=scope.source_entry_id if scope else None,
                 subject_entry_id=scope.subject_entry_id if scope else None,
                 category=scope.category if scope else None,
             )
 
         documents: list[RetrievedDocument] = []
-        query_tokens = Counter(token for token in normalized.split(" ") if token)
-
-        if scope is not None and scope.subject_entry_id is not None:
-            query_tokens = Counter(tokenize_for_bm25(normalized))
 
         for entry in candidates:
             haystack = f"{entry.title} {entry.content} {entry.aliases}"
