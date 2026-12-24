@@ -307,6 +307,33 @@ def test_revised_knowledge_skips_stale_reuse_and_falls_back_to_current_version()
             assert full_rag.calls == ordinary_rag.calls
             assert (full_sources, full_text) == (ordinary_sources, ordinary_text)
 
+            # Updating the source does not override an explicit review hold.
+            # A reopened case, an unreviewed alias, or expired validity must
+            # not use the new pass-to-RAG branch.
+            for hold in ("reopened", "unreviewed", "expired"):
+                if hold == "reopened":
+                    case.status = "reopened"
+                elif hold == "unreviewed":
+                    revision = await session.get(GuideLoopRevision, "guide-old-91")
+                    revision.source_reviewed = False
+                else:
+                    revision = await session.get(GuideLoopRevision, "guide-old-91")
+                    revision.effective_until = now.replace(year=2021)
+                await session.commit()
+                guarded_events = await ask(full, f"updated-held-{hold}")
+                guarded_sources, guarded_text, guarded_done = _observed(guarded_events)
+                assert len(full_rag.calls) == 1
+                assert guarded_done["hit_level"] == "guide_loop_unavailable"
+                assert guarded_sources == []
+                assert "东门借取" not in guarded_text and "西门借取" not in guarded_text
+                if hold == "reopened":
+                    case.status = "closed"
+                elif hold == "unreviewed":
+                    revision.source_reviewed = True
+                else:
+                    revision.effective_until = None
+                await session.commit()
+
             # A withdrawal is different from a superseding publication: do
             # not pass into repository fallback or resurrect the old alias.
             entry.withdrawn_at = now

@@ -16,11 +16,14 @@
 | 生成前词项门禁可行性诊断（负结果，非生产修复） | 上述私有 50 题逐例为输入；`backend/app/tests/evidence_overlap_diagnostic.py` 仅离线分析；同目录 `overlap-diagnostic.json` SHA-256 `1f5c06c6943d924337885ff87067c3361aea86e39ea86b305e169c5ec107be60`；数值及边界见 `backend/app/tests/evidence_gate_followup.md` |
 | 静态知识实时余量护栏的 50 题复跑（局部正结果） | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-53ea362.json`（SHA-256 `9e0e6afc075c4bff667b8ee6f76bf39d3608c649d426a2217b984dd87a5e70fd`，源码提交 `53ea362dcd3b1cab8fab9dce999d18f80fe598e2`），同目录 stderr；目录 `0700`、逐例文件 `0600`；局部改善与剩余失败见 `backend/app/tests/evidence_gate_followup.md` |
 | 实时余量 FAQ/复用快路径绕过修复后复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-3e1e542.json`（SHA-256 `0805204dc5e30f166cbc819a4529f19a5a28780eb2317f7118de6520012d9fdc`，生产源码提交 `3e1e542e0928aa5f9482e5d42644b5773bc3a214`）；单独的合成 FAQ 快路径回归见 `test_live_inventory_evidence.py`，该 50 题原件没有 FAQ 注入，不能充当 FAQ 真实端到端证据 |
+| GuideLoop 换版回退修复后冻结 50 题复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-7fae495-0yGUojDD/qa-50-7fae495.json`（SHA-256 `bd50090bea73c3bdb61ec74d380b73bdf03010e495439294e359320142a36d53`，运行源码 `7fae495ac010311a08b55e5e828f0d5f09d0fd52`）；stderr 同目录；目录 `0700`、文件 `0600`；与 `3e1e542` 对比 50 个逐例金标/检索/来源/引用/澄清评分行均未变化；冻结题未注入 GuideLoop/FAQ 候选，因此单独合成复用回归才是换版行为证据 |
 | GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
 | 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
 | 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
 
 `results/summary.json` 记录各原件 SHA-256；若更换本机输出，请重算并与哈希比对。旧检索为 Python 3.13.16、SQLite 3.53.4、Chroma 1.5.9，BGE-small-zh-v1.5 权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，CPU。v1 计分使用 Python 3.12.9；v2 使用项目私有 venv Python 版本在逐例 JSON 的 metadata 中；均为 macOS arm64。原工作流的生成和视觉为替身，CASS 时钟与天气为合成；本轮**未新增付费服务调用**。
+
+`results/qa-50-7fae495.json` 是最后一次冻结集的**新增脱敏计数**及本地原件哈希，不替换 `summary.json` 中标注的历史输入与早期复跑哈希；生成器为离线 stub。50 行对照比较了分组、标签、金标、检索/来源/引用、证据支持和澄清等 17 字段，均未变；没有把逐题内容导出。
 
 ## 复核指令（从本分支根目录执行）
 
@@ -78,7 +81,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///
   "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_guidematch_published_fallback.py -q
 ```
 
-合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。新增同文件第三组：旧 GuideLoop 引用 `old-91` 时已有 `current-91`，两臂检索及展示新版相同；条目随后撤回时没有来源、旧回答或新版回答，并独立断言直接 GuideLoop 守卫仍不可用。该组在窄范围修复前测试失败（完整系统未检索新版本）；修复只处理未撤回且存在新版的旧复用引用。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。冻结 50 题未因本组重新运行，实际运行源码以本分支提交 SHA 为准。
+合成文章与逐个断言在测试源码；输出断言 `current-71`/`current-81`、来源顺序、兜底文本、命中路径及检索调用次数，并验证普通 RAG 与完整系统**两组均持平**。新增同文件第三组：旧 GuideLoop 引用 `old-91` 时已有 `current-91`，两臂检索及展示新版相同；重开案例、未复核或过期旧别名仍不得回退，新版发布不能绕过人工复核；条目撤回时没有来源、旧回答或新版回答，并独立断言直接 GuideLoop 守卫仍不可用。若同一别名有多个当前指针仍保守返回不可用。该组在窄范围修复前测试失败（完整系统未检索新版本）；修复只处理审核有效、未撤回且存在新版的旧复用引用。stub 只是陈列片段，不能按“正确的模型生成回答”打分；FAQ 候选检索能力未由本测试验证。冻结 50 题**另行复跑**，但无旧 GuideLoop 候选，不可据此验证换版回退；运行源码身份见上表。
 
 知识缺失的新合成离线配对：同一内存 SQLite 两条已发布资料，同一生产主体解析、仓库检索、QAPipeline、离线 stub；普通 RAG 不启用 GuideLoop，完整管道启用 GuideLoop（无已审核匹配），不人为注入空检索。先核对可答对照，再核对两道无答案条件／比较属性缺失的来源和引用负结果；**不是冻结 v2 N01–N03，也没有执行真实第三方生成**：
 
@@ -111,7 +114,21 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
 
-当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`；第一次改用开发 venv 因缺少 `chromadb` 在出版前退出，随后用私有 venv 运行成功。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。此 JSON 是**当前新增改动的增量证据**，没有替换 `results/summary.json` 里来源于旧源码的原始哈希或历史基线。
+当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`；第一次改用开发 venv 因缺少 `chromadb` 在出版前退出，随后用私有 venv 运行成功。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。`7fae495` 成功复跑使用 `env -i`、用户独占 `HOME/TMPDIR`、`OMP_NUM_THREADS=1`、`VECLIB_MAXIMUM_THREADS=1`、`TOKENIZERS_PARALLELISM=false`，私有解释器与已有模型位置见下；执行命令为：
+
+```sh
+PRIVATE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-7fae495-0yGUojDD
+PY=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-rerun.muxmSfAd/deps/venv/bin/python
+MODEL=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-rerun.muxmSfAd/deps/bge-small-zh-v1.5
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env -i HOME="$PRIVATE/home" TMPDIR="$PRIVATE/tmp" LC_ALL=C PATH=/usr/bin:/bin \
+  PYTHONPATH="$PWD:$PWD/backend" OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  TOKENIZERS_PARALLELISM=false "$PY" -B backend/app/tests/subject_scope_acceptance.py \
+  --model-dir "$MODEL" > "$PRIVATE/qa-50-7fae495.json" \
+  2> "$PRIVATE/qa-50-7fae495.stderr.txt"
+```
+
+`PRIVATE/home`、`PRIVATE/tmp` 需先按 `0700` 建立，不要覆盖已有原件；复跑时选新私有目录并重新计算哈希。该 JSON 是**当前源码的增量证据**，不替换 `results/summary.json` 里来源于旧源码的原始哈希或历史基线。
 
 生成脱敏聚合（输出前请人工复核路径及哈希；输出只含分组计数）：
 

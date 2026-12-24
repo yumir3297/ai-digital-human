@@ -329,10 +329,17 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
     valid = (_aware_utc(revision.effective_from) <= now and
              (revision.effective_until is None or now < _aware_utc(revision.effective_until)))
     current = reference in await VisibilityService(session).filter_published([reference])
-    if not current and revision.status == "published":
-        # A superseded alias must not answer from its old revision, but a new
-        # published revision may answer via the ordinary scoped RAG path. Keep
-        # withdrawn/unpublished entries on the unavailable branch below.
+    case = await session.get(GuideLoopCase, revision.case_id)
+    confirmed = await session.scalar(select(GuideLoopCheck.check_id).where(
+        GuideLoopCheck.case_id == revision.case_id,
+        GuideLoopCheck.revision_id == revision.revision_id,
+        GuideLoopCheck.operator_passed.is_(True),
+    ).limit(1))
+    reviewed = (valid and revision.status == "published" and revision.source_reviewed
+                and case is not None and case.status == "closed" and confirmed and revision.answer)
+    if reviewed and not current:
+        # An otherwise valid old alias can defer to a newer publication; a
+        # reopened, unreviewed or withdrawn alias must still fail closed.
         published_revision_id = await session.scalar(
             select(KnowledgeEntry.published_revision_id).where(
                 KnowledgeEntry.id == entry_id, KnowledgeEntry.withdrawn_at.is_(None),
@@ -340,14 +347,7 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
         )
         if published_revision_id is not None and published_revision_id != revision.knowledge_revision_id:
             return {"decision": "pass"}
-    case = await session.get(GuideLoopCase, revision.case_id)
-    confirmed = await session.scalar(select(GuideLoopCheck.check_id).where(
-        GuideLoopCheck.case_id == revision.case_id,
-        GuideLoopCheck.revision_id == revision.revision_id,
-        GuideLoopCheck.operator_passed.is_(True),
-    ).limit(1))
-    if not (valid and current and revision.status == "published" and revision.source_reviewed
-            and case is not None and case.status == "closed" and confirmed and revision.answer):
+    if not reviewed or not current:
         return {"decision": "unavailable", "answer": "该资料尚无法确认当前有效，请以景区公告或现场咨询为准。", "sources": []}
     return {"decision": "answer", "answer": revision.answer, "revision_id": revision.revision_id,
             "sources": [{"evidence_id": revision.evidence_id, "title": "已审核景区资料",
