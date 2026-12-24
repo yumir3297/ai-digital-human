@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core.exceptions import AppError, NotFoundError
 from app.models.knowledge import KnowledgeEntry
+from app.services.qa.blind_spot_verification import update_document_target
 from app.models.knowledge_chunk import KnowledgeChunk
 from app.models.knowledge_workspace import (
     ImportConflict,
@@ -786,6 +787,7 @@ class KnowledgePublicationService:
             if entry.draft_revision_id == revision.id:
                 entry.draft_revision_id = None
             entry.lock_version += 1
+            await update_document_target(self.session, entry_id, revision.id)
 
         items_update = await self.session.execute(
             update(PublicationItem)

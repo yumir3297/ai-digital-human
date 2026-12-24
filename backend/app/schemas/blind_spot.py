@@ -19,6 +19,16 @@ class BlindSpotRead(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     resolved_at: datetime | None
+    verification_version: str | None = None
+    verification_after: datetime | None = None
+    verification_log_id: int | None = None
+    verification_result: str | None = None
+
+
+class BlindSpotVerificationResponse(BaseModel):
+    blind_spot: BlindSpotRead
+    answer: str | None = None
+    hit_level: str | None = None
 
 
 class ResolveBlindSpotWithFAQRequest(BaseModel):

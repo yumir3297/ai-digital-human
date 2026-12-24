@@ -15,8 +15,8 @@ export async function downloadKnowledgeSource(id, revisionId) {
   return data;
 }
 
-export async function createKnowledge(payload) {
-  const { data } = await http.post("/knowledge/", payload);
+export async function createKnowledge(payload, blindSpotId) {
+  const { data } = await http.post("/knowledge/", payload, { params: { blind_spot_id: blindSpotId } });
   return data;
 }
 

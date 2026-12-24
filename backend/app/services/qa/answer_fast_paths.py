@@ -29,7 +29,7 @@ def resolve_faq_path(
     persona: str,
 ) -> FAQPathDecision | None:
     """Resolve an FAQ hit into a zero-LLM answer or one evidence document."""
-    if match is None or not match.is_hit:
+    if match is None or not match.is_hit or match.entry is None:
         return None
 
     sources = [
@@ -38,6 +38,8 @@ def resolve_faq_path(
             "title": "FAQ",
             "snippet": match.answer[:80],
             "source": source,
+            "faq_id": match.entry.id,
+            "faq_version": match.entry.version,
         }
         for index, source in enumerate(match.sources, start=1)
     ]

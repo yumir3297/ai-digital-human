@@ -19,7 +19,7 @@ class KnowledgeBlindSpot(Base):
     category: Mapped[str] = mapped_column(String(50), default="unknown", nullable=False)
     resolution_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     resolved_faq_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    resolved_knowledge_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    resolved_knowledge_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     first_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -31,3 +31,7 @@ class KnowledgeBlindSpot(Base):
         nullable=False,
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    verification_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verification_log_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    verification_result: Mapped[str | None] = mapped_column(String(32), nullable=True)

@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 
 from sqlalchemy import delete, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.exceptions import NotFoundError
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
@@ -11,6 +13,7 @@ from app.models.qa_cache import QACacheEntry
 from app.repositories.faq import FAQRepository
 from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.schemas.blind_spot import ResolveBlindSpotWithFAQRequest
+from app.services.qa.faq_matcher import faq_version
 
 
 class BlindSpotResolutionService:
@@ -28,7 +31,9 @@ class BlindSpotResolutionService:
         blind_spot_id: int,
         payload: ResolveBlindSpotWithFAQRequest,
     ) -> KnowledgeBlindSpot:
-        blind_spot = await self.blind_spot_repository.get(blind_spot_id)
+        # Lock in the same order as publication and withdrawal (state, then spot).
+        await self.lock_knowledge_state()
+        blind_spot = await self.blind_spot_repository.lock(blind_spot_id)
         if blind_spot is None:
             raise NotFoundError("Knowledge blind spot not found.")
 
@@ -36,6 +41,14 @@ class BlindSpotResolutionService:
             payload.aliases,
             self.blind_spot_repository.load_samples(blind_spot.raw_query_samples_json),
         )
+        version = faq_version(payload.category, aliases, payload.answer, payload.sources)
+        current = await self.faq_repository.get(payload.faq_id)
+        if (blind_spot.resolution_type == "faq" and blind_spot.resolved_faq_id == payload.faq_id
+                and blind_spot.verification_version == version and current is not None
+                and faq_version(current.category, json.loads(current.aliases_json), current.answer,
+                                json.loads(current.sources_json)) == version):
+            await self.session.commit()
+            return blind_spot
         await self.faq_repository.upsert(
             faq_id=payload.faq_id,
             category=payload.category,
@@ -47,16 +60,20 @@ class BlindSpotResolutionService:
             blind_spot,
             faq_id=payload.faq_id,
             category=payload.category,
+            version=version,
         )
-        result = await self.session.execute(
+        await self.session.execute(
             update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
         )
-        if result.rowcount == 0:
-            self.session.add(KnowledgeState(id=1, epoch=2))
         await self.session.execute(delete(QACacheEntry))
         await self.session.commit()
         await self.session.refresh(blind_spot)
         return blind_spot
+
+    async def lock_knowledge_state(self) -> None:
+        insert = sqlite_insert if self.session.get_bind().dialect.name == "sqlite" else pg_insert
+        await self.session.execute(insert(KnowledgeState).values(id=1, epoch=1).on_conflict_do_nothing())
+        await self.session.execute(update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch))
 
     @staticmethod
     def _merge_aliases(*groups: list[str]) -> list[str]:

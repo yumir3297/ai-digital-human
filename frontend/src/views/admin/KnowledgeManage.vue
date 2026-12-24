@@ -109,6 +109,7 @@
         </div>
 
         <el-alert v-if="handoffNotice" :title="handoffNotice" type="info" :closable="false" />
+        <el-button v-if="blindSpotId" text @click="router.push({ path: '/admin/blind-spots', query: { spotId: blindSpotId } })">返回盲区复验</el-button>
         <div class="workspace-toolbar">
           <span>{{ selectedRows.length }} 条草稿已选</span>
           <el-button type="primary" :disabled="!!error || !selectedRows.length" :loading="publishing" @click="publishSelected">发布选中草稿</el-button>
@@ -397,6 +398,8 @@ const entries = ref([]);
 const route = useRoute();
 const router = useRouter();
 const handoffNotice = ref("");
+const blindSpotId = computed(() => route.query.from === "blind-spots" && /^[1-9]\d*$/.test(String(route.query.spotId))
+  ? String(route.query.spotId) : undefined);
 const handoffQuery = computed(() => {
   const source = route.query.from;
   if (!["blind-spots", "dashboard", "analytics", "experience-report"].includes(source)) return "";
@@ -804,14 +807,14 @@ async function submitForm() {
         await updateKnowledge(currentId.value, payload);
         ElMessage.success("已保存为草稿，发布前游客仍使用当前已发布版本");
       } else {
-        await createKnowledge(payload);
+        await createKnowledge(payload, blindSpotId.value);
         ElMessage.success("已创建草稿，可单独发布");
       }
 
       dialogVisible.value = false;
       await loadEntries();
     } catch (e) {
-      ElMessage.error(`提交失败: ${e?.response?.data?.detail || e.message}`);
+      ElMessage.error(`提交失败: ${e?.response?.data?.message || e?.response?.data?.detail || e.message}`);
     } finally {
       submitting.value = false;
     }

@@ -46,6 +46,8 @@ class ChatInteractionPersister:
         audio_emotion: EmotionSignal | None,
         fused_emotion: FusedEmotion,
         response_policy: EmotionResponsePolicy,
+        answer_completion: str | None = None,
+        answer_provider: str | None = None,
     ) -> int:
         create_kwargs = dict(
             session_id=session_id,
@@ -65,6 +67,8 @@ class ChatInteractionPersister:
             create_kwargs["speech_metadata"] = metadata
         if isinstance(self.chat_log_repository, ChatLogRepository):
             create_kwargs.update(
+                answer_completion=answer_completion,
+                answer_provider=answer_provider,
                 input_mode=request.input_mode,
                 text_emotion=text_emotion.label.value if text_emotion is not None else "neutral",
                 audio_emotion=(

@@ -12,6 +12,7 @@ from app.models.knowledge import KnowledgeEntry
 from app.models.knowledge_workspace import KnowledgeRevision, KnowledgeState
 from app.models.qa_cache import QACacheEntry
 from app.schemas.knowledge import KnowledgeCreate, KnowledgeUpdate
+from app.services.qa.blind_spot_verification import update_document_target
 
 
 class KnowledgeWorkspaceService:
@@ -24,6 +25,7 @@ class KnowledgeWorkspaceService:
         payload: KnowledgeCreate | KnowledgeUpdate,
         *,
         expected_version: int | None = None,
+        commit: bool = True,
     ) -> tuple[KnowledgeEntry, KnowledgeRevision]:
         changes = payload.model_dump(exclude_unset=True, exclude={"expected_version"})
         if entry_id is None:
@@ -105,7 +107,8 @@ class KnowledgeWorkspaceService:
         if result.rowcount != 1:
             await self.session.rollback()
             raise AppError("This knowledge entry changed. Reload it before saving.", error_code="knowledge_version_conflict", status_code=409)
-        await self.session.commit()
+        if commit:
+            await self.session.commit()
         await self.session.refresh(entry)
         return entry, revision
 
@@ -167,6 +170,7 @@ class KnowledgeWorkspaceService:
             raise AppError("This knowledge entry changed. Reload it before withdrawing.", error_code="knowledge_version_conflict", status_code=409)
 
         await self.session.execute(delete(QACacheEntry))
+        await update_document_target(self.session, entry_id, None)
         if dialect == "sqlite":
             await self.session.execute(
                 update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)

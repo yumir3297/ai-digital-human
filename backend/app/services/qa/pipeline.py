@@ -651,6 +651,7 @@ class QAPipeline:
         latency_ms: int,
         request: ChatRequest,
         active_subject: str | None = None,
+        answer_completion: str | None = None,
     ) -> int:
         """Persist every completed branch before exposing its completion event."""
         state = self._current_request_state()
@@ -668,6 +669,8 @@ class QAPipeline:
             audio_emotion=state.active_audio_emotion,
             fused_emotion=state.active_emotion,
             response_policy=state.active_response_policy,
+            answer_completion=answer_completion,
+            answer_provider=self.llm_provider_name,
         )
         if self.evolution_recorder is not None:
             try:

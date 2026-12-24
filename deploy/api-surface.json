@@ -75,6 +75,14 @@
     },
     {
       "method": "POST",
+      "path": "/api/admin/blind-spots/{blind_spot_id}/verify",
+      "boundary": "admin-token",
+      "sites": [
+        "admin"
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/api/admin/build-rag-index",
       "boundary": "admin-token",
       "sites": [

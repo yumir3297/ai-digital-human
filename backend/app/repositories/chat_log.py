@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +33,8 @@ class ChatLogRepository:
         emotion_modalities: list[str] | None = None,
         response_strategy: str = "neutral",
         speech_metadata: dict | None = None,
+        answer_completion: str | None = None,
+        answer_provider: str | None = None,
     ) -> ChatLog:
         log = ChatLog(
             session_id=session_id,
@@ -40,6 +43,9 @@ class ChatLogRepository:
             answer=answer,
             sources=json.dumps(sources, ensure_ascii=False),
             hit_level=hit_level,
+            created_at=datetime.now(UTC),
+            answer_completion=answer_completion,
+            answer_provider=answer_provider,
             latency_ms=latency_ms,
             input_mode=input_mode,
             text_emotion=text_emotion,

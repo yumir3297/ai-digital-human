@@ -69,6 +69,7 @@ class StreamCompletionEffects:
             latency_ms=self.latency_ms,
             request=self.request,
             active_subject=self.active_subject,
+            answer_completion=self.completion,
         )
 
     async def after_audio(self) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from time import perf_counter
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -21,6 +22,15 @@ class FAQEntry:
     aliases: list[str]
     answer: str
     sources: list[str]
+
+    @property
+    def version(self) -> str:
+        return faq_version(self.category, self.aliases, self.answer, self.sources)
+
+
+def faq_version(category: str, aliases: list[str], answer: str, sources: list[str]) -> str:
+    payload = json.dumps([category, aliases, answer, sources], ensure_ascii=False)
+    return sha256(payload.encode("utf-8")).hexdigest()
 
 
 @dataclass(slots=True)

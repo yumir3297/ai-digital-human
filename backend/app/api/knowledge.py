@@ -8,6 +8,7 @@ from app.api.auth import require_admin_token
 from app.core.config import Settings
 from app.core.deps import get_app_settings, get_db_session
 from app.repositories.knowledge import KnowledgeRepository
+from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.repositories.knowledge_workspace import KnowledgeWorkspaceRepository
 from app.services.knowledge.workspace import KnowledgeWorkspaceService
 from app.schemas.common import MessageResponse
@@ -60,8 +61,38 @@ async def list_knowledge(session: AsyncSession = Depends(get_db_session)) -> lis
 
 
 @router.post("/", response_model=KnowledgeRead, status_code=status.HTTP_201_CREATED)
-async def create_knowledge(payload: KnowledgeCreate, session: AsyncSession = Depends(get_db_session)) -> KnowledgeRead:
-    entry, revision = await KnowledgeWorkspaceService(session).save_draft(None, payload)
+async def create_knowledge(
+    payload: KnowledgeCreate, session: AsyncSession = Depends(get_db_session),
+    blind_spot_id: int | None = Query(default=None, ge=1),
+) -> KnowledgeRead:
+    if blind_spot_id is None:
+        entry, revision = await KnowledgeWorkspaceService(session).save_draft(None, payload)
+        return _to_knowledge_read(entry, revision)
+    spot = await KnowledgeBlindSpotRepository(session).lock(blind_spot_id)
+    if spot is None:
+        raise NotFoundError("未找到该盲区。")
+    existing = await session.get(KnowledgeEntry, spot.resolved_knowledge_id) if spot.resolved_knowledge_id else None
+    if existing is not None and existing.withdrawn_at is None:
+        revision_id = existing.draft_revision_id or existing.published_revision_id
+        revision = await session.get(KnowledgeRevision, revision_id) if revision_id else None
+        if revision is not None and (revision.title, revision.category, revision.content, revision.source,
+                                     revision.aliases, revision.metadata_json) == (
+            payload.title, payload.category, payload.content, payload.source, "|".join(payload.aliases), payload.metadata_json,
+        ):
+            await session.commit()
+            return _to_knowledge_read(existing, revision)
+        raise AppError("该盲区已关联知识，请编辑已有条目。", error_code="blind_spot_document_exists", status_code=409)
+    entry, revision = await KnowledgeWorkspaceService(session).save_draft(None, payload, commit=False)
+    spot.status = "open"
+    spot.resolved_at = None
+    spot.resolution_type = "document"
+    spot.resolved_faq_id = None
+    spot.resolved_knowledge_id = entry.id
+    spot.verification_version = None
+    spot.verification_after = None
+    spot.verification_log_id = None
+    spot.verification_result = None
+    await session.commit()
     return _to_knowledge_read(entry, revision)
 
 

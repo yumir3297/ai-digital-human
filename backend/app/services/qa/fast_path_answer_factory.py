@@ -54,6 +54,7 @@ class FastPathAnswerFactory:
                 latency_ms=latency_ms,
                 request=request,
                 active_subject=resolved.active_subject,
+                answer_completion="complete",
             )
 
         def done_event(chat_log_id: int | None, latency_ms: int) -> StreamEvent:

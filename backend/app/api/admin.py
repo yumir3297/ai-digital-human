@@ -44,12 +44,14 @@ from app.schemas.admin import (
 from app.schemas.blind_spot import (
     BlindSpotRead,
     BlindSpotResolutionResponse,
+    BlindSpotVerificationResponse,
     ResolveBlindSpotWithFAQRequest,
 )
 from app.services.data_import.importer import ProcessedDataImporter
 from app.services.operations import as_utc, operations_session_scope
 from app.services.qa.runtime import get_runtime_faq_stats, reload_runtime_faq_matcher
 from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
+from app.services.qa.blind_spot_verification import BlindSpotVerificationService
 from app.services.rag.index_publication import rebuild_managed_index
 from app.services.rag.vector_store import ChromaVectorStore
 from app.services.display_assets import DisplayAssetService
@@ -111,6 +113,10 @@ def _to_blind_spot_read(entry) -> BlindSpotRead:
         first_seen_at=as_utc(entry.first_seen_at),
         last_seen_at=as_utc(entry.last_seen_at),
         resolved_at=as_utc(entry.resolved_at) if entry.resolved_at is not None else None,
+        verification_version=entry.verification_version,
+        verification_after=as_utc(entry.verification_after) if entry.verification_after is not None else None,
+        verification_log_id=entry.verification_log_id,
+        verification_result=entry.verification_result,
     )
 
 
@@ -191,12 +197,25 @@ async def resolve_blind_spot_with_faq(
     faq_reload_ms = await _reload_faq_after_commit(session)
     faq_stats = get_runtime_faq_stats()
     return BlindSpotResolutionResponse(
-        message="Knowledge blind spot resolved with FAQ.",
+        message="FAQ published; visitor verification is required.",
         blind_spot=_to_blind_spot_read(blind_spot),
         faq_id=payload.faq_id,
         faq_reload_ms=faq_reload_ms,
         faq_index_count=int(faq_stats["entry_count"]),
         semantic_alias_count=int(faq_stats["semantic_alias_count"]),
+    )
+
+
+@router.post("/blind-spots/{blind_spot_id}/verify", response_model=BlindSpotVerificationResponse)
+async def verify_blind_spot(
+    blind_spot_id: int,
+    session: AsyncSession = Depends(get_db_session),
+    settings: Settings = Depends(get_app_settings),
+) -> BlindSpotVerificationResponse:
+    spot, log = await BlindSpotVerificationService(session).recheck(blind_spot_id, demo=settings.admin_demo_mode)
+    return BlindSpotVerificationResponse(
+        blind_spot=_to_blind_spot_read(spot), answer=log.answer if log else None,
+        hit_level=log.hit_level if log else None,
     )
 
 

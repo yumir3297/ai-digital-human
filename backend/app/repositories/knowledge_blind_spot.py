@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge_blind_spot import KnowledgeBlindSpot
@@ -15,6 +15,17 @@ class KnowledgeBlindSpotRepository:
 
     async def get(self, blind_spot_id: int) -> KnowledgeBlindSpot | None:
         return await self.session.get(KnowledgeBlindSpot, blind_spot_id)
+
+    async def lock(self, blind_spot_id: int) -> KnowledgeBlindSpot | None:
+        # A write lock also serializes SQLite writers. Refresh the ORM identity
+        # after the lock so concurrent requests never work from a stale target.
+        result = await self.session.execute(
+            update(KnowledgeBlindSpot).where(KnowledgeBlindSpot.id == blind_spot_id)
+            .values(status=KnowledgeBlindSpot.status)
+        )
+        if not result.rowcount:
+            return None
+        return await self.session.get(KnowledgeBlindSpot, blind_spot_id, populate_existing=True)
 
     async def get_by_normalized_query(self, normalized_query: str) -> KnowledgeBlindSpot | None:
         stmt = select(KnowledgeBlindSpot).where(
@@ -45,7 +56,6 @@ class KnowledgeBlindSpotRepository:
 
     async def list_resolved_faq_ids(self) -> set[str]:
         stmt = select(KnowledgeBlindSpot.resolved_faq_id).where(
-            KnowledgeBlindSpot.status == "resolved",
             KnowledgeBlindSpot.resolution_type == "faq",
             KnowledgeBlindSpot.resolved_faq_id.is_not(None),
         )
@@ -91,13 +101,18 @@ class KnowledgeBlindSpotRepository:
         *,
         faq_id: str,
         category: str,
+        version: str,
     ) -> KnowledgeBlindSpot:
-        entry.status = "resolved"
+        entry.status = "open"
         entry.category = category
         entry.resolution_type = "faq"
         entry.resolved_faq_id = faq_id
         entry.resolved_knowledge_id = None
-        entry.resolved_at = datetime.now(timezone.utc)
+        entry.resolved_at = None
+        entry.verification_version = version
+        entry.verification_after = datetime.now(timezone.utc)
+        entry.verification_log_id = None
+        entry.verification_result = None
         self.session.add(entry)
         await self.session.flush()
         return entry

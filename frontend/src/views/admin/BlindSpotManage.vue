@@ -1,7 +1,7 @@
 <template>
   <section class="panel-card admin-panel">
     <h2 class="section-title">知识盲区处理</h2>
-    <p class="section-subtitle">FAQ 适合固定短答，保存并刷新后可命中；文档补录需保存草稿、人工核对并发布，再到游客端复问查出处。</p>
+    <p class="section-subtitle">FAQ 保存或文档审核发布后，请到游客端按原问法复问，再在这里核对实际回答及当前出处。</p>
     <div v-if="handoffNotice" class="handoff-actions">
       <span>{{ handoffNotice }}</span>
       <el-button v-if="backLocation" text @click="router.push(backLocation)">返回原筛选</el-button>
@@ -10,6 +10,7 @@
     <el-button v-if="guideLoopEnabled" @click="showGuideLoop = !showGuideLoop">{{ showGuideLoop ? "返回盲区列表" : "GuideLoop 试验" }}</el-button>
     <GuideLoopPilotPanel v-if="guideLoopEnabled && showGuideLoop" />
     <div v-else>
+    <el-button text @click="loadSpots">刷新盲区状态</el-button>
 
     <el-tabs v-model="activeTab">
       <el-tab-pane label="待处理" name="open">
@@ -37,6 +38,9 @@
                 <div>最近 {{ formatSeen(row.last_seen_at) }}</div>
               </template>
             </el-table-column>
+            <el-table-column label="游客复验" min-width="155">
+              <template #default="{ row }"><BlindSpotVerification :spot="row" @verify="runVerification" /></template>
+            </el-table-column>
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" size="small" @click="openResolveDialog(row)">补充 FAQ</el-button>
@@ -47,7 +51,7 @@
         </template>
       </el-tab-pane>
 
-      <el-tab-pane label="已补录" name="resolved">
+      <el-tab-pane label="已处理" name="resolved">
         <el-skeleton v-if="loading" :rows="5" animated />
         <el-alert v-else-if="error" type="warning" :title="error" show-icon />
         <el-empty v-else-if="!spots.length" description="暂无已登记补录的盲区" />
@@ -55,8 +59,12 @@
           <el-table-column prop="normalized_query" label="规范问题" min-width="200" />
           <el-table-column prop="resolution_type" label="解决方式" width="100" />
           <el-table-column prop="resolved_faq_id" label="FAQ ID" width="200" />
-          <el-table-column prop="resolved_at" label="补录时间" width="180" />
-          <el-table-column label="游客复验" min-width="200"><template #default>复制原问法到游客端，核对回答和来源。</template></el-table-column>
+          <el-table-column label="复验时间（北京）" width="164">
+            <template #default="{ row }">{{ formatSeen(row.resolved_at) }}</template>
+          </el-table-column>
+          <el-table-column label="游客复验" min-width="155">
+            <template #default="{ row }"><BlindSpotVerification :spot="row" @verify="runVerification" /></template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
     </el-tabs>
@@ -113,6 +121,13 @@
         <el-button type="primary" @click="submitResolve" :loading="submitting">核对后保存 FAQ</el-button>
       </template>
     </el-dialog>
+    <el-dialog v-model="verificationVisible" title="游客复验结果" width="min(620px, 94vw)">
+      <p v-if="verification">{{ verificationMessage(verification.blind_spot.verification_result) }}</p>
+      <template v-if="verification?.answer">
+        <p>问答 #{{ verification.blind_spot.verification_log_id }} · {{ verification.hit_level }}</p>
+        <p class="verification-answer">{{ verification.answer }}</p>
+      </template>
+    </el-dialog>
     </div>
   </section>
 </template>
@@ -121,8 +136,9 @@
 import { ref, computed, onUnmounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
-import { fetchBlindSpots, resolveBlindSpotWithFAQ } from "../../api/admin";
+import { fetchBlindSpots, resolveBlindSpotWithFAQ, verifyBlindSpot } from "../../api/admin";
 import GuideLoopPilotPanel from "../../components/GuideLoopPilotPanel.vue";
+import BlindSpotVerification from "../../components/knowledge/BlindSpotVerification.vue";
 
 const guideLoopEnabled = import.meta.env.DEV && import.meta.env.VITE_GUIDE_LOOP_PILOT === "1";
 const route = useRoute();
@@ -132,6 +148,9 @@ const activeTab = ref("open");
 const loading = ref(false);
 const error = ref("");
 const spots = ref([]);
+const verification = ref(null);
+const verificationVisible = ref(false);
+let verificationGeneration = 0;
 
 const currentPage = ref(1);
 const handoffNotice = ref("");
@@ -222,7 +241,7 @@ function openResolveDialog(spot) {
     .slice(0, 20)
     .replace(/^_|_$/g, "");
   form.value = {
-    faq_id: `faq_admin_${normalized}_${timestamp}`,
+    faq_id: spot.resolved_faq_id || `faq_admin_${normalized}_${timestamp}`,
     category: "实用信息",
     aliases: [spot.normalized_query],
     answer: "",
@@ -231,6 +250,33 @@ function openResolveDialog(spot) {
   aliasInput.value = "";
   sourceInput.value = "";
   dialogVisible.value = true;
+}
+
+function verificationMessage(result) {
+  const messages = {
+    passed: "复验通过：游客回答使用了当前补录内容的出处。请核对实际回答。",
+    incomplete: "复验未通过：游客回答未完整结束。",
+    answer_failed: "复验未通过：游客回答没有走可核验的知识回答路径。",
+    missing_evidence: "复验未通过：回答没有采用当前补录内容的出处。",
+    version_changed: "复验未通过：补录版本已变化，请重新发布并复问。",
+  };
+  return messages[result] || "尚无发布后的非缓存游客复问。请按原问法在游客端复问后再核对。";
+}
+
+async function runVerification(spot) {
+  const generation = ++verificationGeneration;
+  try {
+    const result = await verifyBlindSpot(spot.id);
+    if (generation !== verificationGeneration) return;
+    verification.value = result;
+    verificationVisible.value = true;
+    if (result.blind_spot.status === "resolved" && activeTab.value === "open") activeTab.value = "resolved";
+    else await loadSpots();
+  } catch (e) {
+    if (generation !== verificationGeneration) return;
+    ElMessage.warning(e?.response?.data?.message || e.message);
+    await loadSpots();
+  }
 }
 
 function addAlias() {
@@ -279,7 +325,7 @@ async function submitResolve() {
 }
 
 watch(() => [route.query.spotId, route.query.q, route.query.from, route.query.range, route.query.path, route.query.rating, route.query.logId, activeTab.value], loadSpots, { immediate: true });
-onUnmounted(() => { loadGeneration += 1; });
+onUnmounted(() => { loadGeneration += 1; verificationGeneration += 1; });
 </script>
 
 <style scoped>
@@ -293,4 +339,5 @@ onUnmounted(() => { loadGeneration += 1; });
   margin-top: 20px;
 }
 .handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; background: var(--admin-selected); padding: 8px 12px; border-radius: 6px; margin: 12px 0; }
+.verification-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

@@ -22,6 +22,11 @@ export async function resolveBlindSpotWithFAQ(id, payload) {
   return data;
 }
 
+export async function verifyBlindSpot(id) {
+  const { data } = await http.post(`/admin/blind-spots/${id}/verify`);
+  return data;
+}
+
 export async function syncOfficialData() {
   const { data } = await http.post("/admin/sync-processed-data", null, { timeout: 30000 });
   return data;
