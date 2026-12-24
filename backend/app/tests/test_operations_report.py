@@ -33,7 +33,10 @@ def test_shanghai_windows_feedback_attribution_and_evidence():
             ):
                 db.add(ChatLog(id=log_id, session_id=session, raw_query=f"问{log_id}", normalized_query=f"问{log_id}",
                                answer="原回答", hit_level=path, created_at=timestamp,
-                               sources='[{"title":"合成资料","revision_id":"v1","snippet":"原文"}]'))
+                               sources='[{"title":"合成资料","revision_id":"v1","snippet":"原文"}]',
+                               input_mode="voice" if log_id == 2 else "text",
+                               emotion_confidence=0.9 if log_id == 2 else 0,
+                               fused_emotion="confused", response_strategy="clarify"))
             await db.flush()
             # Match the precision of an existing row written by the server default.
             await db.execute(text("UPDATE chat_logs SET created_at='2026-12-23 16:00:00' WHERE id=1"))
@@ -54,6 +57,15 @@ def test_shanghai_windows_feedback_attribution_and_evidence():
             assert (today["interaction_count"], today["service_sessions"], today["feedback_count"]) == (2, 1, 1)
             assert today["feedback_coverage"] == 50
             assert today["trend"] == [dict(date="2026-12-24", count=2, positive=1, negative=0, satisfaction_rate=100)]
+            overview = await operations.build("today", str, view="overview")
+            assert "open_issues" in overview and "top_sources" not in overview
+            analysis = await operations.build("today", str, view="analysis")
+            assert "open_issues" not in analysis and analysis["top_sources"] == today["top_sources"]
+            assert analysis["diagnostics"] == {
+                "input_modes": [dict(value="text", count=1), dict(value="voice", count=1)],
+                "emotions": [dict(value="confused", count=1)],
+                "strategies": [dict(value="clarify", count=1)],
+            }
             week = await operations.build("week", str)
             assert len(week["trend"]) == 7
             assert [item["count"] for item in week["trend"]] == [0, 0, 0, 0, 1, 0, 2]

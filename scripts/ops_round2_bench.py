@@ -34,7 +34,7 @@ def wait_for_api(base: str, process: subprocess.Popen) -> None:
     raise RuntimeError("demo backend did not start; inspect the backend log")
 
 
-def measure(directory: Path, scale: str, seed_date: date, phase: str, sha: str, port: int) -> None:
+def measure(directory: Path, scale: str, seed_date: date, phase: str, sha: str, port: int, concurrency: int) -> None:
     demo = create(directory / f"demo-{scale}")
     reset(demo, seed_date, scale)
     base = f"http://127.0.0.1:{port}"
@@ -54,7 +54,8 @@ def measure(directory: Path, scale: str, seed_date: date, phase: str, sha: str, 
             subprocess.run(
                 [sys.executable, str(ROOT / "scripts/ops_acceptance_bench.py"), "--base", base,
                  "--manifest", str(ROOT / "scripts/ops_round2_read_profile.json"),
-                 "--output", str(directory / f"{scale}.json"), "--phase", phase, "--sha", sha],
+                 "--output", str(directory / f"{scale}.json"), "--phase", phase, "--sha", sha,
+                 "--concurrency", str(concurrency)],
                 env=dict(os.environ, DEMO_SYNTHETIC_CONFIRM="1", DEMO_ADMIN_PASSWORD=password), check=True,
             )
         finally:
@@ -68,6 +69,7 @@ def main() -> None:
     parser.add_argument("--phase", choices=("baseline", "final"), required=True)
     parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(ZoneInfo("Asia/Shanghai")).date())
     parser.add_argument("--port", type=int, default=18284)
+    parser.add_argument("--concurrency", type=int, choices=range(1, 17), default=1)
     args = parser.parse_args()
     directory = args.output
     if (not directory.is_absolute() or directory.resolve().is_relative_to(ROOT)
@@ -78,7 +80,7 @@ def main() -> None:
     sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     directory.mkdir(mode=0o700)
     for scale in ("full", "light"):
-        measure(directory, scale, args.date, args.phase, sha, args.port)
+        measure(directory, scale, args.date, args.phase, sha, args.port, args.concurrency)
 
 
 if __name__ == "__main__":

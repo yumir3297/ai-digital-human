@@ -151,7 +151,7 @@ class OperationsReport:
         ).subquery()
         return select(ranked.c.chat_log_id, ranked.c.rating, ranked.c.reason_code).where(ranked.c.position == 1).subquery()
 
-    async def build(self, range_key: str, label, *, extended: bool = True) -> dict:
+    async def build(self, range_key: str, label, *, extended: bool = True, view: str | None = None) -> dict:
         window = ReportWindow.for_range(range_key, self.now)
         scope = self._scope(window)
         day = self._date()
@@ -197,8 +197,9 @@ class OperationsReport:
             hit_distribution=self._hit_distribution(paths, total, label),
             negative_reasons=[dict(label=key, count=count) for key, count in sorted(reasons.items(), key=lambda item: (-item[1], item[0]))],
         )
-        if extended:
+        if extended and view != "overview":
             result["top_sources"] = await self.sources(scope)
+        if extended and view != "analysis":
             rows = (await self.session.execute(
                 select(KnowledgeBlindSpot.id, KnowledgeBlindSpot.normalized_query, KnowledgeBlindSpot.hit_count,
                        KnowledgeBlindSpot.last_seen_at).where(KnowledgeBlindSpot.status == "open")
@@ -206,7 +207,31 @@ class OperationsReport:
                 .limit(8)
             )).mappings().all()
             result["open_issues"] = [dict(row, last_seen_at=as_utc(row.last_seen_at)) for row in rows]
+        if view == "analysis":
+            result["diagnostics"] = await self._diagnostics(scope)
         return result
+
+    async def _diagnostics(self, scope) -> dict:
+        groups = {
+            "input_modes": ChatLog.input_mode,
+            "emotions": ChatLog.fused_emotion,
+            "strategies": ChatLog.response_strategy,
+        }
+        # Older logs carry default neutral values even without an emotion assessment.
+        assessed = ChatLog.emotion_confidence > 0
+        rows = (await self.session.execute(union_all(*(
+            select(literal(name), column, func.count())
+            .where(scope, True if name == "input_modes" else assessed).group_by(column)
+            for name, column in groups.items()
+        )))).all()
+        counts = {name: Counter() for name in groups}
+        for name, value, count in rows:
+            counts[name][value] += count
+        return {
+            name: [dict(value=value, count=count) for value, count in
+                   sorted(group.items(), key=lambda item: (-item[1], item[0]))]
+            for name, group in counts.items()
+        }
 
     async def sources(self, scope) -> list[dict]:
         counts: Counter[str] = Counter()

@@ -27,6 +27,16 @@
           <small v-else>{{ metric.note }}</small>
         </article>
       </div>
+      <div v-if="!overview && !feedback && data.diagnostics" class="columns diagnostic-columns">
+        <article v-for="group in diagnosticGroups" :key="group.key">
+          <h3>{{ group.title }}</h3>
+          <p>{{ group.scope }}</p>
+          <p v-if="!data.diagnostics[group.key].length" class="admin-notice">暂无记录。</p>
+          <div v-for="item in data.diagnostics[group.key]" :key="item.value" class="row">
+            <span>{{ group.label(item.value) }}</span><b>{{ item.count }} 条</b>
+          </div>
+        </article>
+      </div>
       <div v-if="overview" class="columns">
         <article>
           <h3>每日服务量</h3>
@@ -187,6 +197,11 @@ const reasonLabel = value => ({ accuracy: '回答不准确', detail: '内容不�
 const inputLabel = value => ({ text: '文字', voice: '语音', audio: '语音' })[value] || show(value);
 const emotionLabel = value => ({ positive: '积极', neutral: '中性', confused: '困惑', dissatisfied: '不满', anxious: '焦虑', urgent: '紧急' })[value] || show(value);
 const strategyLabel = value => ({ positive: '积极回应', neutral: '自然讲解', confused: '澄清引导', dissatisfied: '安抚与补救', anxious: '安抚说明', urgent: '安全优先', clarify: '澄清引导', service_recovery: '安抚与补救', reassure: '安抚说明', safety_first: '安全优先' })[value] || show(value);
+const diagnosticGroups = [
+  { key: 'input_modes', title: '输入模态', scope: '按全部问答统计。', label: inputLabel },
+  { key: 'emotions', title: '融合情绪', scope: '仅统计有情绪识别结果的问答。', label: emotionLabel },
+  { key: 'strategies', title: '响应策略', scope: '仅统计有情绪识别结果的问答。', label: strategyLabel },
+];
 const pathLabels = {
   faq_exact: 'FAQ 精确匹配', faq_fuzzy: 'FAQ 模糊匹配', faq_semantic: 'FAQ 语义匹配',
   cache: '缓存命中', rag: 'RAG 检索回答', rag_insufficient: 'RAG 证据不足',
@@ -271,7 +286,7 @@ async function loadSummary() {
   try {
     const result = feedback.value
       ? await fetchExperienceReport(range.value)
-      : await fetchOperations(range.value, overview.value ? 'overview' : undefined);
+      : await fetchOperations(range.value, overview.value ? 'overview' : 'analysis');
     if (seq !== summarySeq) return;
     data.value = result;
     loading.value = false;
@@ -360,6 +375,7 @@ onBeforeUnmount(() => {
 .operations .answer { color: var(--admin-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .metrics, .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.diagnostic-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .operations article { padding: var(--admin-card-inset); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: var(--admin-card-radius); min-width: 0; }
 .operations .report-meta { flex-basis: 100%; margin: 0; }
 .metrics article { display: grid; gap: 4px; font-size: 13px; }

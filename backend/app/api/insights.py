@@ -270,11 +270,12 @@ async def get_operations_health(
 @router.get("/operations")
 async def get_operations(
     range: Literal["today", "week", "month"] = "week",
+    view: Literal["overview", "analysis"] | None = None,
     _: None = Depends(require_admin_token),
     db: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> dict:
-    return await OperationsReport(db, settings.admin_demo_mode).build(range, _hit_level_label)
+    return await OperationsReport(db, settings.admin_demo_mode).build(range, _hit_level_label, view=view)
 
 
 @router.get("/operations/questions")

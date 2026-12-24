@@ -15,6 +15,7 @@ import statistics
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -40,6 +41,7 @@ def main() -> None:
     parser.add_argument('--sha', required=True, help='full source commit SHA')
     parser.add_argument('--iterations', type=int, default=100)
     parser.add_argument('--warmup', type=int, default=3)
+    parser.add_argument('--concurrency', type=int, default=1)
     args = parser.parse_args()
     base = urlsplit(args.base)
     if base.scheme != 'http' or base.hostname != '127.0.0.1' or not base.port or base.path not in ('', '/') or base.query or base.fragment or base.username:
@@ -54,6 +56,8 @@ def main() -> None:
         parser.error('synthetic confirmation and local demo password required')
     if args.iterations < 100 or args.warmup < 1:
         parser.error('require at least 100 iterations and one warmup')
+    if not 1 <= args.concurrency <= 16:
+        parser.error('concurrency must be between 1 and 16')
     manifest = json.loads(args.manifest.read_text())
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     login = urllib.request.Request(args.base.rstrip('/') + '/api/auth/login', data=json.dumps({'password': os.environ['DEMO_ADMIN_PASSWORD']}).encode(), headers={'Content-Type': 'application/json'}, method='POST')
@@ -71,6 +75,8 @@ def main() -> None:
         method = scenario.get('method', 'GET').upper()
         if method not in ('GET', 'POST'):
             raise ValueError('only GET and POST supported')
+        if args.concurrency > 1 and method != 'GET':
+            raise ValueError('concurrent benchmarks support read-only scenarios')
         payload = json.dumps(scenario['body']).encode() if 'body' in scenario else None
         headers = dict(scenario.get('headers', {}))
         if payload is not None:
@@ -78,8 +84,8 @@ def main() -> None:
         if scenario.get('auth'):
             headers['Authorization'] = 'Bearer ' + token
         timings, errors = [], {}
-        cold = None
-        for i in range(1 + args.warmup + args.iterations):
+
+        def measure(_):
             req = urllib.request.Request(args.base.rstrip('/') + path, data=payload, headers=headers, method=method)
             start = time.perf_counter()
             failure = None
@@ -97,20 +103,31 @@ def main() -> None:
                 failure = f'http_{exc.code}'
             except Exception as exc:
                 failure = type(exc).__name__
-            elapsed = round((time.perf_counter() - start) * 1000, 3)
-            if i == 0:
-                cold = {'ms': elapsed, 'error': failure}
-            elif i > args.warmup:
-                timings.append(elapsed)
-                if failure:
-                    errors[failure] = errors.get(failure, 0) + 1
+            return round((time.perf_counter() - start) * 1000, 3), failure
+
+        elapsed, failure = measure(0)
+        cold = {'ms': elapsed, 'error': failure}
+        for index in range(args.warmup):
+            measure(index)
+        started = time.perf_counter()
+        if args.concurrency == 1:
+            samples = [measure(index) for index in range(args.iterations)]
+        else:
+            with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+                samples = list(pool.map(measure, range(args.iterations)))
+        requests_per_second = round(args.iterations / (time.perf_counter() - started), 2)
+        for elapsed, failure in samples:
+            timings.append(elapsed)
+            if failure:
+                errors[failure] = errors.get(failure, 0) + 1
         results.append({'name': scenario['name'], 'cold': cold, 'warmup': args.warmup,
                         'samples': len(timings), 'p50_ms': round(statistics.median(timings), 3),
                         'p95_ms': percentile(timings, .95), 'errors': errors,
-                        'error_rate': sum(errors.values()) / len(timings)})
+                        'error_rate': sum(errors.values()) / len(timings), 'requests_per_second': requests_per_second})
     with args.output.open('x', encoding='utf-8') as out:
         os.chmod(args.output, 0o600)
-        json.dump({'phase': args.phase, 'source_sha': args.sha, 'base': args.base, 'results': results}, out, ensure_ascii=False, indent=2)
+        json.dump({'phase': args.phase, 'source_sha': args.sha, 'base': args.base,
+                   'concurrency': args.concurrency, 'results': results}, out, ensure_ascii=False, indent=2)
         out.write('\n')
     print(json.dumps(results, ensure_ascii=False, indent=2))
     if any(result['cold']['error'] or result['error_rate'] for result in results):
