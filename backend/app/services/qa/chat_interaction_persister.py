@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 
 from app.repositories.chat_log import ChatLogRepository
 from app.schemas.chat import ChatRequest
@@ -48,6 +49,7 @@ class ChatInteractionPersister:
         response_policy: EmotionResponsePolicy,
         answer_completion: str | None = None,
         answer_provider: str | None = None,
+        answer_started_at: datetime | None = None,
     ) -> int:
         create_kwargs = dict(
             session_id=session_id,
@@ -69,6 +71,7 @@ class ChatInteractionPersister:
             create_kwargs.update(
                 answer_completion=answer_completion,
                 answer_provider=answer_provider,
+                answer_started_at=answer_started_at,
                 input_mode=request.input_mode,
                 text_emotion=text_emotion.label.value if text_emotion is not None else "neutral",
                 audio_emotion=(

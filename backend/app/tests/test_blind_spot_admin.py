@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.api import admin
+from app.api import knowledge
 from app.api.auth import create_admin_token
 from app.core.config import get_settings
 from app.core.deps import get_db_session
@@ -17,6 +18,7 @@ from app.models.knowledge_blind_spot import KnowledgeBlindSpot
 from app.repositories.knowledge_blind_spot import KnowledgeBlindSpotRepository
 from app.services.qa.blind_spot_tracker import BlindSpotTracker
 from app.services.qa.faq_matcher import FAQMatcher
+from app.repositories.chat_log import ChatLogRepository
 from app.tests.async_db import open_test_session
 
 
@@ -60,6 +62,7 @@ def build_client(db_path, monkeypatch):
     app = FastAPI()
     register_exception_handlers(app)
     app.include_router(admin.router, prefix="/api/admin")
+    app.include_router(knowledge.router, prefix="/api/knowledge")
 
     async def override_db_session():
         engine, session = await open_test_session(str(db_path))
@@ -194,9 +197,10 @@ def test_admin_lists_and_resolves_blind_spot_with_faq(tmp_path, monkeypatch) -> 
 
     assert resolve_response.status_code == 200
     body = resolve_response.json()
-    assert body["blind_spot"]["status"] == "resolved"
+    assert body["blind_spot"]["status"] == "open"
     assert body["blind_spot"]["resolution_type"] == "faq"
-    assert body["blind_spot"]["resolved_at"].endswith("Z")
+    assert body["blind_spot"]["resolved_at"] is None
+    assert body["blind_spot"]["verification_after"].endswith("Z")
     assert body["faq_id"] == "faq_admin_restroom_001"
     assert body["faq_reload_ms"] == 7.5
     assert body["faq_index_count"] == 89
@@ -210,7 +214,7 @@ def test_admin_lists_and_resolves_blind_spot_with_faq(tmp_path, monkeypatch) -> 
             assert blind_spot is not None
             assert blind_spot.resolved_faq_id == "faq_admin_restroom_001"
             assert blind_spot.category == "实用信息"
-            assert blind_spot.resolved_at is not None
+            assert blind_spot.resolved_at is None
             assert faq is not None
             assert json.loads(faq.aliases_json) == [
                 "景区卫生间位置",
@@ -229,7 +233,50 @@ def test_admin_lists_and_resolves_blind_spot_with_faq(tmp_path, monkeypatch) -> 
 
     resolved_response = client.get("/api/admin/blind-spots", params={"status": "resolved"})
     assert resolved_response.status_code == 200
-    assert [item["id"] for item in resolved_response.json()] == [primary_id]
+    assert resolved_response.json() == []
+
+    from datetime import UTC, datetime
+
+    async def log_answer():
+        from app.services.qa.answer_fast_paths import resolve_faq_path
+
+        engine, session = await open_test_session(str(db_path))
+        try:
+            matcher = FAQMatcher()
+            await matcher.load_from_db(session)
+            decision = resolve_faq_path(matcher.match("卫生间在哪里"), audience=None, persona="")
+            log = await ChatLogRepository(session).create(
+                session_id="real-local-visitor", raw_query="卫生间在哪里", normalized_query="卫生间在哪里",
+                answer=decision.answer, sources=decision.sources, hit_level=decision.hit_level, latency_ms=1,
+                answer_completion="complete", answer_started_at=datetime.now(UTC),
+            )
+            return log.id
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    path = f"/api/admin/blind-spots/{primary_id}/verify"
+    assert client.post(path).json()["result"] is None
+    log_id = asyncio.run(log_answer())
+    preview = client.post(path).json()
+    assert preview["result"] == "passed" and preview["blind_spot"]["status"] == "open"
+    confirm = {"log_id": log_id, "version": preview["blind_spot"]["verification_version"]}
+    assert client.post(path, json={**confirm, "version": "old"}).status_code == 409
+    confirmed = client.post(path, json=confirm).json()["blind_spot"]
+    assert confirmed["status"] == "resolved" and confirmed["verification_log_id"] == log_id
+    assert confirmed["resolved_at"].endswith("Z")
+    assert client.post(path, json=confirm).json()["blind_spot"] == confirmed
+    assert client.post(f"/api/admin/blind-spots/{primary_id}/resolve-with-faq", json=payload).json()["blind_spot"] == confirmed
+    other = list_response.json()[1]
+    shared = client.post(f"/api/admin/blind-spots/{other['id']}/resolve-with-faq", json={
+        **payload, "answer": "已调整位置，请看现场新标识。", "aliases": [other["normalized_query"]],
+    }).json()["blind_spot"]
+    reset = client.get("/api/admin/blind-spots", params={"spot_id": primary_id}).json()[0]
+    assert reset["status"] == "open" and reset["verification_log_id"] is None
+    assert reset["verification_version"] == shared["verification_version"] != confirmed["verification_version"]
+    assert client.post(path, json=confirm).status_code == 409
+    client.headers.pop("Authorization")
+    assert client.post(path).status_code == 401
 
 
 def test_resolve_with_faq_updates_existing_faq_and_validates_input(tmp_path, monkeypatch) -> None:
@@ -308,6 +355,125 @@ def test_resolve_with_faq_updates_existing_faq_and_validates_input(tmp_path, mon
         },
     )
     assert missing_response.status_code == 404
+
+
+def test_concurrent_faq_publish_and_confirmation_are_idempotent(tmp_path):
+    from datetime import UTC, datetime
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from app.models.knowledge_workspace import KnowledgeState
+    from app.repositories.faq import FAQRepository
+    from app.schemas.blind_spot import ConfirmBlindSpotVerification, ResolveBlindSpotWithFAQRequest
+    from app.services.qa.blind_spot_resolution import BlindSpotResolutionService
+    from app.services.qa.blind_spot_verification import BlindSpotVerificationService
+    from app.services.qa.answer_fast_paths import resolve_faq_path
+    from app.services.operations import as_utc
+
+    async def scenario():
+        engine, session = await open_test_session(str(tmp_path / "concurrent.sqlite"))
+        async with session:
+            try:
+                query = "合成并发复验问题"
+                spot = await BlindSpotTracker(KnowledgeBlindSpotRepository(session)).record(raw_query=query, normalized_query=query)
+                spot_id = spot.id
+                make_session = async_sessionmaker(engine, expire_on_commit=False)
+                payload = ResolveBlindSpotWithFAQRequest(faq_id="concurrent-faq", category="测试", aliases=[query], answer="固定答案", sources=["合成来源"])
+
+                async def publish():
+                    async with make_session() as writer:
+                        entry = await BlindSpotResolutionService(KnowledgeBlindSpotRepository(writer), FAQRepository(writer)).resolve_with_faq(spot_id, payload)
+                        return entry.verification_version, entry.verification_after
+
+                first, second = await asyncio.gather(publish(), publish())
+                assert first == second
+                assert (await session.get(KnowledgeState, 1)).epoch == 2
+                matcher = FAQMatcher()
+                await matcher.load_from_db(session)
+                faq = resolve_faq_path(matcher.match(query), audience=None, persona="")
+                log = await ChatLogRepository(session).create(
+                    session_id="visitor-concurrency", raw_query=query, normalized_query=query, answer=faq.answer,
+                    sources=faq.sources, hit_level=faq.hit_level, latency_ms=1, answer_completion="complete",
+                    answer_started_at=datetime.now(UTC),
+                )
+                confirmation = ConfirmBlindSpotVerification(log_id=log.id, version=first[0])
+
+                async def confirm():
+                    async with make_session() as writer:
+                        item, *_ = await BlindSpotVerificationService(writer).recheck(spot_id, confirmation=confirmation)
+                        return item.status, as_utc(item.resolved_at)
+
+                first, second = await asyncio.gather(confirm(), confirm())
+                assert first == second and first[0] == "resolved" and first[1] is not None
+            finally:
+                await engine.dispose()
+
+    asyncio.run(scenario())
+
+
+def test_document_verification_rejects_uncited_candidates_cache_fallback_and_old_revision(tmp_path):
+    from datetime import UTC, datetime, timedelta
+    from app.models.knowledge_chunk import KnowledgeChunk
+    from app.schemas.knowledge import KnowledgeCreate
+    from app.services.knowledge.publication import KnowledgePublicationService
+    from app.services.knowledge.workspace import KnowledgeWorkspaceService
+    from app.services.qa.blind_spot_verification import BlindSpotVerificationService
+    from app.tests.test_knowledge_publication import FakeEmbedder, FakeVectorStore
+    from app.models.knowledge_workspace import KnowledgeState
+
+    async def scenario():
+        engine, session = await open_test_session(str(tmp_path / "document.sqlite"))
+        try:
+            query = "合成文档复验问题"
+            spot = await BlindSpotTracker(KnowledgeBlindSpotRepository(session)).record(raw_query=query, normalized_query=query)
+            spot_id = spot.id
+            session.add(KnowledgeState(id=1, epoch=1))
+            await session.commit()
+            entry, draft = await KnowledgeWorkspaceService(session).save_draft(None, KnowledgeCreate(
+                title=query, content="本地合成写明 19:30 开门。", source="合成公告", aliases=[query],
+            ))
+            spot.resolution_type = "document"
+            spot.resolved_knowledge_id = entry.id
+            await session.commit()
+            publish = KnowledgePublicationService(session, FakeEmbedder(), FakeVectorStore())
+            job = await publish.create_publication([{"entry_id": entry.id, "revision_id": draft.id,
+                "expected_version": entry.lock_version}], idempotency_key="document-verification")
+            entry_id, draft_id = entry.id, draft.id
+            await publish.run_publication(job.id)
+            chunk = await session.scalar(select(KnowledgeChunk).where(KnowledgeChunk.revision_id == draft_id))
+            assert chunk is not None
+            good = {"evidence_id": "证据1", "entry_id": entry_id, "revision_id": draft_id,
+                    "chunk_id": chunk.chunk_id, "source": chunk.source}
+            check = BlindSpotVerificationService(session)
+
+            async def answer(text, *, sources=None, hit="rag", completion="complete", provider="test", **overrides):
+                fields = dict(session_id="local-browser-visitor", raw_query=query, normalized_query=query,
+                              answer=text, sources=[good] if sources is None else sources, hit_level=hit,
+                              latency_ms=1, answer_completion=completion, answer_provider=provider,
+                              answer_started_at=datetime.now(UTC))
+                return await ChatLogRepository(session).create(**(fields | overrides))
+
+            for text, kwargs, expected in (
+                ("无证据标记", {}, "missing_evidence"),
+                ("用了不同出处[证据2]", {}, "missing_evidence"),
+                ("引用对象不存在[证据1]", {"sources": [good | {"chunk_id": "unknown"}]}, "missing_evidence"),
+                ("引用旧版[证据1]", {"sources": [good | {"revision_id": "old"}]}, "missing_evidence"),
+                ("服务失败[证据1]", {"hit": "rag_llm_fallback"}, "answer_failed"),
+                ("回答中断[证据1]", {"completion": "incomplete"}, "incomplete"),
+            ):
+                log = await answer(text, **kwargs)
+                current, chosen, result, origins = await check.recheck(spot_id)
+                assert (current.status, chosen.id, result, origins) == ("open", log.id, expected, [])
+
+            log = await answer("19:30 开门[证据1]")
+            await answer("缓存不是复验[证据1]", hit="cache")
+            await answer("演示历史数据[证据1]", session_id="ops-demo:history")
+            await answer("发布前已开始[证据1]", answer_started_at=datetime.now(UTC) - timedelta(days=1))
+            current, chosen, result, origins = await check.recheck(spot_id)
+            assert (current.status, chosen.id, result, origins) == ("open", log.id, "passed", ["合成公告"])
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
 
 
 def test_synthetic_visitor_to_blind_spot_faq_and_knowledge_publication_lifecycle(tmp_path):

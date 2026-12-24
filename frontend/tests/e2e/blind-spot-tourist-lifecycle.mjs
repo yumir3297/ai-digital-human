@@ -1,5 +1,8 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import { mkdir, realpath } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 function localOrigin(value) {
   const url = new URL(value);
@@ -14,18 +17,34 @@ assert.notEqual(adminUrl, touristUrl);
 const password = process.env.DEMO_ADMIN_PASSWORD;
 assert.ok(process.env.DEMO_SYNTHETIC_CONFIRM === '1' && password, 'Use a fresh isolated demo and supply its temporary password.');
 
+let captureDir;
+if (process.env.DEMO_KNOWLEDGE_CAPTURE_DIR) {
+  const requested = process.env.DEMO_KNOWLEDGE_CAPTURE_DIR;
+  const repository = await realpath(fileURLToPath(new URL('../../../', import.meta.url)));
+  const parent = await realpath(dirname(requested));
+  const location = relative(repository, parent);
+  assert.ok(isAbsolute(requested) && (location.startsWith('../') || location === '..'), 'Provide a new external screenshot directory with an existing parent.');
+  await mkdir(requested, { mode: 0o700 });
+  captureDir = requested;
+}
+
 const query = '佛光广场夜间灯会何时开始？';
 const faqQuery = '演示夜游纸票在哪里领取？';
 const source = '本机合成活动公告（仅用于复验）';
 const faqSource = '本机合成咨询台手册（仅用于复验）';
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH } : {}) });
-const context = await browser.newContext({ serviceWorkers: 'block' });
+const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
 const admin = await context.newPage();
 admin.setDefaultTimeout(12_000);
 const request = async (path, options = {}) => {
   const result = await admin.request.fetch(`${adminUrl}${path}`, { ...options, maxRedirects: 0 });
   assert.ok(result.ok(), `${path}: HTTP ${result.status()}`);
   return result.json();
+};
+const capture = async (name) => {
+  if (!captureDir) return;
+  assert.ok(!new URL(admin.url()).pathname.endsWith('/login'));
+  await admin.screenshot({ path: join(captureDir, `${name}.png`), animations: 'disabled' });
 };
 
 await context.route('**/*', (route) => {
@@ -98,6 +117,30 @@ try {
   assert.deepEqual([health.status, health.demo_mode], ['ok', true]);
   const detail = result => request(`/api/insights/operations/questions/${result.chat_log_id}`, { headers });
   const entries = () => request('/api/knowledge/', { headers });
+  const spotState = async id => (await request(`/api/admin/blind-spots?spot_id=${id}`, { headers }))[0];
+  const recheck = async (id, expected, { answer, source: expectedSource, screenshot } = {}) => {
+    const local = await context.newPage();
+    try {
+      await local.goto(`${adminUrl}/admin/blind-spots?spotId=${id}`);
+      await local.getByRole('button', { name: '核对游客复问', exact: true }).click();
+      const dialog = local.getByRole('dialog', { name: '游客复验结果' });
+      await dialog.getByText(expected, { exact: false }).waitFor();
+      if (answer) await dialog.getByText(answer, { exact: false }).waitFor();
+      if (expectedSource) await dialog.getByRole('list', { name: '回答实际采用的当前出处' }).getByText(expectedSource).waitFor();
+      const confirm = dialog.getByRole('button', { name: '确认回答准确并通过复验' });
+      if (expectedSource) {
+        assert.equal((await spotState(id)).status, 'open');
+        await confirm.click();
+        await dialog.getByText('复验通过：已确认游客回答及当前出处。').waitFor();
+      } else {
+        assert.equal(await confirm.count(), 0);
+      }
+      if (screenshot && captureDir) await local.screenshot({ path: join(captureDir, `${screenshot}.png`), animations: 'disabled' });
+      return spotState(id);
+    } finally {
+      await local.close();
+    }
+  };
   const initial = await ask(query, { feedback: true });
   const first = await detail(initial);
   assert.equal(first.hit_level, 'rag_insufficient');
@@ -149,10 +192,13 @@ try {
   }
   assert.equal((await ask(query)).hit_level, 'rag_insufficient');
   const v1 = await publishDraft(await readEntry());
+  assert.equal((await spotState(first.blind_spot_id)).verification_version, v1);
+  await recheck(first.blind_spot_id, '尚无发布后的非缓存游客复问', { screenshot: '01-before-replay' });
   const published = await ask(query, { citation: source });
   assert.ok(!published.hit_level.startsWith('faq_'));
   assert.match(published.text, /19:30/);
   assert.ok((await detail(published)).sources.some(item => item.revision_id === v1));
+  assert.equal((await recheck(first.blind_spot_id, '出处核验通过', { answer: '19:30', source, screenshot: '02-document-pass' })).verification_log_id, published.chat_log_id);
 
   await knowledgeRow().getByRole('button', { name: '编辑', exact: true }).click();
   await submitDraft('演练资料：佛光广场夜间灯会改在20:00开始。活动为虚构。');
@@ -161,16 +207,25 @@ try {
   assert.doesNotMatch(stillV1.text, /20:00/);
   const v2 = await publishDraft(await readEntry());
   assert.notEqual(v2, v1);
+  const reset = await spotState(first.blind_spot_id);
+  assert.deepEqual([reset.verification_version, reset.verification_log_id, reset.status], [v2, null, 'open']);
+  await recheck(first.blind_spot_id, '尚无发布后的非缓存游客复问', { screenshot: '03-version-reset' });
   const replacement = await ask(query, { citation: source });
   assert.match(replacement.text, /20:00/);
   assert.ok((await detail(replacement)).sources.some(item => item.revision_id === v2));
+  assert.equal((await recheck(first.blind_spot_id, '出处核验通过', { answer: '20:00', source, screenshot: '04-replacement-pass' })).verification_log_id, replacement.chat_log_id);
   await knowledgeRow().getByRole('button', { name: '下架', exact: true }).click();
   await confirmBox('确认下架');
   await knowledgeRow().getByText('已下架', { exact: true }).waitFor();
   assert.equal((await ask(query)).hit_level, 'rag_insufficient');
+  const withdrawn = await spotState(first.blind_spot_id);
+  assert.deepEqual([withdrawn.verification_version, withdrawn.verification_log_id, withdrawn.status], [null, null, 'open']);
   assert.ok((await detail(published)).sources.some(item => item.revision_id === v1));
   await admin.getByRole('button', { name: '返回来源' }).click();
   await admin.waitForURL(url => url.pathname === '/admin/analytics' && url.searchParams.get('range') === 'today' && url.searchParams.get('logId') === String(initial.chat_log_id));
+  await admin.goto(`${adminUrl}/admin/blind-spots?spotId=${first.blind_spot_id}`);
+  await admin.getByText('未发布或已撤回', { exact: true }).waitFor();
+  await capture('05-withdrawal');
 
   const missingFaq = await ask(faqQuery);
   assert.equal(missingFaq.hit_level, 'rag_insufficient');
@@ -185,10 +240,11 @@ try {
   await sourceInput.press('Enter');
   await faqDialog.getByRole('button', { name: '核对后保存 FAQ' }).click();
   await faqDialog.waitFor({ state: 'hidden' });
-  await admin.getByRole('tab', { name: '已补录', selected: true }).waitFor();
+  await admin.getByText('已发布 · 待复验', { exact: true }).waitFor();
   const faq = await ask(faqQuery, { citation: faqSource });
   assert.equal(faq.hit_level, 'faq_exact');
   assert.match(faq.text, /东侧服务台/);
+  assert.equal((await recheck(faqSpot, '出处核验通过', { answer: '东侧服务台', source: faqSource, screenshot: '06-faq-pass' })).verification_log_id, faq.chat_log_id);
   const research = await request('/api/evolution/overview', { headers });
   assert.equal(research.sample_count, 0);
   console.log(`PASS: browser blind spot ${first.blind_spot_id} → review → ${v1} → ${v2} → withdrawal; FAQ ${faqSpot}; feedback excluded from research.`);

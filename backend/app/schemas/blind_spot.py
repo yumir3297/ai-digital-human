@@ -29,6 +29,14 @@ class BlindSpotVerificationResponse(BaseModel):
     blind_spot: BlindSpotRead
     answer: str | None = None
     hit_level: str | None = None
+    log_id: int | None = None
+    result: str | None = None
+    cited_sources: list[str] = Field(default_factory=list)
+
+
+class ConfirmBlindSpotVerification(BaseModel):
+    log_id: int = Field(ge=1)
+    version: str = Field(min_length=1, max_length=64)
 
 
 class ResolveBlindSpotWithFAQRequest(BaseModel):

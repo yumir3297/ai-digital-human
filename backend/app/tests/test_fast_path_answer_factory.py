@@ -81,6 +81,7 @@ def test_factory_binds_personalized_answer_persistence_and_terminal_metadata():
             "latency_ms": 7,
             "request": request,
             "active_subject": "灵山大佛",
+            "answer_completion": "complete",
         })]
 
     asyncio.run(scenario())

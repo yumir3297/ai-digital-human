@@ -122,10 +122,17 @@
       </template>
     </el-dialog>
     <el-dialog v-model="verificationVisible" title="游客复验结果" width="min(620px, 94vw)">
-      <p v-if="verification">{{ verificationMessage(verification.blind_spot.verification_result) }}</p>
+      <p v-if="verification">{{ verificationMessage(verification) }}</p>
       <template v-if="verification?.answer">
-        <p>问答 #{{ verification.blind_spot.verification_log_id }} · {{ verification.hit_level }}</p>
+        <p>问答 #{{ verification.log_id }} · {{ verification.hit_level }}</p>
         <p class="verification-answer">{{ verification.answer }}</p>
+        <ul v-if="verification.cited_sources.length" aria-label="回答实际采用的当前出处">
+          <li v-for="source in verification.cited_sources" :key="source">{{ source }}</li>
+        </ul>
+      </template>
+      <template #footer>
+        <el-button @click="verificationVisible = false">关闭</el-button>
+        <el-button v-if="canConfirmVerification" type="primary" :loading="verifying" @click="confirmVerification">确认回答准确并通过复验</el-button>
       </template>
     </el-dialog>
     </div>
@@ -150,6 +157,9 @@ const error = ref("");
 const spots = ref([]);
 const verification = ref(null);
 const verificationVisible = ref(false);
+const verifying = ref(false);
+const canConfirmVerification = computed(() => verification.value?.result === "passed"
+  && verification.value.blind_spot.verification_log_id !== verification.value.log_id);
 let verificationGeneration = 0;
 
 const currentPage = ref(1);
@@ -252,9 +262,11 @@ function openResolveDialog(spot) {
   dialogVisible.value = true;
 }
 
-function verificationMessage(result) {
+function verificationMessage({ result, log_id, blind_spot }) {
+  if (result === "passed") return blind_spot.verification_log_id === log_id
+    ? "复验通过：已确认游客回答及当前出处。"
+    : "出处核验通过。请阅读实际回答，确认准确后完成复验。";
   const messages = {
-    passed: "复验通过：游客回答使用了当前补录内容的出处。请核对实际回答。",
     incomplete: "复验未通过：游客回答未完整结束。",
     answer_failed: "复验未通过：游客回答没有走可核验的知识回答路径。",
     missing_evidence: "复验未通过：回答没有采用当前补录内容的出处。",
@@ -270,12 +282,32 @@ async function runVerification(spot) {
     if (generation !== verificationGeneration) return;
     verification.value = result;
     verificationVisible.value = true;
-    if (result.blind_spot.status === "resolved" && activeTab.value === "open") activeTab.value = "resolved";
-    else await loadSpots();
+    await loadSpots();
   } catch (e) {
     if (generation !== verificationGeneration) return;
     ElMessage.warning(e?.response?.data?.message || e.message);
     await loadSpots();
+  }
+}
+
+async function confirmVerification() {
+  if (!canConfirmVerification.value || verifying.value) return;
+  const { blind_spot, log_id } = verification.value;
+  const generation = ++verificationGeneration;
+  verifying.value = true;
+  try {
+    const result = await verifyBlindSpot(blind_spot.id, { log_id, version: blind_spot.verification_version });
+    if (generation !== verificationGeneration) return;
+    verification.value = result;
+    if (activeTab.value !== "resolved") activeTab.value = "resolved";
+    else await loadSpots();
+  } catch (e) {
+    if (generation !== verificationGeneration) return;
+    ElMessage.warning(e?.response?.data?.message || e.message);
+    verificationVisible.value = false;
+    await loadSpots();
+  } finally {
+    verifying.value = false;
   }
 }
 

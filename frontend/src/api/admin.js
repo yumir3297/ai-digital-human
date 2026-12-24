@@ -22,8 +22,8 @@ export async function resolveBlindSpotWithFAQ(id, payload) {
   return data;
 }
 
-export async function verifyBlindSpot(id) {
-  const { data } = await http.post(`/admin/blind-spots/${id}/verify`);
+export async function verifyBlindSpot(id, confirmation) {
+  const { data } = await http.post(`/admin/blind-spots/${id}/verify`, confirmation);
   return data;
 }
 

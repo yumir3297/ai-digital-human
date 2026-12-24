@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -37,16 +37,22 @@ class BlindSpotResolutionService:
         if blind_spot is None:
             raise NotFoundError("Knowledge blind spot not found.")
 
+        current = await self.faq_repository.get(payload.faq_id)
+        linked_samples = await self.session.scalars(select(KnowledgeBlindSpot.raw_query_samples_json).where(
+            KnowledgeBlindSpot.resolution_type == "faq",
+            KnowledgeBlindSpot.resolved_faq_id == payload.faq_id,
+            KnowledgeBlindSpot.id != blind_spot.id,
+        ).order_by(KnowledgeBlindSpot.id))
         aliases = self._merge_aliases(
             payload.aliases,
             self.blind_spot_repository.load_samples(blind_spot.raw_query_samples_json),
+            *(self.blind_spot_repository.load_samples(samples) for samples in linked_samples),
         )
+        current_version = (faq_version(current.category, json.loads(current.aliases_json), current.answer,
+                                       json.loads(current.sources_json)) if current is not None else None)
         version = faq_version(payload.category, aliases, payload.answer, payload.sources)
-        current = await self.faq_repository.get(payload.faq_id)
         if (blind_spot.resolution_type == "faq" and blind_spot.resolved_faq_id == payload.faq_id
-                and blind_spot.verification_version == version and current is not None
-                and faq_version(current.category, json.loads(current.aliases_json), current.answer,
-                                json.loads(current.sources_json)) == version):
+                and blind_spot.verification_version == version == current_version):
             await self.session.commit()
             return blind_spot
         await self.faq_repository.upsert(
@@ -62,6 +68,17 @@ class BlindSpotResolutionService:
             category=payload.category,
             version=version,
         )
+        # Different questions may share one FAQ; a content change retires the
+        # previous answer for every question bound to that ID.
+        if current_version != version:
+            await self.session.execute(update(KnowledgeBlindSpot).where(
+                KnowledgeBlindSpot.id != blind_spot.id,
+                KnowledgeBlindSpot.resolution_type == "faq",
+                KnowledgeBlindSpot.resolved_faq_id == payload.faq_id,
+            ).values(
+                status="open", category=payload.category, resolved_at=None, verification_version=version,
+                verification_after=blind_spot.verification_after, verification_result=None, verification_log_id=None,
+            ))
         await self.session.execute(
             update(KnowledgeState).where(KnowledgeState.id == 1).values(epoch=KnowledgeState.epoch + 1)
         )

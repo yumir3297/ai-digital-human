@@ -17,9 +17,11 @@ def upgrade() -> None:
     op.create_index("ix_knowledge_blind_spots_resolved_knowledge_id", "knowledge_blind_spots", ["resolved_knowledge_id"])
     op.add_column("chat_logs", sa.Column("answer_completion", sa.String(20)))
     op.add_column("chat_logs", sa.Column("answer_provider", sa.String(32)))
+    op.add_column("chat_logs", sa.Column("answer_started_at", sa.DateTime(timezone=True)))
 
 
 def downgrade() -> None:
+    op.drop_column("chat_logs", "answer_started_at")
     op.drop_column("chat_logs", "answer_provider")
     op.drop_column("chat_logs", "answer_completion")
     op.drop_index("ix_knowledge_blind_spots_resolved_knowledge_id", table_name="knowledge_blind_spots")

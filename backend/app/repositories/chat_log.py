@@ -35,6 +35,7 @@ class ChatLogRepository:
         speech_metadata: dict | None = None,
         answer_completion: str | None = None,
         answer_provider: str | None = None,
+        answer_started_at: datetime | None = None,
     ) -> ChatLog:
         log = ChatLog(
             session_id=session_id,
@@ -46,6 +47,7 @@ class ChatLogRepository:
             created_at=datetime.now(UTC),
             answer_completion=answer_completion,
             answer_provider=answer_provider,
+            answer_started_at=answer_started_at,
             latency_ms=latency_ms,
             input_mode=input_mode,
             text_emotion=text_emotion,

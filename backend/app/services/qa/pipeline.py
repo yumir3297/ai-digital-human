@@ -4,6 +4,7 @@ import json
 import logging
 from contextvars import ContextVar, Token
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from time import perf_counter
 from typing import TYPE_CHECKING
 
@@ -84,6 +85,7 @@ class _PipelineRequestState:
     active_text_emotion: EmotionSignal | None = None
     active_audio_emotion: EmotionSignal | None = None
     memory_prompt: str | None = None
+    answer_started_at: datetime | None = None
 
 class QAPipeline:
     def __init__(
@@ -298,6 +300,7 @@ class QAPipeline:
 
     async def _stream_chat(self, request: ChatRequest):
         start = perf_counter()
+        self._current_request_state().answer_started_at = datetime.now(UTC)
         self._active_guide_loop_data.set(None)
         self._active_retrieval_runtime.set({})
         request_epoch = await self.visibility_service.read_epoch() if self.visibility_service is not None else None
@@ -577,6 +580,12 @@ class QAPipeline:
             return
         documents = evidence_outcome.documents
         sources = evidence_outcome.sources
+        if faq_documents is None:
+            # The prompt builder may send fewer documents than retrieval found.
+            # Persist only the candidate numbers that could occur in the prompt.
+            max_documents = getattr(getattr(self.llm_service, "prompt_builder", None), "max_documents", None)
+            if isinstance(max_documents, int):
+                sources = sources[:max_documents]
         reranker = getattr(self.rag_service, "reranker", None)
         self._active_retrieval_runtime.set({
             "path": getattr(self.rag_service, "last_mode", "repository"),
@@ -671,6 +680,7 @@ class QAPipeline:
             response_policy=state.active_response_policy,
             answer_completion=answer_completion,
             answer_provider=self.llm_provider_name,
+            answer_started_at=state.answer_started_at,
         )
         if self.evolution_recorder is not None:
             try:

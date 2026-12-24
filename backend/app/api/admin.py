@@ -45,6 +45,7 @@ from app.schemas.blind_spot import (
     BlindSpotRead,
     BlindSpotResolutionResponse,
     BlindSpotVerificationResponse,
+    ConfirmBlindSpotVerification,
     ResolveBlindSpotWithFAQRequest,
 )
 from app.services.data_import.importer import ProcessedDataImporter
@@ -209,13 +210,17 @@ async def resolve_blind_spot_with_faq(
 @router.post("/blind-spots/{blind_spot_id}/verify", response_model=BlindSpotVerificationResponse)
 async def verify_blind_spot(
     blind_spot_id: int,
+    payload: ConfirmBlindSpotVerification | None = None,
     session: AsyncSession = Depends(get_db_session),
     settings: Settings = Depends(get_app_settings),
 ) -> BlindSpotVerificationResponse:
-    spot, log = await BlindSpotVerificationService(session).recheck(blind_spot_id, demo=settings.admin_demo_mode)
+    spot, log, result, cited_sources = await BlindSpotVerificationService(session).recheck(
+        blind_spot_id, demo=settings.admin_demo_mode, confirmation=payload,
+    )
     return BlindSpotVerificationResponse(
         blind_spot=_to_blind_spot_read(spot), answer=log.answer if log else None,
         hit_level=log.hit_level if log else None,
+        log_id=log.id if log else None, result=result, cited_sources=cited_sources,
     )
 
 

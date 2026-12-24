@@ -31,4 +31,5 @@ class ChatLog(Base):
     speech_metadata: Mapped[str | None] = mapped_column(Text, nullable=True)
     answer_completion: Mapped[str | None] = mapped_column(String(20), nullable=True)
     answer_provider: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    answer_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
