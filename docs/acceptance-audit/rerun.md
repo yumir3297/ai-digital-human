@@ -80,6 +80,15 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=backend DATABASE_URL=sqlite+aiosqlite:///:m
 
 这组诊断**测试通过即证明当前缺口可重现，不是证据安全验收通过**；诊断内容及结构边界见 `backend/app/tests/evidence_gate_followup.md`。
 
+离线结构化支持关系探针（2026-12-25；非冻结合成资料、手写需求和声明槽位；**不接入生产**）：
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m pytest -p no:cacheprovider backend/app/tests/test_structured_support_probe.py -q
+```
+
+第五例刻意展示：只有逐字引句及版本绑定、没有独立事实审核时，虚构属性仍被接纳。通过该探针**不能**外推为问答安全改善；冻结 50 题不因这段离线代码改变。
+
 前端来源展示的合成 SSE 回归：在 `frontend/` 安装已有项目依赖后，运行 `node --test tests/chat-stream.test.mjs`（定向）或 `npm test`（前端全部单测）。测试涵盖来源先于成功、错误、未完成或游客停止到达的行为；不是浏览器页面截图或真实生成的事实支持审核。
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。

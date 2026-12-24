@@ -1,5 +1,11 @@
 # 证据支持门禁复核（未通过）
 
+## 2026-12-25 独立结构化支持关系可行性探针（离线，非生产）
+
+`eval/competition_rc/structured_support_probe.py` 用**人工事先提供**的主体 ID、属性、条件、发布 entry/revision ID 与逐字引句作精确匹配；`backend/app/tests/test_structured_support_probe.py` 的五组**新合成例**（不是冻结 27+9+14 输入）覆盖：周六开放有支持而雨天关闭无支持、周日/另一主体/另一属性/未指定条件不冒充周六、显式两主体比较必须两侧均有同属性声明、旧版或引句不存在时不得匹配、以及**伪造属性但引句真实时依然被误接纳**的负例。后者说明匹配程序不是事实审查：在真实使用中，“谁确认该属性与引句相符”不能由字段填充、字符串包含或模型自报替代。
+
+本探针**没有**将 fixture 金标或问题文本传入生产；所需声明及问句槽位是测试事前手写的前提，不是系统可自动得到的能力；没有持久化、审核权、撤回事务或自然语言解析。即使它在合成例里能筛掉部分不相关材料，也不能保障现有知识、FAQ 与 GuideLoop 全路径的可答覆盖，因此不接入 `StreamEvidenceRun`、不做没有生产改动的 50 题“优化后”重跑；上一节 **12/14 无答案题错误引用**仍是当前冻结负结果。要形成可上线支持门禁，先需独立核验并版本化真实声明与原文的蕴含关系，明确询问属性／适用条件的解析与双边比较规则，复核可答误拒后再考虑来源、生成输入共用的生产过滤。
+
 ## 非冻结题：已发布知识的事实支持结构诊断（2026-12-24）
 
 检查 `KnowledgeEntry`/`KnowledgeRevision`/`KnowledgeChunk`、`RevisionSubjectLink`、`RevisionEvidence`、`UnderstandingCard` 和 `RetrievedDocument`：已存的发布版本、主体关联、文档块及逐字引句只证明**发布身份、所属主体和引句出自原文**。`answerable_questions` 与 `topic_tags` 是理解阶段的自由文本标签，不带被人核验的“主体—属性—条件—证据片段”关系；普通人工草稿／冻结语料甚至不经过理解阶段。`KnowledgeUnderstandingService._validate` 只核实 `subject_entry_ids` 在主体表、`quote in block.content`；它不验证 `card.content` 是否受引句支持。`RevisionEvidence.quote` 也不构成每个声明的事实认证。检索输出只提供全文、分数、entry/revision/chunk ID，不提供属性或适用条件。
