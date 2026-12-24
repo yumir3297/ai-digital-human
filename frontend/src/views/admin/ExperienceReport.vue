@@ -1,15 +1,11 @@
 <template>
-  <section class="experience-layout">
-    <header class="experience-hero">
-      <div><h1>游客反馈</h1><p>按原问答发生日期归属评价。满意度只使用有效评价，覆盖率反映收到评价的问答比例。</p></div>
+  <section class="admin-report-page">
+    <header class="admin-page-header">
+      <div><h1>游客反馈</h1><p>看收到多少评价、游客不满意在哪里，再逐条复盘。</p></div>
     </header>
-    <OperationsInsights />
+    <OperationsInsights view="feedback" />
   </section>
 </template>
 <script setup>
 import OperationsInsights from "../../components/admin/OperationsInsights.vue";
 </script>
-<style scoped>
-.experience-layout { display: grid; gap: 14px; max-width: 1440px; margin: 0 auto; }
-.experience-hero h1, .experience-hero p { margin: 0; }
-</style>

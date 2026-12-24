@@ -1,7 +1,7 @@
 import http from "./adminHttp.js";
 
-export function fetchOperations(range = "week") {
-  return http.get("/insights/operations", { params: { range } }).then((r) => r.data);
+export function fetchOperations(range = "week", view) {
+  return http.get("/insights/operations", { params: view ? { range, view } : { range } }).then((r) => r.data);
 }
 
 export function fetchOperationQuestions(params = {}) {

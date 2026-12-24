@@ -25,6 +25,7 @@ try {
     ['总览', '/admin/dashboard'], ['知识管理', '/admin/knowledge'], ['知识盲区', '/admin/blind-spots'],
     ['数字人配置', '/admin/avatar'], ['页面与素材', '/admin/assets'],
     ['问答分析', '/admin/analytics'], ['游客反馈', '/admin/experience-report'],
+    ['检索研究预览', '/admin/evolution'],
   ];
   for (const width of [1440, 736, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -43,7 +44,7 @@ try {
         assert.equal(await page.getByText('暂无知识条目，可先导入资料或手动新增', { exact: true }).count(), 0);
       }
     }
-    console.log(`PASS: seven admin routes at ${width}px`);
+    console.log(`PASS: eight admin routes at ${width}px`);
   }
   assert.deepEqual(errors, [], 'browser page errors');
 } finally { await browser.close(); }

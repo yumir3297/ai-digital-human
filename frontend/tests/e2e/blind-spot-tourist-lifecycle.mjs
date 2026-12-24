@@ -112,6 +112,7 @@ try {
   await admin.waitForURL('**/admin/dashboard');
   await admin.getByText('独立演示环境', { exact: true }).waitFor();
   await admin.getByRole('button', { name: '今日', exact: true }).click();
+  await admin.getByRole('link', { name: '查看问答分析' }).click();
   await admin.getByRole('button', { name: new RegExp(query.replace('？', '')) }).first().waitFor();
   const row = admin.getByRole('button', { name: /佛光广场夜间灯会何时开始.*详情/ }).first();
   await row.click();
@@ -169,7 +170,7 @@ try {
   assert.equal((await ask(query)).hit_level, 'rag_insufficient');
   assert.ok((await detail(published)).sources.some(item => item.revision_id === v1));
   await admin.getByRole('button', { name: '返回来源' }).click();
-  await admin.waitForURL(url => url.pathname === '/admin/dashboard' && url.searchParams.get('range') === 'today' && url.searchParams.get('logId') === String(initial.chat_log_id));
+  await admin.waitForURL(url => url.pathname === '/admin/analytics' && url.searchParams.get('range') === 'today' && url.searchParams.get('logId') === String(initial.chat_log_id));
 
   const missingFaq = await ask(faqQuery);
   assert.equal(missingFaq.hit_level, 'rag_insufficient');

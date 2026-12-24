@@ -22,7 +22,7 @@
         </a>
       </footer>
     </aside>
-    <main class="admin-main" id="admin-main">
+    <main ref="main" class="admin-main" id="admin-main">
       <div v-if="!isLogin" class="operations-context" :data-status="environmentStatus">
         <strong>{{ environmentLabel }}</strong>
         <span v-if="environmentStatus === 'demo'">历史合成样本与本机实测分开标记；资料以景区正式公告为准。</span>
@@ -42,6 +42,7 @@ import { touristAppUrl } from "../../src/utils/appLinks.js";
 import { fetchOperationsHealth } from "../../src/api/adminInsights.js";
 
 const route = useRoute();
+const main = ref(null);
 const isLogin = computed(() => route.path === "/admin/login");
 const environmentStatus = ref("loading");
 const environmentLabel = computed(() => ({
@@ -70,6 +71,7 @@ async function loadEnvironment() {
 }
 
 watch(isLogin, loadEnvironment, { immediate: true });
+watch(() => route.path, () => { if (main.value) main.value.scrollTop = 0; });
 const adminLinkGroups = [
   { label: "工作台", items: [{ path: "/admin/dashboard", label: "总览", icon: DataLine }] },
   { label: "内容运营", items: [
