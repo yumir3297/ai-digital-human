@@ -34,3 +34,28 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' \
 `test_subject_scoped_evidence.py` 用隔离 SQLite 实际走 `RepositoryBackedRAGService → retrieve_evidence → QAPipeline.stream_chat`，用产品自带 `llm_provider=stub`（无外部模型）生成引用标记 `[证据1]`，核对 `sources` 里的 `entry_id/revision_id` 和最终 `text/done`。测试包含错景区、旧版关系和撤回资料，证明未越过主体/发布状态过滤；它**不是** 27 题真实生成测试。真实 provider 的生成结果与关键句支持率未测。当前 `pipeline._ensure_inline_citations` 明确不自动补 citation；`prompt_builder.py` 只提示模型标注，无逐句支持性审查。LLM 若无依据地引用、或者 6 道无答案题在噪声资料上编造结论，此修复不会阻止；不能把 `sources` 非空当作答案正确。
 
 定向验证：`pytest` 共 **89 passed**（上述新用例、已有知识关联、仓库检索、向量范围及 pipeline 测试），在拒绝网络出站的沙箱中执行。未测实地问法、真实供应商、浏览器或在线运行。涉及文档只在本分支的 `backend/app/tests/`，未修改公共评测或交付文档。
+
+## 新增四阶段验收：未达到无答案要求
+
+另在本分支运行 `backend/app/tests/subject_scope_acceptance.py`。冻结原 `retrieval-fixture.json` 的 27 题与**独立编制、先冻结再运行**的 9 题 `subject_scope_holdout.json`（4 可答、3 无答案、2 处所未定），同一次隔离发布 20 篇，实测真实 Chroma/BGE 检索与生产 `QAPipeline.stream_chat`，生成端使用内建 `llm_provider=stub`，没有外部供应商调用。使用上节相同沙箱环境，工作树根执行：
+
+```sh
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env -i HOME="$PRIVATE_HOME" TMPDIR="$PRIVATE_TMP" LC_ALL=C PATH=/usr/bin:/bin \
+  PYTHONPATH="$PWD:$PWD/backend" OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
+  TOKENIZERS_PARALLELISM=false "$PY" -B backend/app/tests/subject_scope_acceptance.py \
+  --model-dir "$MODEL" > "$OUT/qa-acceptance.json" 2> "$OUT/qa-acceptance.stderr.txt"
+```
+
+原始 36 题逐条检索 ID、SSE sources ID、最终文本、引用序号、事件和判定保存在私有临时目录 `rag-qa-acceptance-final.json`，**未提交含流水线答案的原始文件**。指标把“是否覆盖金标文档”“sources 是否与请求事实相符”“最终引用是否抑制/只引用金标”“主体不明是否澄清”分别计数；假设独立标注在本合成数据上成立，但**不把金标命中等同于逐句事实蕴含或真实模型质量**。所有 36 题均达到 `done`，脚本退出 0 只说明执行完整，不表示验收通过。
+
+| 阶段 | 历史 27 题 | 独立 9 题 | 验收判断 |
+| --- | ---: | ---: | --- |
+| 1. 可答题检索覆盖全部金标 | 19/19（另两题标为歧义） | 4/4 | 此合成集通过 |
+| 2. 可答题 SSE sources 覆盖全部金标 | 19/19 | 4/4 | 此合成集通过，但额外无关 sources 仍存在 |
+| 2. 无答案题 SSE sources 抑制 | **0/6** | **0/3** | **不通过** |
+| 3. 无答案题最终引用标记抑制 | **0/6** | **0/3** | **不通过；要求 6/6 未满足** |
+| 3. 可答/歧义题只引用金标（无引用不记成功） | **0/21** | **0/6** | **不通过**；stub 直接逐条展示检索资料 |
+| 4. 歧义题主动澄清且无来源/引用 | **0/2** | **0/2** | **不通过** |
+
+旧六题 `n01–n06` 与新三题 `h05–h07` 最终均有 5 个 `[证据N]` 标记和 5 个 SSE sources，且它们的金标为空。产品的 stub 降级明确逐条展示检索资料，并不能据此声称已经回答了不受支持的事实；但实际**没有做到最终引用抑制**。同名地点歧义 `o04/o05/h08/h09` 也没有澄清。生产模型未离线运行，无法推断它会正确拒答或澄清。应将“无答案 6/6 最终引用抑制、歧义澄清、引用文本支持审查”保留为**未完成的独立门禁**，不能以先前检索改善或本次脚本退出 0 宣告问答验收完成。此次补充只增加离线验收脚本、独立合成题和计分单测，不修改生成策略以伪造通过。

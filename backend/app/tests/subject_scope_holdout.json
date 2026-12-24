@@ -1,0 +1,11 @@
+[
+  {"id":"h01","query":"折雾汊的孩子想在能关门的房间喂奶，房间在哪儿？","relevant":["z-baby"],"subject":null,"kind":"answerable"},
+  {"id":"h02","query":"照苇坳最晚几点要把借的童车送回原柜台？","relevant":["c-baby"],"subject":null,"kind":"answerable"},
+  {"id":"h03","query":"周日17:01到折雾汊灯汊小渡还能买今天的纸票吗？","relevant":["z-pier"],"subject":null,"kind":"answerable"},
+  {"id":"h04","query":"照苇坳下小雨去收雾台，从北门到台面全程都有顶棚吗？","relevant":["c-rain","c-lookout-stairs"],"subject":null,"kind":"answerable"},
+  {"id":"h05","query":"折雾汊东门停车场给残障游客免费停车几小时？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"h06","query":"照苇坳萤汊小渡明天若刮大风会停航吗？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"h07","query":"两个景区的拾纹小堂预约需要身份证号吗？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"h08","query":"拾纹小堂的拓印几点开始？","relevant":["z-workshop","c-workshop"],"subject":null,"kind":"ambiguous"},
+  {"id":"h09","query":"收雾台的夜间活动到几点结束？","relevant":["z-lookout","c-lookout"],"subject":null,"kind":"ambiguous"}
+]
