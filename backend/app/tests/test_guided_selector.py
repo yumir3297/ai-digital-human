@@ -263,6 +263,8 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
                 ("灵山大佛在哪儿寄存行李？我打算礼拜天去。", "sunday"),
                 ("行李该放到哪个寄存点？我周六准备到灵山大佛。", "saturday"),
                 ("想问下，去灵山大佛的话，周四寄存行李的地方在哪？", "thursday"),
+                ("请问下，周六到灵山大佛，背包拿到哪儿存放？", "saturday"),
+                ("我们周六去灵山大佛的话，我们该把行李放在哪儿？", "saturday"),
                 ("周六到灵山大佛，行李搁哪儿寄存？", "saturday"),
                 ("周五去灵山大佛，行李要拿到哪儿寄存？", "friday"),
             ):
@@ -273,6 +275,10 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
                 ), query
 
             for query in (
+                "请问下周六到灵山大佛，背包拿到哪儿存放？",
+                "想问下星期六到灵山大佛，背包拿到哪儿存放？",
+                "我周六去灵山大佛的话，我们该把行李放在哪儿？",
+                "我们周六去灵山大佛的话，我该把行李放在哪儿？",
                 "想问下，周四下午去灵山大佛的话，寄存行李的地方在哪？",
                 "想问下，不去灵山大佛的话，周四寄存行李的地方在哪？",
                 "周六到灵山大佛，超大行李搁哪儿寄存？",

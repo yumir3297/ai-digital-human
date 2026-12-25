@@ -28,7 +28,7 @@ _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
 )))
 _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
-_ASK_INTRO = re.compile(r"^(?:请问(?:一下|下)?|想问(?:一下|下)?)[，,]?")
+_ASK_INTRO = re.compile(r"^(?:请问|想问)(?:一下|下(?=[，,]))?[，,]?")
 _FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
 _MODAL = r"(?:可以|能|要|该|应该|得)"
 _LOCATION_QUESTION = rf"(?:在|设在|位于)?{_PLACE}"
@@ -59,7 +59,7 @@ _LOCKER_CONTEXT = re.compile(
     rf"^(?:我|我们)?(?:◇|(?:{_VISIT}|(?:想|要|打算|准备)?在)?◆(?:这边|那边|这里|那里|的)?)+"
 )
 _VISIT_TARGET = re.compile(rf"{_VISIT}◆")
-_VISIT_CONDITION = re.compile(rf"(?:我|我们)?◇?{_VISIT}◆◇?的话")
+_VISIT_CONDITION = re.compile(rf"(?P<visitor>我们|我)?◇?{_VISIT}◆◇?的话")
 _STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
 _DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
 _TRAILING_VISIT = re.compile(
@@ -67,6 +67,11 @@ _TRAILING_VISIT = re.compile(
     r"(?:(?:想|要|打算|准备)◇|◇(?:想|要|打算|准备)?)(?:去|(?:去|到)(?:的是)?(?P<destination>◆))[。！!]?"
 )
 _REQUEST_PARTY = re.compile(r"我们|我")
+
+
+def _has_conflicting_party(request: str, visitor: str | None) -> bool:
+    party = _REQUEST_PARTY.match(request)
+    return bool(party and visitor and party[0] != visitor)
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
 _WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
@@ -146,9 +151,7 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
             if not request.startswith("◆"):
                 return None
             request = request.removeprefix("◆")
-        party = _REQUEST_PARTY.match(request)
-        visitor = trailing_visit["visitor"]
-        if party and visitor and party[0] != visitor:
+        if _has_conflicting_party(request, trailing_visit["visitor"]):
             return None
         if _LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request):
             return day
@@ -157,8 +160,11 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     marked = re.sub(r"[啊呀呢]?[？?。！!]$", "", marked)
     clauses = re.split(r"[，,。；;\r\n]+", marked)
     topic = None
+    conditional_visitor = None
     for clause in clauses[:-1]:
-        if _VISIT_CONDITION.fullmatch(clause):
+        visit = _VISIT_CONDITION.fullmatch(clause)
+        if visit:
+            conditional_visitor = visit["visitor"]
             topic = None
             continue
         context = _LOCKER_CONTEXT.match(clause)
@@ -183,6 +189,9 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     last_clause = clauses[-1]
     context = _LOCKER_CONTEXT.match(last_clause)
     request = re.sub(r"^那天(?:的)?", "", last_clause[context.end():] if context else last_clause)
+    if (_has_conflicting_party(last_clause, conditional_visitor)
+            or _has_conflicting_party(request, conditional_visitor)):
+        return None
     if context and _VISIT_TARGET.search(context[0]):
         topic = None
     if (_LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request)
