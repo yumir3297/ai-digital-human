@@ -177,6 +177,37 @@ def test_reviewed_locker_clause_requires_scope_and_an_unambiguous_title() -> Non
     asyncio.run(scenario())
 
 
+def test_reviewed_locker_context_keeps_every_additional_condition() -> None:
+    async def scenario():
+        engine, session, ordinary = await build_resolver()
+        reviewed = GuidedSelectionResolver(
+            ordinary.knowledge_repository, ordinary.quick_topic_repository, ordinary.route_repository,
+            reviewed_locker_entry_ids=(13,),
+        )
+        managed = {"locker_location": frozenset({13})}
+        try:
+            query = "我打算寄存背包；周四在灵山大佛，我该去哪儿？"
+            resolved = await reviewed.resolve(query, None)
+            assert resolve_reviewed_fact(query, resolved, managed) == ReviewedFactNeed(
+                13, "locker_location", (("day", "thursday"),),
+            )
+            for query in (
+                "我打算寄存背包；周四下午在灵山大佛，我该去哪儿？",
+                "周四和周五在灵山大佛，去哪儿存包？",
+                "灵山大佛周四，去哪儿寄存超过限重的行李？",
+                "周四在灵山大佛，去哪儿存包？还需要多少钱？",
+                "周四在灵山大佛和五印坛城，去哪儿存包？",
+                "去灵山大佛前，周四在哪儿存包？",
+            ):
+                resolved = await reviewed.resolve(query, None)
+                assert resolved.clarification or isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
 def test_invalid_selection_is_cleared_without_creating_scope() -> None:
     async def scenario():
         engine, session, resolver = await build_resolver()

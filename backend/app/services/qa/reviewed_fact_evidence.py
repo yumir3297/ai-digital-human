@@ -14,9 +14,9 @@ if TYPE_CHECKING:
 
 
 _BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
-_PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方)"
+_PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方|什么位置)"
 _STORE = r"(?:寄存|存放|存|搁|放)"
-_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}{_BAG}")
+_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}(?:个|一下)?{_BAG}")
 _WHERE = re.compile(
     rf"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|"
     rf"{_STORE}哪|哪个(?:行李)?寄存(?:点|处|柜)|哪[？?。]?$"
@@ -25,12 +25,26 @@ _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
 )))
 _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
+_FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
+_MODAL = r"(?:可以|能|要|该|应该|得)"
 _LOCKER_QUESTION = (
-    r"(?:的)?(?:(?:寄存柜|寄存点|寄存处|行李寄存点|行李寄存处|存包处)"
-    rf"(?:在)?{_PLACE}|"
+    rf"(?:的)?(?:{_FACILITY}(?:是|设在|在)?{_PLACE}|"
     rf"{_BAG}(?:可以|能|要)?(?:先)?{_STORE}(?:在)?{_PLACE}|"
     rf"(?:要)?(?:去|到)?{_PLACE}(?:可以|能)?(?:存包|{_STORE}{_BAG})|"
     rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?{_STORE}(?:一下)?)"
+)
+_LOCKER_REQUEST = re.compile(
+    rf"(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?(?:去|到|上|往)?{_PLACE}"
+    rf"(?:可以|能)?(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE}(?:一下)?|找{_FACILITY})"
+    rf"|(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?把{_BAG}{_STORE}(?:到|在)?{_PLACE}"
+    rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
+)
+_LOCKER_INTENT = re.compile(
+    rf"(?:我|我们)?(?:想|打算|准备|要)(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE})(?:一下)?"
+)
+_AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走)?")
+_LOCKER_CONTEXT = re.compile(
+    r"^(?:我|我们)?(?:◇|(?:去|到|在|逛)?◆(?:这边|那边|这里|那里|的)?)+"
 )
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
@@ -85,11 +99,45 @@ _QUESTIONS = {
 }
 
 
+def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | None:
+    conditions = _QUESTIONS["locker_location"].conditions(text, title)
+    if conditions is not None or not title or "◇" in text or "◆" in text:
+        return conditions
+
+    # Mask only a uniquely resolved title and exactly one weekday. Nothing
+    # else may be discarded as context: each remaining clause must be an
+    # allowed visit introduction, storage intent, or location request.
+    marked, subjects = re.subn(title, "◆", text)
+    if subjects > 1:
+        return None
+    day_matches = list(re.finditer(_DAY, marked))
+    if len(day_matches) != 1:
+        return None
+    marked = re.sub(_DAY, "◇", marked)
+    marked = re.sub(r"^请问[，,]?|[？?。]$", "", marked)
+    # The anchored prefix contains only the recognized location/day markers
+    # and their visit syntax; the remainder stays intact for full matching.
+    clauses = [_LOCKER_CONTEXT.sub("", clause, count=1) for clause in re.split(r"[，,。；;]", marked)]
+    expressed_intent = False
+    for clause in clauses[:-1]:
+        if not clause:
+            continue
+        if expressed_intent or not _LOCKER_INTENT.fullmatch(clause):
+            return None
+        expressed_intent = True
+
+    request = clauses[-1]
+    if (_LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request)
+            or (expressed_intent and _AFTER_LOCKER_INTENT.fullmatch(request))):
+        return (("day", _WEEKDAYS[day_matches[0]["day"]]),)
+    return None
+
+
 def is_single_locker_question(query: str, subject_title: str) -> bool:
     """Recognize a complete one-subject clause, including its optional commas."""
     text = re.sub(r"[ \t]+", "", query.strip())
     title = re.sub(r"[ \t]+", "", subject_title)
-    return title in text and _QUESTIONS["locker_location"].conditions(text, re.escape(title)) is not None
+    return title in text and _locker_conditions(text, re.escape(title)) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,7 +183,7 @@ def resolve_reviewed_fact(
                              and entry_ids.isdisjoint(scope.entry_ids)):
             continue
         question = _QUESTIONS[attribute]
-        conditions = question.conditions(text, title)
+        conditions = _locker_conditions(text, title) if attribute == "locker_location" else question.conditions(text, title)
         # Any fully parsed question enters the policy, even if a new
         # paraphrase did not match the broader clarification signals.
         if conditions is not None or all(signal.search(text) for signal in question.signals):
