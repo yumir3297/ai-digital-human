@@ -424,3 +424,18 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-clause-holdout.mpUsAsCt/receipt.json` | `9ce5dda8031d03fd38ead2ecef9d349049d2bd79c6449879f4cb303817823e64` |
 
 [脱敏聚合](results/published-locker-clause-acceptance.json)保留源码、运行器及协议哈希。原 27+9+14 题、评分与已有结果无变更；最终独立确认未满足复跑门槛。
+
+## 寄存主体与语境复核
+
+在 `27353dec35f42f53233e9ae5c51e40782d89c44a` 用同一[隔离命令](#已发布资料的原问入口)，为每次运行新建 `$OUT`。新增夹具 `eval/competition_rc/published_locker_subject_holdout.json`，SHA-256 为 `2ab7678f4e70722e678482b48c2ad4e19ff3aee531499d53b74410ca9095a2eb`，预期退出 `2`。历史分句、组合、星期编码修正版及最初两批发布夹具沿用各自哈希，均预期退出 `0`，只计回归。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-subject-check.l3L9kGuJ/1/receipt.json` | `e5f58a8f7bec7d8377f8aae21484a2a5d5c8ed9f0adea53d484d7459a9cb0616` |
+| `locker-subject-check.l3L9kGuJ/2/receipt.json` | `5d24c8c7d5e521b59f2e357d48a1205675f1fc4ed571ed33e1f55cddb8024aaa` |
+| `locker-subject-check.l3L9kGuJ/3/receipt.json` | `d3655e9055ddb7128886d764975c976635b333b01f5d863311853cc3b5d95de7` |
+| `locker-subject-check.l3L9kGuJ/4/receipt.json` | `a5dc13e2e5da6672820e52d630ab216e602ad661274e9a8fc8f719443b8f62f7` |
+| `locker-subject-legacy.A1Bv0MOY/1/receipt.json` | `09f5a551b627ac34cf57f64ad86f991dd6e2cd9c3e61265ffa6e60fe223169e5` |
+| `locker-subject-legacy.A1Bv0MOY/2/receipt.json` | `4112759b79d8de6595e77b1a8eb154c2d7247186fafd48098abf7ff33f6511bf` |
+
+[脱敏聚合](results/published-locker-subject-acceptance.json)区分缺证澄清和来源／替身引用抑制。另对冻结夹具的 `documents` 与发布器做了只读检查：`z-locker` 和 `c-locker` 均没有按星期限定的寄物事实；未改动资料、题目、评分器或最新 50 题回执。
