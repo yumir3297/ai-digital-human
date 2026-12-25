@@ -475,3 +475,10 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-scope-holdout.SdFXFkV6/receipt.json` | `1cec76ec6842902b6f36f6738afd55b391c03457b62d08025aa957e5be0650b9` |
 
 [脱敏聚合](results/published-locker-scope-acceptance.json)按候选、SSE 来源、生成输入和最终引用分开计数。冻结输入、评分器和既有回执无变更。
+
+独立复核后，`d29c524fe0630c0c671c3b99de6ae5a4ece90175` 修复了两个条件边界：不把“请问下周六”的“下”删作客套语；访问条件和地点提问若明确使用不同的“我／我们”，先澄清。相关测试 189 项通过。用上面两份夹具及原哈希复跑，依次退出 `0 / 2`，指标及换版判定不变；均计回归。私有原件相对 `$ROOT_PRIVATE`：
+
+| 私有原件 | SHA-256 |
+| --- | --- |
+| `locker-scope-review.wVHctsZo/1/receipt.json` | `29ae60c6d25f7cd4a49adcdcb495a6124d1f5b155a5a68dd6a1849df8001e8c5` |
+| `locker-scope-review.wVHctsZo/2/receipt.json` | `c4a370e0a8cbf1d0be1250573e3c5aaccea3cb154c93d62e468e7cc1be5a7d8a` |
