@@ -284,3 +284,14 @@ sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
 ```
 
 首次运行预期退出 `2`，摘要为 `advance_to_frozen=false`；当前脚本默认的模型请求与首次相同。复核编号诊断时加 `--bound-indexes`，改用新输出文件；它不计作正式确认。`$BASE/receipt.json` 的 SHA-256 是 `f30aeaefe8ee1f0deab1f8108faf043ce554b3ecad2705a9f0664c10502c8aff`，`$BASE/bounded-diagnostic.json` 是 `d840d8c8c0e946d438b70281461e8a3b5753ddf065f345ccbe963ec963463a1a`。初次环境启动错误、进程日志和逐例结果保留在 `$BASE`。不更改原冻结 50 题，不用失败方案复跑；`qa-50-39a2284.json` 仍是生产问答路径的冻结集记录。
+
+## 逐项原文支持可行性试验
+
+正式运行源码 `8804ae920e7c1e772deb6671235d243d3750f1c7`。[协议](../../eval/competition_rc/quoted_support_protocol.md)、[独立合成 12 题](../../eval/competition_rc/quoted_support_fixture.json)及[脱敏汇总](results/quoted-support-feasibility.json)随分支公开。沿用上一节同一权重、运行时及沙箱准备命令；本轮换用逐项引句运行器，最大输出 256 tokens。服务 `/health` 成功后，在仓库根运行：
+
+```sh
+sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
+  -m eval.competition_rc.quoted_support_acceptance --port 19257 --output "$OUT/receipt.json"
+```
+
+预期退出 `2`，`eligible_for_manual_review=false`。本地受限原件 `$ROOT_PRIVATE/quoted-support.LACKPBge/receipt.json`，SHA-256 `f6b3f73fbecd4678efb0533bc9a22c75bcc6f0e1606b0292086d1a7b56dfb56a`；同目录有退出状态、模型服务及运行日志。自动指标中的 `unsupported_with_parseable_missing_item=2` 指结构合法、至少一项空引句。人工确认其中仅 1 例识别了正确的缺证项。未接入问答、未用此方案复跑冻结 50 题。
