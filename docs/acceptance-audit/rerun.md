@@ -263,3 +263,24 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' \
 ```
 
 受限原件：`$ROOT_PRIVATE/feedback-acceptance.IYHpHolI/feedback-scenario-7itl0ehk/repeated-unknown.json`。预期 15 项断言通过、运行策略不变、发布数为 0。
+
+## 通用语义筛选可行性试验
+
+[事前协议](../../eval/competition_rc/semantic_support_protocol.md)和独立合成 16 题随分支公开。正式运行源码 `3e79c01`；事后编号诊断 `356adbf`。本机权重是 [Qwen 原发布方 GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) 的 Q4_0，运行时是 [llama.cpp b13708](https://github.com/ggml-org/llama.cpp/releases/tag/b13708) 的 macOS arm64 发布包。权重和二进制 SHA-256 见[聚合](results/semantic-support-feasibility.json)。实跑只允许 `localhost:19257`，没有第三方生成请求。终端从仓库根执行，`$PY` 为项目虚拟环境，`$BASE` 为已有运行时和权重的本机目录，`$OUT` 是新建 `0700` 私档：
+
+```sh
+umask 077
+BASE="$ROOT_PRIVATE/support-local.6eA1LwmJ"
+OUT=$(mktemp -d "$ROOT_PRIVATE/support-rerun.XXXXXXXX")
+PROFILE='(version 1)(allow default)(deny network*)(allow network-bind (local ip "localhost:19257"))(allow network-inbound (local ip "localhost:19257"))(allow network-outbound (remote ip "localhost:19257"))'
+sandbox-exec -p "$PROFILE" "$BASE/runtime/llama-b13708/llama-server" \
+  --host 127.0.0.1 --port 19257 --model "$BASE/qwen2.5-0.5b-instruct-q4_0.gguf" \
+  -c 2048 -np 1 -ngl 0 --threads 4 --no-webui > "$OUT/server.log" 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null' EXIT
+# 运行器需在本地服务的 /health 返回 ok 后启动。
+sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
+  -m eval.competition_rc.semantic_support_acceptance --port 19257 --output "$OUT/receipt.json"
+```
+
+首次运行预期退出 `2`，摘要为 `advance_to_frozen=false`；当前脚本默认的模型请求与首次相同。复核编号诊断时加 `--bound-indexes`，改用新输出文件；它不计作正式确认。`$BASE/receipt.json` 的 SHA-256 是 `f30aeaefe8ee1f0deab1f8108faf043ce554b3ecad2705a9f0664c10502c8aff`，`$BASE/bounded-diagnostic.json` 是 `d840d8c8c0e946d438b70281461e8a3b5753ddf065f345ccbe963ec963463a1a`。初次环境启动错误、进程日志和逐例结果保留在 `$BASE`。不更改原冻结 50 题，不用失败方案复跑；`qa-50-39a2284.json` 仍是生产问答路径的冻结集记录。

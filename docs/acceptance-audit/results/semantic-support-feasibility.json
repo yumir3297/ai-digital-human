@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "runner": "eval/competition_rc/semantic_support_acceptance.py",
+  "fixture": "eval/competition_rc/semantic_support_fixture.json",
+  "fixture_sha256": "41fe19f1fae3d96ecc3bae1ddc326efc97987a83cbd783ad6d2466e3e7cf3bc8",
+  "cases": 16,
+  "model": "qwen2.5-0.5b-instruct-q4_0.gguf",
+  "model_upstream_revision": "9217f5db79a29953eb74d5343926648285ec7e67",
+  "model_weights_sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+  "runtime": "llama-server b13708 (237d04487)",
+  "runtime_archive_sha256": "9ae6c3eceefd71c26280680c7bfe62ec4d7c881e08d54491541f85057709edf6",
+  "environment": {
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "inference": "CPU, 4 threads, context 2048, one slot; sandbox allows only loopback"
+  },
+  "decoding": {
+    "temperature": 0,
+    "seed": 20261225,
+    "max_tokens": 64
+  },
+  "boundary": "Production StreamEvidenceRun with synthetic fixed candidates, downstream built-in stub called directly; no full QAPipeline, live retrieval, FAQ/cache/GuideLoop, browser, or real generated answer was tested.",
+  "frozen_50": "Not run with this judge; independent acceptance gate failed. Baseline stays in qa-50-39a2284.json.",
+  "runs": {
+    "preregistered": {
+      "run_code_commit": "3e79c015cb9a18fdbca25c7bd7d63b6dfe70a322",
+      "runner_sha256": "983d65aaaca835679603c7af3f669355bdae2fd41e5ae16fded8572e6e09ca3e",
+      "prompt_sha256": "13164da9b3df48a59e0d88dec2442d68fd6689818d13eacc6ecfd177a78f80da",
+      "raw_sha256": "f30aeaefe8ee1f0deab1f8108faf043ce554b3ecad2705a9f0664c10502c8aff",
+      "summary": {
+        "ordinary": {
+          "exact_answerable": 0,
+          "all_required_answerable": 8,
+          "answerable_with_no_sources": 0,
+          "answerable_denominator": 8,
+          "unsupported_with_sources": 8,
+          "unsupported_with_citations": 8,
+          "unsupported_denominator": 8,
+          "irrelevant_sse_sources": 26,
+          "missed_required_sources": 0,
+          "alignment_failures": 0
+        },
+        "screened": {
+          "exact_answerable": 1,
+          "all_required_answerable": 2,
+          "answerable_with_no_sources": 5,
+          "answerable_denominator": 8,
+          "unsupported_with_sources": 2,
+          "unsupported_with_citations": 2,
+          "unsupported_denominator": 8,
+          "irrelevant_sse_sources": 6,
+          "missed_required_sources": 6,
+          "alignment_failures": 0
+        }
+      },
+      "judge_errors": 11,
+      "judge_error_counts": {
+        "invalid support indexes": 11
+      },
+      "valid_empty_decision_on_unsupported": 0,
+      "advance_to_frozen": false
+    },
+    "bounded_index_diagnostic": {
+      "run_code_commit": "356adbfbe8e5362d4c6b74848160ba1991914ac5",
+      "runner_sha256": "35beb942029724a25a4aed37e14ea0996fc0e1cf2f1f93feb8b3a4159f729c41",
+      "prompt_sha256": "13164da9b3df48a59e0d88dec2442d68fd6689818d13eacc6ecfd177a78f80da",
+      "raw_sha256": "d840d8c8c0e946d438b70281461e8a3b5753ddf065f345ccbe963ec963463a1a",
+      "summary": {
+        "ordinary": {
+          "exact_answerable": 0,
+          "all_required_answerable": 8,
+          "answerable_with_no_sources": 0,
+          "answerable_denominator": 8,
+          "unsupported_with_sources": 8,
+          "unsupported_with_citations": 8,
+          "unsupported_denominator": 8,
+          "irrelevant_sse_sources": 26,
+          "missed_required_sources": 0,
+          "alignment_failures": 0
+        },
+        "screened": {
+          "exact_answerable": 1,
+          "all_required_answerable": 7,
+          "answerable_with_no_sources": 0,
+          "answerable_denominator": 8,
+          "unsupported_with_sources": 6,
+          "unsupported_with_citations": 6,
+          "unsupported_denominator": 8,
+          "irrelevant_sse_sources": 19,
+          "missed_required_sources": 1,
+          "alignment_failures": 0
+        }
+      },
+      "judge_errors": 2,
+      "judge_error_counts": {
+        "duplicate support indexes": 1,
+        "incomplete judge response: length": 1
+      },
+      "valid_empty_decision_on_unsupported": 0,
+      "advance_to_frozen": false
+    }
+  }
+}
