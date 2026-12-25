@@ -14,8 +14,8 @@ from app.schemas.chat import ConversationContext
 from app.schemas.selection import SelectionContext
 from app.services.qa.intent_router import COMPARISON_MARKERS, is_comparison_query
 from app.services.qa.request_profile import _LINGSHAN_ATTRACTIONS
-from app.services.rag.base import RetrievalScope
 from app.services.qa.reviewed_fact_evidence import is_single_locker_question
+from app.services.rag.base import RetrievalScope
 
 
 ResolutionSource = Literal["query", "selection", "history", "default"]
@@ -140,10 +140,15 @@ class GuidedSelectionResolver:
         knowledge_repository: KnowledgeRepository,
         quick_topic_repository: QuickTopicRepository,
         route_repository: RouteRepository,
+        *,
+        reviewed_locker_entry_ids: tuple[int, ...] = (),
+        reviewed_activity_entry_ids: tuple[int, ...] = (),
     ) -> None:
         self.knowledge_repository = knowledge_repository
         self.quick_topic_repository = quick_topic_repository
         self.route_repository = route_repository
+        self.reviewed_locker_entry_ids = frozenset(reviewed_locker_entry_ids)
+        self.reviewed_entry_ids = self.reviewed_locker_entry_ids.union(reviewed_activity_entry_ids)
 
     async def resolve(
         self,
@@ -153,7 +158,9 @@ class GuidedSelectionResolver:
     ) -> ResolvedInteraction:
         requested = selection or SelectionContext()
         attractions = await self.knowledge_repository.list_by_category("景点信息")
-        published_mentions = self._find_attraction_mentions(query, attractions)
+        published_mentions = self._find_attraction_mentions(
+            query, attractions, retain_shared_spans_for=self.reviewed_entry_ids,
+        )
         explicit_attractions = self._unique_mentioned_entries(published_mentions)
         explicit_attraction = explicit_attractions[0] if explicit_attractions else None
         selected_attraction = await self._validate_attraction(requested.attraction_id)
@@ -393,6 +400,8 @@ class GuidedSelectionResolver:
         cls,
         text: str | None,
         attractions: list[KnowledgeEntry],
+        *,
+        retain_shared_spans_for: frozenset[int] = frozenset(),
     ) -> list[tuple[KnowledgeEntry, int, int]]:
         normalized = (text or "").strip().casefold()
         if not normalized:
@@ -416,13 +425,21 @@ class GuidedSelectionResolver:
         if not matches:
             return []
         matches.sort(key=lambda item: (item[0], item[1], item[2] if isinstance(item[2], int) else 0))
-        occupied: list[tuple[int, int]] = []
+        occupied: dict[tuple[int, int], int] = {}
         accepted: list[tuple[KnowledgeEntry, int, int]] = []
-        for negative_length, position, _entry_id, attraction in matches:
+        for negative_length, position, entry_id, attraction in matches:
             end = position - negative_length
+            span = (position, end)
+            existing_id = occupied.get(span)
+            if existing_id is not None:
+                if existing_id != entry_id and (
+                    existing_id in retain_shared_spans_for or entry_id in retain_shared_spans_for
+                ):
+                    accepted.append((attraction, position, end))
+                continue
             if any(position < used_end and used_start < end for used_start, used_end in occupied):
                 continue
-            occupied.append((position, end))
+            occupied[span] = entry_id
             accepted.append((attraction, position, end))
         return accepted
 
@@ -481,6 +498,8 @@ class GuidedSelectionResolver:
             )
 
         published_spans = [(start, end) for _entry, start, end in published_mentions]
+        if len(set(published_spans)) != len(published_spans):
+            return "有多个已发布景点使用这个名称，请确认你指的是哪一处。", ("ambiguous_attraction_name",)
         missing_known_terms = self._missing_known_attraction_terms(query, published_spans)
         if missing_known_terms:
             return _INCOMPLETE_TARGET_REPLY, (
@@ -491,7 +510,8 @@ class GuidedSelectionResolver:
         if published_mentions and self._has_unverified_coordination(query, published_mentions):
             # A complete one-attraction service question can contain commas
             # without introducing a new attraction operand.
-            if len(published_entries) != 1 or not is_single_locker_question(query, published_entries[0].title):
+            if (len(published_entries) != 1 or published_entries[0].id not in self.reviewed_locker_entry_ids
+                    or not is_single_locker_question(query, published_entries[0].title)):
                 return _INCOMPLETE_TARGET_REPLY, ("missing_attraction_target",)
 
         if comparison:

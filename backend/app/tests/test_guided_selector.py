@@ -124,6 +124,42 @@ def test_query_entity_overrides_selected_attraction() -> None:
     asyncio.run(scenario())
 
 
+def test_reviewed_locker_clause_requires_scope_and_an_unambiguous_title() -> None:
+    async def scenario():
+        engine, session, ordinary = await build_resolver()
+        reviewed = GuidedSelectionResolver(
+            ordinary.knowledge_repository, ordinary.quick_topic_repository, ordinary.route_repository,
+            reviewed_locker_entry_ids=(13,),
+        )
+        try:
+            query = "周一去灵山大佛，寄存柜在哪里？"
+            baseline = await ordinary.resolve(query, None)
+            assert baseline.clarification and "missing_attraction_target" in baseline.warnings
+            assert (await reviewed.resolve(query, None)).scope == RetrievalScope(source_entry_id=13)
+            unmanaged = "周一去五印坛城，寄存柜在哪里？"
+            assert await reviewed.resolve(unmanaged, None) == await ordinary.resolve(unmanaged, None)
+
+            duplicate = KnowledgeEntry(id=12, title="灵山大佛", category="景点信息",
+                                       content="另一处景点", source="合成")
+            session.add(duplicate)
+            await session.flush()
+            session.add(KnowledgeRevision(id="duplicate-v1", knowledge_entry_id=duplicate.id,
+                                          title=duplicate.title, category=duplicate.category,
+                                          content=duplicate.content, source=duplicate.source))
+            await session.flush()
+            duplicate.published_revision_id = "duplicate-v1"
+            await session.commit()
+            for ambiguous in (query, "灵山大佛周一寄存柜在哪里？"):
+                resolved = await reviewed.resolve(ambiguous, None)
+                assert resolved.clarification and resolved.scope is None
+                assert resolved.warnings == ("ambiguous_attraction_name",)
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
 def test_invalid_selection_is_cleared_without_creating_scope() -> None:
     async def scenario():
         engine, session, resolver = await build_resolver()

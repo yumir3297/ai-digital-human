@@ -14,9 +14,10 @@ if TYPE_CHECKING:
 
 
 _BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
-_PLACE = r"(?:哪里|哪儿|哪|何处|什么地方)"
-_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?存|(?:存放|放下){_BAG}")
-_WHERE = re.compile(r"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|存哪|哪[？?。]?\s*$")
+_PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方)"
+_STORE = r"(?:寄存|存放|存|搁|放)"
+_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}{_BAG}")
+_WHERE = re.compile(rf"{_PLACE}|位置|地点|哪个(?:行李)?寄存(?:点|处|柜)")
 _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
 )))
@@ -24,9 +25,9 @@ _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _LOCKER_QUESTION = (
     r"(?:的)?(?:(?:寄存柜|寄存点|寄存处|行李寄存点|行李寄存处|存包处)"
     rf"(?:在)?{_PLACE}|"
-    rf"{_BAG}(?:可以|能)?(?:先)?(?:存放|存|寄存)(?:在)?{_PLACE}|"
-    rf"(?:要)?(?:去|到)?{_PLACE}(?:存包|(?:寄存|存放){_BAG})|"
-    rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?(?:寄存|存放|存)(?:一下)?)"
+    rf"{_BAG}(?:可以|能|要)?(?:先)?{_STORE}(?:在)?{_PLACE}|"
+    rf"(?:要)?(?:去|到)?{_PLACE}(?:可以|能)?(?:存包|{_STORE}{_BAG})|"
+    rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?{_STORE}(?:一下)?)"
 )
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
@@ -57,8 +58,8 @@ class _FactQuestion:
 _QUESTIONS = {
     "locker_location": _FactQuestion(
         (_LOCKER, _WHERE),
-        (rf"(?:{{title}}(?:的)?)?{_DAY}{_LOCKER_QUESTION}",
-         rf"{_DAY}(?:去|到|在)?{{title}}[，,]?{_LOCKER_QUESTION}"),
+        (rf"(?:{{title}}(?:的)?)?{_DAY}[，,]?{_LOCKER_QUESTION}",
+         rf"(?:我|我们)?{_DAY}[，,]?(?:去|到|在)?{{title}}[，,]?{_LOCKER_QUESTION}"),
         _WEEKDAYS,
         "请确认一个景点和星期几。如果还涉及节假日、临时安排或多个景点，现有资料暂无法一起核实。",
     ),
@@ -83,9 +84,9 @@ _QUESTIONS = {
 
 def is_single_locker_question(query: str, subject_title: str) -> bool:
     """Recognize a complete one-subject clause, including its optional commas."""
-    return _QUESTIONS["locker_location"].conditions(
-        re.sub(r"[ \t]+", "", query.strip()), re.escape(re.sub(r"[ \t]+", "", subject_title)),
-    ) is not None
+    text = re.sub(r"[ \t]+", "", query.strip())
+    title = re.sub(r"[ \t]+", "", subject_title)
+    return title in text and _QUESTIONS["locker_location"].conditions(text, re.escape(title)) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,17 +96,22 @@ class ReviewedFactNeed:
     conditions: tuple[tuple[str, str], ...]
 
     async def excerpts(self, session, candidates: list[RetrievedDocument]) -> list[RetrievedDocument]:
-        if not candidates:
-            return []
         reviews = await visible_fact_reviews(session, subject_entry_id=self.subject_id,
                                              attribute=self.attribute, conditions=dict(self.conditions))
         for doc in candidates:
             quotes = sorted({
-                row.quote for row in reviews
+                row.quote for row, _revision in reviews
                 if row.entry_id == doc.entry_id and row.revision_id == doc.revision_id and row.quote in doc.content
             })
             if quotes:
                 return [replace(doc, content=quotes[0], snippet=quotes[0])]
+
+        # A checked review can supply its exact excerpt even if unrelated
+        # passages displaced its publication from the generic ranking window.
+        for row, revision in sorted(reviews, key=lambda item: (item[0].entry_id, item[0].quote)):
+            if row.quote in revision.content:
+                return [RetrievedDocument(title=revision.title, content=row.quote, snippet=row.quote,
+                                          source=revision.source, entry_id=row.entry_id, revision_id=row.revision_id)]
         return []
 
 

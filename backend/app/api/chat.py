@@ -286,6 +286,10 @@ async def build_pipeline(
             knowledge_repository,
             QuickTopicRepository(session),
             route_repository,
+            reviewed_locker_entry_ids=settings.reviewed_locker_location_entry_ids,
+            reviewed_activity_entry_ids=tuple(
+                entry_id for entry_ids in settings.reviewed_activity_fact_entry_ids.values() for entry_id in entry_ids
+            ),
         ),
         followup_suggestions=FollowUpSuggestionService(),
         blind_spot_tracker=BlindSpotTracker(KnowledgeBlindSpotRepository(session)),

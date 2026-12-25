@@ -188,20 +188,21 @@ async def visible_claim_reviews(session: AsyncSession, *, revision_id: str) -> l
     when another reviewer approved it. Conflicts require independent resolution.
     This read is *not* a question parser or a generation support check.
     """
-    return await _unconflicted_live_reviews(session, ClaimReview.revision_id == revision_id)
+    rows = await _unconflicted_live_reviews(session, ClaimReview.revision_id == revision_id)
+    return [receipt for receipt, _revision in rows]
 
 
 async def visible_fact_reviews(
     session: AsyncSession, *, subject_entry_id: int, attribute: str, conditions: dict[str, str],
-) -> list[ClaimReview]:
-    """Resolve a fact across current publications, including reviews outside retrieval top-k."""
+) -> list[tuple[ClaimReview, KnowledgeRevision]]:
+    """Return a fact's unconflicted reviews and their currently published revisions."""
     return await _unconflicted_live_reviews(
         session, ClaimReview.subject_entry_id == subject_entry_id, ClaimReview.attribute == attribute,
         ClaimReview.conditions_json == json.dumps(conditions, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
     )
 
 
-async def _unconflicted_live_reviews(session: AsyncSession, *filters) -> list[ClaimReview]:
+async def _unconflicted_live_reviews(session: AsyncSession, *filters) -> list[tuple[ClaimReview, KnowledgeRevision]]:
     rows = (await session.execute(
         select(ClaimReview, KnowledgeRevision, KnowledgeEntry, DocumentBlock, SourceDocumentVersion)
         .join(KnowledgeRevision, KnowledgeRevision.id == ClaimReview.revision_id)
@@ -235,12 +236,12 @@ async def _unconflicted_live_reviews(session: AsyncSession, *filters) -> list[Cl
                     KnowledgeEntry.withdrawn_at.is_(None),
                     KnowledgeEntry.published_revision_id == receipt.subject_revision_id)) is not None
         if subject_valid and any(quote and receipt.quote in quote for quote in evidence_quotes):
-            valid.append(receipt)
+            valid.append((receipt, revision))
     grouped: dict[tuple[int, str, str], list[ClaimReview]] = {}
-    for row in valid:
+    for row, _revision in valid:
         grouped.setdefault((row.subject_entry_id, row.attribute, row.conditions_json), []).append(row)
     # Disagreement over either approval or value is not a fact certificate.
     safe_keys = {key for key, group in grouped.items() if all(row.decision == "approved" for row in group)
                  and len({row.value for row in group}) == 1}
-    return [row for row in valid if row.decision == "approved" and
-            (row.subject_entry_id, row.attribute, row.conditions_json) in safe_keys]
+    return [(row, revision) for row, revision in valid
+            if (row.subject_entry_id, row.attribute, row.conditions_json) in safe_keys]

@@ -21,6 +21,8 @@ from app.services.knowledge.claim_review import (
 )
 from app.services.knowledge.claim_review import record_claim_review as authenticated_claim_review
 from app.services.knowledge.workspace import KnowledgeWorkspaceService
+from app.services.qa.reviewed_fact_evidence import ReviewedFactNeed
+from app.services.rag.base import RetrievedDocument
 from app.tests.async_db import open_test_session
 
 
@@ -225,11 +227,17 @@ def test_review_in_another_publication_can_veto_candidate(decision, value):
             await record_claim_review(session, reviewer_id="reviewer-2", request=related, confirmed_by_human=True)
             need = {"subject_entry_id": entry.id, "attribute": "opening_time", "conditions": {"day": "saturday"}}
             assert len(await visible_fact_reviews(session, **need)) == 1  # draft is invisible
+            fact = ReviewedFactNeed(entry.id, "opening_time", (("day", "saturday"),))
+            candidates = [RetrievedDocument(title="便民资料", content="有休息区。", entry_id=index)
+                          for index in range(73, 78)]
+            evidence, = await fact.excerpts(session, candidates)
+            assert (evidence.entry_id, evidence.revision_id, evidence.content) == (entry.id, "rev-old", TEXT)
             notice.published_revision_id = "notice-v1"
             notice.draft_revision_id = None
             await session.commit()
             assert len(await visible_claim_reviews(session, revision_id="rev-old")) == 1
             assert await visible_fact_reviews(session, **need) == []
+            assert await fact.excerpts(session, candidates) == []
         finally:
             await session.close()
             await engine.dispose()
