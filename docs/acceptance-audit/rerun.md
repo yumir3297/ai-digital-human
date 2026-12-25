@@ -394,3 +394,11 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `published-support-blind-int.gCjHewjl/receipt.json` | `cd04f6c00f06a9a07ed9503bcd4e08f225b8aaf730536d79c1ec3ccbe55e531b` |
 
 [脱敏聚合](results/published-support-boundary.json)按夹具分别给出计数。原 50 题的发布器只发布正文与景点范围关联，未配置审核事实；题、评分器和已有冻结集结果均未更改。
+
+代码复核补丁 `24d778b47db272431ff965c3ee6b2b4e9b6683c2` 增加同名历史和非寄存地点问句的回归断言。用上面的三份寄存夹具、相同哈希和隔离命令复跑，退出码依次 `0 / 0 / 2`；摘要和换版判定不变。本地受限原件（相对 `$ROOT_PRIVATE`）：
+
+| 私有原件 | SHA-256 |
+| --- | --- |
+| `reviewed-history-check.5KyQt071/1/receipt.json` | `fde1af0a9c6e0c563398f68de3571b550feac4ceca43e450d5227a1ee7d53b66` |
+| `reviewed-history-check.5KyQt071/2/receipt.json` | `5f2e70b5872aef3b6d236c67f7435614863cb104845e290b4d7a7a2925894ab3` |
+| `reviewed-history-check.5KyQt071/3/receipt.json` | `9daa0d630609411f09a5eb1664e42baf2b269e4ea0567f96892a50c1a487d89c` |
