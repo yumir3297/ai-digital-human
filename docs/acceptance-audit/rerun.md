@@ -501,3 +501,10 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 新独立夹具首次运行于 `8870a8f4ee841abeeba2a4d98fa1592fe57e2e99`，参数为 `--fixture eval/competition_rc/published_locker_delivery_holdout.json --fixture-sha256 6455fe12587dae1865eca30ea7d508b65e244834f77295099f5905bc3c62a7be`，退出 `0`。私有原件为 `locker-delivery-holdout.4g1uhlPe/receipt.json`，SHA-256 `ab5e14f887d7ee419cd17d1210f571f5e4fc3d1774ef6fc4a65ccbe3f7fe711a`。两批均使用生产发布服务、HTTP/SSE 和 SQL 仓库检索，以及隔离 SQLite、合成审核、向量写入和生成替身。独立批次有 2 道缺证原问取回候选后被审核拦截，另 2 道澄清；[脱敏聚合](results/published-locker-delivery-acceptance.json)保留分阶段计数和换版断言。
 
 冻结资料供证复核仅使用 `eval/competition_rc/retrieval-fixture.json` 的 `documents`（20 篇，文件 SHA-256 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`）与 `retrieval.py` 的 `publish_corpus`。两篇寄物正文 `z-locker`、`c-locker` 均有寄物位置和尺寸限制，无星期事实；“请当天取走”是领取要求。原发布器只建立景区范围关联，未写审核事实。没有读取原问题或金标进行标注，无可独立审核的星期事实，冻结 50 题不复跑。
+
+独立复核后在 `3ad84f5c9aa8aed245e3de7f293a029a92526266` 补齐“存放”的多景点历史澄清与普通访问前句的行动者一致性。两个反例在修复前的主体和事实解析测试中复现，修复后 189 项相关测试通过。沿用上面两份夹具和原哈希复跑，均退出 `0`；两臂逐例解析、候选、SSE 来源、替身输入和输出、引用均一致，换版检查全部通过。这两次只计回归。私有原件相对 `$ROOT_PRIVATE`：
+
+| 私有原件 | SHA-256 |
+| --- | --- |
+| `locker-delivery-review.HcI3gc1a/1/receipt.json` | `7f7da9df433649bb345cb52745ac05e86e968c6e84067491651dec58fa1c65e7` |
+| `locker-delivery-review.HcI3gc1a/2/receipt.json` | `2397ecd930fec04e3b13681b164ef7aef4326d65bb89a2404184ea904e75663b` |
