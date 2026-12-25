@@ -1,0 +1,142 @@
+{
+  "entries": [
+    {
+      "id": 6401,
+      "title": "浮岚谷景区",
+      "subject_id": 6401,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "浮岚谷景区游览服务。星期六，浮岚谷景区的行李寄存点设在南门游客中心的寄存柜区。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "星期六，浮岚谷景区的行李寄存点设在南门游客中心的寄存柜区。",
+              "value": "南门游客中心的寄存柜区"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6402,
+      "title": "青芦汀湿地",
+      "subject_id": 6402,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "青芦汀湿地的观鸟栈道沿芦苇荡铺设。园内临水步道设有观景平台。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 6403,
+      "title": "榆灯里古街",
+      "subject_id": 6403,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "榆灯里古街游览须知。榆灯里古街星期三的行李寄存点在钟楼广场服务亭。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "榆灯里古街星期三的行李寄存点在钟楼广场服务亭。",
+              "value": "钟楼广场服务亭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6404,
+      "title": "石鹭台景区",
+      "subject_id": 6404,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "石鹭台景区便民设施。石鹭台景区的行李寄存处星期六设在东门票务大厅旁。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "石鹭台景区的行李寄存处星期六设在东门票务大厅旁。",
+              "value": "东门票务大厅旁"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6405,
+      "title": "望栖湾公园",
+      "subject_id": 6405,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "望栖湾公园游客服务。星期四，望栖湾公园的行李寄存点在湖滨服务中心的一楼。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 6452,
+      "title": "青芦汀湿地行李寄存公示",
+      "subject_id": 6402,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "青芦汀湿地服务公示。星期五，青芦汀湿地的行李寄存点在北门访客中心的服务台。",
+          "reviews": [
+            {
+              "day": "friday",
+              "quote": "星期五，青芦汀湿地的行李寄存点在北门访客中心的服务台。",
+              "value": "北门访客中心的服务台"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "answer-page-fronted",
+      "query": "周六去浮岚谷景区，行李在哪儿寄存？",
+      "expected_quote": "星期六，浮岚谷景区的行李寄存点设在南门游客中心的寄存柜区。"
+    },
+    {
+      "id": "answer-notice-two-sentences",
+      "query": "我周五要去青芦汀湿地。那天的行李寄存点在哪儿？",
+      "expected_quote": "星期五，青芦汀湿地的行李寄存点在北门访客中心的服务台。"
+    },
+    {
+      "id": "answer-page-place-first",
+      "query": "榆灯里古街星期三在哪儿能寄存行李？",
+      "expected_quote": "榆灯里古街星期三的行李寄存点在钟楼广场服务亭。"
+    },
+    {
+      "id": "answer-page-topic-first",
+      "query": "石鹭台景区的行李寄存点，星期六设在哪儿？",
+      "expected_quote": "石鹭台景区的行李寄存处星期六设在东门票务大厅旁。"
+    },
+    {
+      "id": "missing-weekday",
+      "query": "我打算星期日去石鹭台景区，行李能在哪儿寄存？",
+      "expected_quote": null
+    },
+    {
+      "id": "missing-size-constraint",
+      "query": "星期三去榆灯里古街，28寸行李箱能存在哪儿？",
+      "expected_quote": null
+    },
+    {
+      "id": "missing-review",
+      "query": "望栖湾公园星期四的行李寄存点在哪儿？",
+      "expected_quote": null
+    },
+    {
+      "id": "missing-single-subject",
+      "query": "浮岚谷景区和石鹭台景区，星期六的行李寄存点分别在哪儿？",
+      "expected_quote": null
+    }
+  ]
+}
