@@ -1,0 +1,147 @@
+{
+  "cases": [
+    {
+      "id": "OC01",
+      "question": "编号 M12 的苔纹样品架有几个挂钩？",
+      "needs": [{"object": "M12", "attribute": "挂钩数量", "conditions": {}}],
+      "documents": [
+        {"text": "编号 M17 的苔纹样品架放在西侧备品间。", "facts": [{"object": "M17", "attribute": "存放地点", "conditions": {}, "value": "西侧备品间"}], "links": []},
+        {"text": "编号 M12 的苔纹样品架共有七个挂钩。", "facts": [{"object": "M12", "attribute": "挂钩数量", "conditions": {}, "value": "七个"}], "links": []},
+        {"text": "本轮盘点采用纸质登记表。", "facts": [], "links": []}
+      ],
+      "expected": [[1]]
+    },
+    {
+      "id": "OC02",
+      "question": "编号 M17 的苔纹样品架有几个挂钩？",
+      "needs": [{"object": "M17", "attribute": "挂钩数量", "conditions": {}}],
+      "documents": [
+        {"text": "编号 M17 的苔纹样品架放在西侧备品间。", "facts": [{"object": "M17", "attribute": "存放地点", "conditions": {}, "value": "西侧备品间"}], "links": []},
+        {"text": "编号 M12 的苔纹样品架共有七个挂钩。", "facts": [{"object": "M12", "attribute": "挂钩数量", "conditions": {}, "value": "七个"}], "links": []},
+        {"text": "本轮盘点采用纸质登记表。", "facts": [], "links": []}
+      ],
+      "expected": [[]]
+    },
+    {
+      "id": "OC03",
+      "question": "雨天，北廊试色匣的领取时段是什么？",
+      "needs": [{"object": "北廊试色匣", "attribute": "领取时段", "conditions": {"天气": "雨天"}}],
+      "documents": [
+        {"text": "晴天所说的北廊试色匣是编号 T12 的试色匣。", "facts": [], "links": [{"from": "北廊试色匣", "to": "T12", "conditions": {"天气": "晴天"}}]},
+        {"text": "编号 T08 的试色匣在雨天的领取时段为十点至十一点。", "facts": [{"object": "T08", "attribute": "领取时段", "conditions": {"天气": "雨天"}, "value": "十点至十一点"}], "links": []},
+        {"text": "编号 T12 的试色匣在雨天的领取时段为十三点至十四点。", "facts": [{"object": "T12", "attribute": "领取时段", "conditions": {"天气": "雨天"}, "value": "十三点至十四点"}], "links": []},
+        {"text": "雨天所说的北廊试色匣是编号 T08 的试色匣。", "facts": [], "links": [{"from": "北廊试色匣", "to": "T08", "conditions": {"天气": "雨天"}}]}
+      ],
+      "expected": [[1, 3]]
+    },
+    {
+      "id": "OC04",
+      "question": "晴天，北廊试色匣的领取时段是什么？",
+      "needs": [{"object": "北廊试色匣", "attribute": "领取时段", "conditions": {"天气": "晴天"}}],
+      "documents": [
+        {"text": "晴天所说的北廊试色匣是编号 T12 的试色匣。", "facts": [], "links": [{"from": "北廊试色匣", "to": "T12", "conditions": {"天气": "晴天"}}]},
+        {"text": "编号 T08 的试色匣在雨天的领取时段为十点至十一点。", "facts": [{"object": "T08", "attribute": "领取时段", "conditions": {"天气": "雨天"}, "value": "十点至十一点"}], "links": []},
+        {"text": "编号 T12 的试色匣在雨天的领取时段为十三点至十四点。", "facts": [{"object": "T12", "attribute": "领取时段", "conditions": {"天气": "雨天"}, "value": "十三点至十四点"}], "links": []},
+        {"text": "雨天所说的北廊试色匣是编号 T08 的试色匣。", "facts": [], "links": [{"from": "北廊试色匣", "to": "T08", "conditions": {"天气": "雨天"}}]}
+      ],
+      "expected": [[]]
+    },
+    {
+      "id": "OC05",
+      "question": "闭馆后，谁负责清点西窗压花抽屉？",
+      "needs": [{"object": "西窗压花抽屉", "attribute": "清点责任人", "conditions": {"时段": "闭馆后"}}],
+      "documents": [
+        {"text": "编号 P07 的压花抽屉在闭馆后由唐宁负责清点。", "facts": [{"object": "P07", "attribute": "清点责任人", "conditions": {"时段": "闭馆后"}, "value": "唐宁"}], "links": []},
+        {"text": "开馆前，编号 P07 的压花抽屉由沈遥负责清点。", "facts": [{"object": "P07", "attribute": "清点责任人", "conditions": {"时段": "开馆前"}, "value": "沈遥"}], "links": []},
+        {"text": "西窗压花抽屉是编号 P07 的压花抽屉。", "facts": [], "links": [{"from": "西窗压花抽屉", "to": "P07", "conditions": {}}]}
+      ],
+      "expected": [[0, 2]]
+    },
+    {
+      "id": "OC06",
+      "question": "红边封签箱的备用封条放在哪一格？",
+      "needs": [{"object": "红边封签箱", "attribute": "备用封条存放格", "conditions": {}}],
+      "documents": [
+        {"text": "编号 Q09 的封签箱把备用封条放在第三格。", "facts": [{"object": "Q09", "attribute": "备用封条存放格", "conditions": {}, "value": "第三格"}], "links": []},
+        {"text": "蓝边封签箱是编号 Q19 的封签箱。", "facts": [], "links": [{"from": "蓝边封签箱", "to": "Q19", "conditions": {}}]},
+        {"text": "编号 Q19 的封签箱把备用封条放在第一格。", "facts": [{"object": "Q19", "attribute": "备用封条存放格", "conditions": {}, "value": "第一格"}], "links": []}
+      ],
+      "expected": [[]]
+    },
+    {
+      "id": "OC07",
+      "question": "水纹拓片盘最多能叠放多少张拓片？",
+      "needs": [{"object": "水纹拓片盘", "attribute": "拓片叠放上限", "conditions": {}}],
+      "documents": [
+        {"text": "水纹拓片盘是编号 U04 的盘具。", "facts": [], "links": [{"from": "水纹拓片盘", "to": "U04", "conditions": {}}]},
+        {"text": "编号 U05 的盘具最多可叠放十二张拓片。", "facts": [{"object": "U05", "attribute": "拓片叠放上限", "conditions": {}, "value": "十二张"}], "links": []},
+        {"text": "编号 U04 的盘具备有两块隔板。", "facts": [{"object": "U04", "attribute": "隔板数量", "conditions": {}, "value": "两块"}], "links": []}
+      ],
+      "expected": [[]]
+    },
+    {
+      "id": "OC08",
+      "question": "编号 J21 的染样册有几页，拱角展架的台签底色又是什么？",
+      "needs": [
+        {"object": "J21", "attribute": "页数", "conditions": {}},
+        {"object": "拱角展架", "attribute": "台签底色", "conditions": {}}
+      ],
+      "documents": [
+        {"text": "编号 J34 的展架使用靛蓝底的台签。", "facts": [{"object": "J34", "attribute": "台签底色", "conditions": {}, "value": "靛蓝"}], "links": []},
+        {"text": "编号 J43 的展架使用灰白底的台签。", "facts": [{"object": "J43", "attribute": "台签底色", "conditions": {}, "value": "灰白"}], "links": []},
+        {"text": "编号 J21 的染样册共有二十四页。", "facts": [{"object": "J21", "attribute": "页数", "conditions": {}, "value": "二十四页"}], "links": []},
+        {"text": "拱角展架是编号 J34 的展架。", "facts": [], "links": [{"from": "拱角展架", "to": "J34", "conditions": {}}]}
+      ],
+      "expected": [[2], [0, 3]]
+    },
+    {
+      "id": "OC09",
+      "question": "在春季开放日，学校团体可以在编号 V16 的拼彩图台预约多少分钟？",
+      "needs": [{"object": "V16", "attribute": "预约时长", "conditions": {"活动": "春季开放日", "团体类型": "学校团体"}}],
+      "documents": [
+        {"text": "在秋季开放日，学校团体在编号 V16 的拼彩图台可预约三十分钟。", "facts": [{"object": "V16", "attribute": "预约时长", "conditions": {"活动": "秋季开放日", "团体类型": "学校团体"}, "value": "三十分钟"}], "links": []},
+        {"text": "在春季开放日，家庭团体在编号 V16 的拼彩图台可预约二十五分钟。", "facts": [{"object": "V16", "attribute": "预约时长", "conditions": {"活动": "春季开放日", "团体类型": "家庭团体"}, "value": "二十五分钟"}], "links": []},
+        {"text": "在春季开放日，学校团体在编号 V16 的拼彩图台可预约四十分钟。", "facts": [{"object": "V16", "attribute": "预约时长", "conditions": {"活动": "春季开放日", "团体类型": "学校团体"}, "value": "四十分钟"}], "links": []}
+      ],
+      "expected": [[2]]
+    },
+    {
+      "id": "OC10",
+      "question": "周六午后，木版体验台编号 W08 的预约提前量是多少？",
+      "needs": [{"object": "W08", "attribute": "预约提前量", "conditions": {"星期": "周六", "时段": "午后"}}],
+      "documents": [
+        {"text": "周六午前，编号 W08 的木版体验台须提前十分钟预约。", "facts": [{"object": "W08", "attribute": "预约提前量", "conditions": {"星期": "周六", "时段": "午前"}, "value": "十分钟"}], "links": []},
+        {"text": "周日午后，编号 W08 的木版体验台须提前二十分钟预约。", "facts": [{"object": "W08", "attribute": "预约提前量", "conditions": {"星期": "周日", "时段": "午后"}, "value": "二十分钟"}], "links": []},
+        {"text": "周六午后，编号 W08 的木版体验台在节假日须提前四十分钟预约。", "facts": [{"object": "W08", "attribute": "预约提前量", "conditions": {"星期": "周六", "时段": "午后", "日历类型": "节假日"}, "value": "四十分钟"}], "links": []},
+        {"text": "周六午后，编号 W18 的木版体验台须提前十五分钟预约。", "facts": [{"object": "W18", "attribute": "预约提前量", "conditions": {"星期": "周六", "时段": "午后"}, "value": "十五分钟"}], "links": []}
+      ],
+      "expected": [[]]
+    },
+    {
+      "id": "OC11",
+      "question": "编号 H03 的素绢收纳筒的筒口直径是多少？",
+      "needs": [{"object": "H03", "attribute": "筒口直径", "conditions": {}}],
+      "documents": [
+        {"text": "编号 H03 的素绢收纳筒长三十厘米。", "facts": [{"object": "H03", "attribute": "筒身长度", "conditions": {}, "value": "三十厘米"}], "links": []},
+        {"text": "编号 H03 的素绢收纳筒的筒口直径为八厘米。", "facts": [{"object": "H03", "attribute": "筒口直径", "conditions": {}, "value": "八厘米"}], "links": []},
+        {"text": "编号 H04 的素绢收纳筒的筒口直径为九厘米。", "facts": [{"object": "H04", "attribute": "筒口直径", "conditions": {}, "value": "九厘米"}], "links": []}
+      ],
+      "expected": [[1]]
+    },
+    {
+      "id": "OC12",
+      "question": "霜桥待领盒周三的退回时段是什么，编号 L06 的柳影编目盒最多能装多少张编目卡？",
+      "needs": [
+        {"object": "霜桥待领盒", "attribute": "退回时段", "conditions": {"星期": "周三"}},
+        {"object": "L06", "attribute": "编目卡容量", "conditions": {}}
+      ],
+      "documents": [
+        {"text": "霜桥待领盒是编号 L15 的待领盒。", "facts": [], "links": [{"from": "霜桥待领盒", "to": "L15", "conditions": {}}]},
+        {"text": "编号 L18 的待领盒在周三的退回时段为十五点至十六点。", "facts": [{"object": "L18", "attribute": "退回时段", "conditions": {"星期": "周三"}, "value": "十五点至十六点"}], "links": []},
+        {"text": "编号 L06 的柳影编目盒最多可装十八张编目卡。", "facts": [{"object": "L06", "attribute": "编目卡容量", "conditions": {}, "value": "十八张"}], "links": []},
+        {"text": "编号 L15 的待领盒在周四的退回时段为十四点至十五点。", "facts": [{"object": "L15", "attribute": "退回时段", "conditions": {"星期": "周四"}, "value": "十四点至十五点"}], "links": []}
+      ],
+      "expected": [[], [2]]
+    }
+  ]
+}
