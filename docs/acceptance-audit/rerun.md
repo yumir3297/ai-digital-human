@@ -355,3 +355,22 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 ```
 
 预期退出 `2`，`production_sample_passed=false`。本机原件 `$ROOT_PRIVATE/published-support.VGOBJGqw/receipt.json`，SHA-256 `7aef2fc9347cfdb7bf42235ddca6df542bbecb187eb8c28512388b7dd802af53`；同目录保留 SQLite、日志和退出码。发布服务使用确定性测试嵌入和内存向量写入替身；问答使用生产 SQL 仓库检索和内建生成替身。新关联审核在存储层有效，但未进入问答候选。未改动原冻结集或进入 50 题复跑。
+
+
+## 关联公示修复复验
+
+沿用[原问入口的隔离命令](#已发布资料的原问入口)和原协议。原 8 题（回归，运行源码 `557d08ec9c5cdd8cb63b89d548b5523cb6b1f021`）不额外传参数，预期退出 `0`。新建另一个 `$OUT`，使用源码 `aa8bc57c0395a1f11341ee1b310e21f967972338`，并将该命令的夹具参数替换为：
+
+```sh
+--fixture eval/competition_rc/published_support_confirmation.json \
+--fixture-sha256 e81d55823c5370837fb21fb79bcad4c105eb389fca88227f13bc70a3570e71c3
+```
+
+独立确认预期退出 `2`：关联公示换版断言通过，但可答题只精确给引 2/4。第一次装载确认夹具时修订键和预置资料不符合星期审核契约，未执行任何问句；首次正式运行使用上述冻结的夹具哈希。适用范围与原探针相同：离线真实 HTTP 和 SQL 路径、生成替身、无实地部署或页面实测。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `published-support-fix.m0fbhBzh/regression/receipt.json` | `a8cbd430f6d988198c9abdd9c7b437cbc0614090c58e4a4c9d5b416b4d914550` |
+| `published-support-confirmation.LT0hVvxO/receipt.json` | `1b39fa1ec3a3c30568315a70b56d69114b5fcad554739bd6ea492d550e5c9d62` |
+
+[公开聚合](results/published-support-followup.json)核对了两臂实际发出的 SSE 引用键、来源条目与版本、替身输入以及引用。换版检查严格要求旧公示仍在检索候选，才把换版后的无引用计为已验证的审核失效；随后必须由重审后的新公示恢复引用。独立夹具未通过，冻结 50 题沿用原判分和原负结果。
