@@ -464,3 +464,14 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-visit-check.VnhMeubN/3/receipt.json` | `b8bf03d57e8a9991d7158cb83e06d8a8f3c95b7dfc6cb08e609397d6bdfcd58c` |
 
 [脱敏聚合](results/published-locker-visit-acceptance.json)分别保留候选、SSE 来源、生成替身输入、最终引用和换版判定。冻结输入、评分器和最新回执无变更。
+
+## 单景点寄存问句复验
+
+沿用[发布入口隔离命令](#已发布资料的原问入口)。在 `04c10cc578b158b6c2623ca4a9e953042f402334` 用上一节的访问夹具和相同哈希复跑，退出 `0`。新独立夹具运行于 `0eedb6d5dbe6b7049e90bc708e51169301912277`，参数 `--fixture eval/competition_rc/published_locker_scope_holdout.json --fixture-sha256 b28f0ef81085d0c7936da8f3fc59591adcd559415427dff5904028af33ab7e3d`，退出 `2`。使用真实发布服务、HTTP/SSE 与 SQL 检索，隔离 SQLite、合成审核、向量及生成替身。发布库只读核对显示，两道明确缺证的请求已完成解析且取回候选，但当前审核表中没有相应星期的获审位置。剩余一道可答漏例已有当版审核原句，仍被问句解析拦下。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-scope-regression.je98B55q/receipt.json` | `7e23f4cea8cd9f282b270428f4985479bc1a60ba7b954d250ff0fb92b6219b37` |
+| `locker-scope-holdout.SdFXFkV6/receipt.json` | `1cec76ec6842902b6f36f6738afd55b391c03457b62d08025aa957e5be0650b9` |
+
+[脱敏聚合](results/published-locker-scope-acceptance.json)按候选、SSE 来源、生成输入和最终引用分开计数。冻结输入、评分器和既有回执无变更。
