@@ -19,7 +19,7 @@ _STORE = r"(?:寄存|存放|存|搁|放)"
 _LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}(?:个|一下)?{_BAG}")
 _WHERE = re.compile(
     rf"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|"
-    rf"{_STORE}哪|哪个(?:行李)?寄存(?:点|处|柜)|哪[？?。]?$"
+    rf"{_STORE}哪|哪个(?:行李)?寄存(?:点|处|柜)|哪(?:走|办|找|能|可以|先|把|[？?。！!，,；;\r\n]|$)"
 )
 _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
@@ -28,6 +28,8 @@ _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
 _MODAL = r"(?:可以|能|要|该|应该|得)"
 _LOCATION_QUESTION = rf"(?:在|设在|位于)?{_PLACE}"
+_STORE_BAG = rf"(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE}(?:一下)?)"
+_VISIT = r"(?:(?:想|要|打算|准备)?(?:去|到|逛))"
 _LOCKER_QUESTION = (
     rf"(?:的)?(?:{_FACILITY}(?:是)?{_LOCATION_QUESTION}|"
     rf"{_BAG}(?:可以|能|要)?(?:先)?{_STORE}(?:在)?{_PLACE}|"
@@ -35,8 +37,8 @@ _LOCKER_QUESTION = (
     rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?{_STORE}(?:一下)?)"
 )
 _LOCKER_REQUEST = re.compile(
-    rf"(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?(?:去|到|上|往)?{_PLACE}"
-    rf"(?:可以|能)?(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE}(?:一下)?|找{_FACILITY})"
+    rf"(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?(?:去|到|上|往|在)?{_PLACE}"
+    rf"(?:可以|能)?(?:先)?(?:{_STORE_BAG}|找{_FACILITY})"
     rf"|(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?把{_BAG}{_STORE}(?:到|在)?{_PLACE}"
     rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?{_LOCATION_QUESTION}(?:可以|能)?(?:先)?{_STORE}"
     rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
@@ -44,10 +46,13 @@ _LOCKER_REQUEST = re.compile(
 _LOCKER_INTENT = re.compile(
     rf"(?:我|我们)?(?:想|打算|准备|要)(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE})(?:一下)?"
 )
-_AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走)?")
+_AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走|办)?")
 _LOCKER_CONTEXT = re.compile(
-    r"^(?:我|我们)?(?:◇|(?:(?:想|要|打算|准备)?(?:去|到|在|逛))?◆(?:这边|那边|这里|那里|的)?)+"
+    rf"^(?:我|我们)?(?:◇|(?:{_VISIT}|(?:想|要|打算|准备)?在)?◆(?:这边|那边|这里|那里|的)?)+"
 )
+_VISIT_TARGET = re.compile(rf"{_VISIT}◆")
+_STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
+_DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
 _WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
@@ -116,26 +121,36 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     if len(day_matches) != 1:
         return None
     marked = re.sub(_DAY, "◇", marked)
-    marked = re.sub(r"^请问[，,]?|[？?。]$", "", marked)
-    # The anchored prefix contains only the recognized location/day markers
-    # and their visit syntax; the remainder stays intact for full matching.
-    clauses = [_LOCKER_CONTEXT.sub("", clause, count=1) for clause in re.split(r"[，,。；;]", marked)]
-    expressed_intent = False
-    expressed_facility = False
+    marked = re.sub(r"^请问[，,]?|[啊呀呢]?[？?。！!]$", "", marked)
+    clauses = re.split(r"[，,。；;\r\n]+", marked)
+    topic = None
     for clause in clauses[:-1]:
-        if not clause:
+        context = _LOCKER_CONTEXT.match(clause)
+        remainder = clause[context.end():] if context else clause
+        if not remainder:
+            # A new movement target can make a bare “往哪儿走” refer to the
+            # attraction, rather than to storage mentioned earlier.
+            if _VISIT_TARGET.search(clause):
+                topic = None
             continue
-        if not expressed_facility and re.fullmatch(rf"(?:的)?{_FACILITY}", clause):
-            expressed_facility = True
-            continue
-        if expressed_intent or not _LOCKER_INTENT.fullmatch(clause):
+        if topic is not None:
             return None
-        expressed_intent = True
+        if _LOCKER_INTENT.fullmatch(remainder) or _STORAGE_AT_SUBJECT.fullmatch(clause.lstrip("◇")):
+            topic = "storage"
+        elif re.fullmatch(rf"(?:的)?{_FACILITY}", remainder):
+            topic = "facility"
+        else:
+            return None
 
-    request = re.sub(r"^那天(?:的)?", "", clauses[-1])
+    last_clause = clauses[-1]
+    context = _LOCKER_CONTEXT.match(last_clause)
+    request = re.sub(r"^那天(?:的)?", "", last_clause[context.end():] if context else last_clause)
+    if context and _VISIT_TARGET.search(context[0]):
+        topic = None
     if (_LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request)
-            or (expressed_intent and _AFTER_LOCKER_INTENT.fullmatch(request))
-            or (expressed_facility and re.fullmatch(_LOCATION_QUESTION, request))):
+            or _DATED_FACILITY_QUESTION.fullmatch(request)
+            or (topic == "storage" and _AFTER_LOCKER_INTENT.fullmatch(request))
+            or (topic == "facility" and re.fullmatch(_LOCATION_QUESTION, request))):
         return (("day", _WEEKDAYS[day_matches[0]["day"]]),)
     return None
 
@@ -145,6 +160,11 @@ def is_single_locker_question(query: str, subject_title: str) -> bool:
     text = re.sub(r"[ \t]+", "", query.strip())
     title = re.sub(r"[ \t]+", "", subject_title)
     return title in text and _locker_conditions(text, re.escape(title)) is not None
+
+
+def may_ask_locker_location(query: str) -> bool:
+    text = re.sub(r"[ \t]+", "", query.strip())
+    return bool(_LOCKER.search(text) and _WHERE.search(text))
 
 
 @dataclass(frozen=True, slots=True)

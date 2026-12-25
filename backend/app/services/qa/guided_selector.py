@@ -14,7 +14,7 @@ from app.schemas.chat import ConversationContext
 from app.schemas.selection import SelectionContext
 from app.services.qa.intent_router import COMPARISON_MARKERS, is_comparison_query
 from app.services.qa.request_profile import _LINGSHAN_ATTRACTIONS
-from app.services.qa.reviewed_fact_evidence import is_single_locker_question
+from app.services.qa.reviewed_fact_evidence import is_single_locker_question, may_ask_locker_location
 from app.services.rag.base import RetrievalScope
 
 
@@ -31,6 +31,7 @@ _INCOMPLETE_COMPARISON_REPLY = (
     "请确认要比较的景点名称后重试。"
 )
 _AMBIGUOUS_ATTRACTION_REPLY = "有多个已发布景点使用这个名称，请确认你指的是哪一处。"
+_AMBIGUOUS_HISTORY_REPLY = "前文提到了多个景点，请确认你问的是哪一处的寄存地点。"
 _COMPARISON_LIMIT_REPLY = (
     "当前已发布资料不足：问题一次提到 {count} 个景点，超过单次可完整核对的 {limit} 个上限，"
     "无法保证比较完整。请缩小到 {limit} 个以内再提问。"
@@ -250,7 +251,12 @@ class GuidedSelectionResolver:
             context.last_subject if context else None, attractions, retain_shared_spans_for=self.reviewed_entry_ids,
         )
         history_spans = {(start, end) for _entry, start, end in history_mentions}
-        if len(history_spans) != len(history_mentions):
+        same_name = len(history_spans) != len(history_mentions)
+        history_ids = {entry.id for entry, _, _ in history_mentions}
+        unclear_locker_subject = (len(history_ids) > 1 and not self.reviewed_locker_entry_ids.isdisjoint(history_ids)
+                                  and may_ask_locker_location(query))
+        if same_name or unclear_locker_subject:
+            warning = "ambiguous_attraction_name" if same_name else "ambiguous_history_attraction"
             return ResolvedInteraction(
                 selection=self._selection_from(
                     requested, mode="free_chat", attraction_id=None,
@@ -259,8 +265,8 @@ class GuidedSelectionResolver:
                 scope=None,
                 resolution_source="history",
                 active_subject=None,
-                warnings=(*warnings, "ambiguous_attraction_name"),
-                clarification=_AMBIGUOUS_ATTRACTION_REPLY,
+                warnings=(*warnings, warning),
+                clarification=_AMBIGUOUS_ATTRACTION_REPLY if same_name else _AMBIGUOUS_HISTORY_REPLY,
             )
         if history_mentions:
             history_attraction = history_mentions[0][0]

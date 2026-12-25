@@ -186,13 +186,21 @@ def test_reviewed_locker_context_keeps_every_additional_condition() -> None:
         )
         managed = {"locker_location": frozenset({13})}
         try:
-            query = "我打算寄存背包；周四在灵山大佛，我该去哪儿？"
-            resolved = await reviewed.resolve(query, None)
-            assert resolve_reviewed_fact(query, resolved, managed) == ReviewedFactNeed(
-                13, "locker_location", (("day", "thursday"),),
-            )
+            for query in (
+                "我打算寄存背包；周四在灵山大佛，我该往哪走？",
+                "我打算寄存背包\n周四在灵山大佛，我该往哪走？",
+                "想在灵山大佛存包，周四该去哪儿办？",
+                "灵山大佛的寄存柜周四设在哪儿呀？",
+            ):
+                resolved = await reviewed.resolve(query, None)
+                assert resolve_reviewed_fact(query, resolved, managed) == ReviewedFactNeed(
+                    13, "locker_location", (("day", "thursday"),),
+                ), query
             for query in (
                 "我打算寄存背包；周四下午在灵山大佛，我该去哪儿？",
+                "我打算寄存背包；周四下午在灵山大佛，我该往哪走？",
+                "我想存包。周四，去灵山大佛，往哪儿走？",
+                "我想存包。周四去灵山大佛往哪儿走？",
                 "周四和周五在灵山大佛，去哪儿存包？",
                 "灵山大佛周四，去哪儿寄存超过限重的行李？",
                 "周四在灵山大佛，去哪儿存包？还需要多少钱？",
@@ -201,6 +209,19 @@ def test_reviewed_locker_context_keeps_every_additional_condition() -> None:
             ):
                 resolved = await reviewed.resolve(query, None)
                 assert resolved.clarification or isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
+
+            followup = "周四寄存柜在哪里？"
+            for last_subject in ("灵山大佛和五印坛城", "五印坛城和灵山大佛"):
+                history = ConversationContext(last_subject=last_subject)
+                resolved = await reviewed.resolve(followup, None, history)
+                assert resolved.clarification and resolved.scope is None
+                assert resolved.warnings == ("ambiguous_history_attraction",)
+                selected = SelectionContext(mode="attraction", attraction_id=13)
+                resolved = await reviewed.resolve(followup, selected, history)
+                assert isinstance(resolve_reviewed_fact(followup, resolved, managed), ReviewedFactNeed)
+                assert await reviewed.resolve("再介绍一下", None, history) == await ordinary.resolve(
+                    "再介绍一下", None, history,
+                )
         finally:
             await session.close()
             await engine.dispose()
