@@ -17,7 +17,10 @@ _BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
 _PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方)"
 _STORE = r"(?:寄存|存放|存|搁|放)"
 _LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}{_BAG}")
-_WHERE = re.compile(rf"{_PLACE}|位置|地点|哪个(?:行李)?寄存(?:点|处|柜)")
+_WHERE = re.compile(
+    rf"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|"
+    rf"{_STORE}哪|哪个(?:行李)?寄存(?:点|处|柜)|哪[？?。]?$"
+)
 _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
 )))

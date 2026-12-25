@@ -30,6 +30,7 @@ _INCOMPLETE_COMPARISON_REPLY = (
     "当前已发布景点资料不足，无法确认问题中全部比较对象是否完整（可能缺失或已撤回）。"
     "请确认要比较的景点名称后重试。"
 )
+_AMBIGUOUS_ATTRACTION_REPLY = "有多个已发布景点使用这个名称，请确认你指的是哪一处。"
 _COMPARISON_LIMIT_REPLY = (
     "当前已发布资料不足：问题一次提到 {count} 个景点，超过单次可完整核对的 {limit} 个上限，"
     "无法保证比较完整。请缩小到 {limit} 个以内再提问。"
@@ -245,8 +246,24 @@ class GuidedSelectionResolver:
         if selected_result is not None:
             return selected_result
 
-        history_attraction = self._find_attraction(context.last_subject, attractions) if context else None
-        if history_attraction is not None:
+        history_mentions = self._find_attraction_mentions(
+            context.last_subject if context else None, attractions, retain_shared_spans_for=self.reviewed_entry_ids,
+        )
+        history_spans = {(start, end) for _entry, start, end in history_mentions}
+        if len(history_spans) != len(history_mentions):
+            return ResolvedInteraction(
+                selection=self._selection_from(
+                    requested, mode="free_chat", attraction_id=None,
+                    topic_key=selected_topic.key if selected_topic is not None else None, route_id=None,
+                ),
+                scope=None,
+                resolution_source="history",
+                active_subject=None,
+                warnings=(*warnings, "ambiguous_attraction_name"),
+                clarification=_AMBIGUOUS_ATTRACTION_REPLY,
+            )
+        if history_mentions:
+            history_attraction = history_mentions[0][0]
             resolved = self._selection_from(
                 requested,
                 mode="attraction",
@@ -499,7 +516,7 @@ class GuidedSelectionResolver:
 
         published_spans = [(start, end) for _entry, start, end in published_mentions]
         if len(set(published_spans)) != len(published_spans):
-            return "有多个已发布景点使用这个名称，请确认你指的是哪一处。", ("ambiguous_attraction_name",)
+            return _AMBIGUOUS_ATTRACTION_REPLY, ("ambiguous_attraction_name",)
         missing_known_terms = self._missing_known_attraction_terms(query, published_spans)
         if missing_known_terms:
             return _INCOMPLETE_TARGET_REPLY, (

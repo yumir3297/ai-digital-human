@@ -10,6 +10,7 @@ from app.repositories.route import RouteRepository
 from app.schemas.chat import ConversationContext
 from app.schemas.selection import SelectionContext
 from app.services.qa.guided_selector import GuidedSelectionResolver, build_selection_cache_key
+from app.services.qa.reviewed_fact_evidence import ReviewedFactNeed, resolve_reviewed_fact
 from app.services.rag.base import RetrievalScope
 from app.tests.async_db import open_test_session
 
@@ -135,7 +136,12 @@ def test_reviewed_locker_clause_requires_scope_and_an_unambiguous_title() -> Non
             query = "周一去灵山大佛，寄存柜在哪里？"
             baseline = await ordinary.resolve(query, None)
             assert baseline.clarification and "missing_attraction_target" in baseline.warnings
-            assert (await reviewed.resolve(query, None)).scope == RetrievalScope(source_entry_id=13)
+            resolved = await reviewed.resolve(query, None)
+            assert resolved.scope == RetrievalScope(source_entry_id=13)
+            managed = {"locker_location": frozenset({13})}
+            assert isinstance(resolve_reviewed_fact(query, resolved, managed), ReviewedFactNeed)
+            route_query = "灵山大佛哪条游线会经过寄存柜？"
+            assert resolve_reviewed_fact(route_query, await reviewed.resolve(route_query, None), managed) is None
             unmanaged = "周一去五印坛城，寄存柜在哪里？"
             assert await reviewed.resolve(unmanaged, None) == await ordinary.resolve(unmanaged, None)
 
@@ -153,6 +159,17 @@ def test_reviewed_locker_clause_requires_scope_and_an_unambiguous_title() -> Non
                 resolved = await reviewed.resolve(ambiguous, None)
                 assert resolved.clarification and resolved.scope is None
                 assert resolved.warnings == ("ambiguous_attraction_name",)
+            history = ConversationContext(last_subject="灵山大佛")
+            followup = "周一寄存柜在哪里？"
+            assert (await ordinary.resolve(followup, None, history)).selection.attraction_id == 12
+            resolved = await reviewed.resolve(followup, None, history)
+            assert resolved.clarification and resolved.scope is None
+            assert resolved.warnings == ("ambiguous_attraction_name",)
+            selected = SelectionContext(mode="attraction", attraction_id=13)
+            resolved = await reviewed.resolve(followup, selected, history)
+            assert resolve_reviewed_fact(followup, resolved, managed) == ReviewedFactNeed(
+                13, "locker_location", (("day", "monday"),),
+            )
         finally:
             await session.close()
             await engine.dispose()
