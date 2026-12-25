@@ -46,7 +46,8 @@ _LOCKER_REQUEST = re.compile(
     rf"|(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?把{_BAG}{_STORE}(?:到|在)?{_PLACE}"
     rf"|(?:我|我们)?(?:把)?{_BAG}(?:{_MODAL})?(?:先)?{_STORE}(?:到|在)?哪个{_FACILITY}"
     rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?{_LOCATION_QUESTION}(?:可以|能)?(?:先)?{_STORE}"
-    rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?(?:{_STORE}|拿到|带到){_PLACE}(?:寄存|存放)"
+    rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?(?:{_STORE}|到|拿到|带到){_PLACE}(?:寄存|存放)"
+    rf"|(?:我|我们)?(?:{_MODAL})?(?:先)?把{_BAG}(?:送到|拿到|带到){_PLACE}(?:寄存|存放)"
     rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
 )
 _LOCKER_INTENT = re.compile(
