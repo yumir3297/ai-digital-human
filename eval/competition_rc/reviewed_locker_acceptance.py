@@ -187,6 +187,8 @@ async def run(root: Path):
 
         await _stage(session, managed, "locker-v2", UPDATED_QUOTE, approve=False)
         await _compare(ordinary, reviewed, cases, "new-pending-version", TUESDAY_QUESTION, expected="block")
+        await _compare(ordinary, reviewed, cases, "new-pending-version-modal", "周二行李可以存在哪里？",
+                       expected="block", selection=SelectionContext(mode="attraction", attraction_id=MANAGED_ID))
         await _stage(session, managed, "locker-v3", UPDATED_QUOTE, approve=True,
                      value="玻璃厅", reuse_source_from="locker-v2")
         await _compare(ordinary, reviewed, cases, "new-approved-version", TUESDAY_QUESTION, expected="retain", quote=UPDATED_QUOTE)

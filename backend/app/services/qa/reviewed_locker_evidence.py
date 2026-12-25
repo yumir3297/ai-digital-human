@@ -11,7 +11,7 @@ from app.services.qa.guided_selector import ResolvedInteraction
 from app.services.rag.base import RetrievedDocument
 
 
-_LOCKER = re.compile(r"寄存|存包|包存|行李存")
+_LOCKER = re.compile(r"寄存|存包|(?:包|行李)(?:可以|能)?存")
 _WHERE = re.compile(r"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|存哪|哪[？?。]?\s*$")
 _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
