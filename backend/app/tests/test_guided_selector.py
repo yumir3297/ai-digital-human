@@ -210,15 +210,15 @@ def test_reviewed_locker_context_keeps_every_additional_condition() -> None:
                 resolved = await reviewed.resolve(query, None)
                 assert resolved.clarification or isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
 
-            followup = "周四寄存柜在哪里？"
             for last_subject in ("灵山大佛和五印坛城", "五印坛城和灵山大佛"):
                 history = ConversationContext(last_subject=last_subject)
-                resolved = await reviewed.resolve(followup, None, history)
-                assert resolved.clarification and resolved.scope is None
-                assert resolved.warnings == ("ambiguous_history_attraction",)
                 selected = SelectionContext(mode="attraction", attraction_id=13)
-                resolved = await reviewed.resolve(followup, selected, history)
-                assert isinstance(resolve_reviewed_fact(followup, resolved, managed), ReviewedFactNeed)
+                for followup in ("周四寄存柜在哪里？", "周一要把行李送到哪里存放？"):
+                    resolved = await reviewed.resolve(followup, None, history)
+                    assert resolved.clarification and resolved.scope is None, followup
+                    assert resolved.warnings == ("ambiguous_history_attraction",)
+                    resolved = await reviewed.resolve(followup, selected, history)
+                    assert isinstance(resolve_reviewed_fact(followup, resolved, managed), ReviewedFactNeed)
                 assert await reviewed.resolve("再介绍一下", None, history) == await ordinary.resolve(
                     "再介绍一下", None, history,
                 )
@@ -271,6 +271,8 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
                 ("灵山大佛的寄存点在哪儿？指的是礼拜日。", "sunday"),
                 ("周一去灵山大佛，行李该到哪儿寄存？", "monday"),
                 ("在灵山大佛，周日要把行李送到哪里寄存？", "sunday"),
+                ("我们周一去灵山大佛，我们要把行李送到哪里寄存？", "monday"),
+                ("周一在灵山大佛，要把行李送到哪里存放？", "monday"),
             ):
                 resolved = await reviewed.resolve(query, None)
                 assert resolved.clarification is None and resolved.scope == RetrievalScope(source_entry_id=13), query
@@ -283,6 +285,8 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
             assert resolve_reviewed_fact(route_question, resolved, managed) is None
 
             for query in (
+                "我周一去灵山大佛，我们要把行李送到哪里寄存？",
+                "我们周一去灵山大佛，我要把行李送到哪里存放？",
                 "周一去灵山大佛，超大行李该到哪儿寄存？",
                 "周一去灵山大佛和五印坛城，行李该到哪儿寄存？",
                 "在灵山大佛，周日下午要把行李送到哪里寄存？",
@@ -323,6 +327,15 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
             ):
                 resolved = await reviewed.resolve(query, None)
                 assert resolved.clarification or isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
+
+            selected = SelectionContext(mode="attraction", attraction_id=13)
+            for query in (
+                "周一下午要把行李送到哪里存放？",
+                "周一要把超大行李送到哪里存放？",
+                "周一要把行李送到哪里存放，还要付多少钱？",
+            ):
+                resolved = await reviewed.resolve(query, selected)
+                assert isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
         finally:
             await session.close()
             await engine.dispose()

@@ -16,9 +16,12 @@ if TYPE_CHECKING:
 _BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
 _PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方|什么位置)"
 _STORE = r"(?:寄存|存放|存|搁|放)"
+_MODAL = r"(?:可以|能|要|该|应该|得)"
+_CARRY_TO = r"(?:送到|拿到|带到)"
 _BAG_BEFORE_TOUR = rf"把{_BAG}放下再(?:逛|游览|参观)"
 _LOCKER = re.compile(
     rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}(?:个|一下)?{_BAG}|{_BAG_BEFORE_TOUR}"
+    rf"|{_BAG}(?:{_MODAL})?(?:先)?(?:到|{_CARRY_TO}){_PLACE}存放"
 )
 _WHERE = re.compile(
     rf"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|"
@@ -30,7 +33,6 @@ _WEEKDAYS = dict(zip("一二三四五六日天", (
 _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _ASK_INTRO = re.compile(r"^(?:请问|想问)(?:一下|下(?=[，,]))?[，,]?")
 _FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
-_MODAL = r"(?:可以|能|要|该|应该|得)"
 _LOCATION_QUESTION = rf"(?:在|设在|位于)?{_PLACE}"
 _STORE_BAG = rf"(?:存包|{_STORE}(?:个|一下)?{_BAG}|把{_BAG}{_STORE}(?:一下)?)"
 _VISIT = r"(?:(?:想|要|打算|准备)?(?:去|到|逛))"
@@ -47,7 +49,7 @@ _LOCKER_REQUEST = re.compile(
     rf"|(?:我|我们)?(?:把)?{_BAG}(?:{_MODAL})?(?:先)?{_STORE}(?:到|在)?哪个{_FACILITY}"
     rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?{_LOCATION_QUESTION}(?:可以|能)?(?:先)?{_STORE}"
     rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?(?:{_STORE}|到|拿到|带到){_PLACE}(?:寄存|存放)"
-    rf"|(?:我|我们)?(?:{_MODAL})?(?:先)?把{_BAG}(?:送到|拿到|带到){_PLACE}(?:寄存|存放)"
+    rf"|(?:我|我们)?(?:{_MODAL})?(?:先)?把{_BAG}{_CARRY_TO}{_PLACE}(?:寄存|存放)"
     rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
 )
 _LOCKER_INTENT = re.compile(
@@ -60,7 +62,7 @@ _LOCKER_CONTEXT = re.compile(
     rf"^(?:我|我们)?(?:◇|(?:{_VISIT}|(?:想|要|打算|准备)?在)?◆(?:这边|那边|这里|那里|的)?)+"
 )
 _VISIT_TARGET = re.compile(rf"{_VISIT}◆")
-_VISIT_CONDITION = re.compile(rf"(?P<visitor>我们|我)?◇?{_VISIT}◆◇?的话")
+_VISIT_CONDITION = re.compile(rf"(?:我们|我)?◇?{_VISIT}◆◇?的话")
 _STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
 _DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
 _TRAILING_VISIT = re.compile(
@@ -172,15 +174,20 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     marked = re.sub(r"[啊呀呢]?[？?。！!]$", "", marked)
     clauses = re.split(r"[，,。；;\r\n]+", marked)
     topic = None
-    conditional_visitor = None
+    context_party = None
     for clause in clauses[:-1]:
         visit = _VISIT_CONDITION.fullmatch(clause)
-        if visit:
-            conditional_visitor = visit["visitor"]
-            topic = None
-            continue
         context = _LOCKER_CONTEXT.match(clause)
         remainder = clause[context.end():] if context else clause
+        if visit or not remainder:
+            party = _REQUEST_PARTY.match(clause)
+            if party:
+                if context_party and party[0] != context_party:
+                    return None
+                context_party = party[0]
+        if visit:
+            topic = None
+            continue
         if not remainder:
             # A new movement target can make a bare “往哪儿走” refer to the
             # attraction, rather than to storage mentioned earlier.
@@ -201,8 +208,8 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     last_clause = clauses[-1]
     context = _LOCKER_CONTEXT.match(last_clause)
     request = re.sub(r"^那天(?:的)?", "", last_clause[context.end():] if context else last_clause)
-    if (_has_conflicting_party(last_clause, conditional_visitor)
-            or _has_conflicting_party(request, conditional_visitor)):
+    if (_has_conflicting_party(last_clause, context_party)
+            or _has_conflicting_party(request, context_party)):
         return None
     if context and _VISIT_TARGET.search(context[0]):
         topic = None
