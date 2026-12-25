@@ -54,7 +54,10 @@ _LOCKER_CONTEXT = re.compile(
 _VISIT_TARGET = re.compile(rf"{_VISIT}◆")
 _STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
 _DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
-_TRAILING_VISIT = re.compile(r"(?P<request>[^？?]+)[？?][\r\n]*(?:我|我们)?◇(?:要|准备)?(?:去|到)(?:的是)?◆[。！!]?")
+_TRAILING_VISIT = re.compile(
+    r"(?P<request>[^？?]+)[？?][\r\n]*(?P<visitor>我们|我)?◇(?:要|准备)?(?:去|到)(?:的是)?◆[。！!]?"
+)
+_REQUEST_PARTY = re.compile(r"我们|我")
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
 _WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
@@ -130,6 +133,10 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     trailing_visit = _TRAILING_VISIT.fullmatch(marked)
     if trailing_visit:
         request = trailing_visit["request"]
+        party = _REQUEST_PARTY.match(request)
+        visitor = trailing_visit["visitor"]
+        if party and visitor and party[0] != visitor:
+            return None
         if _LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request):
             return day
         return None

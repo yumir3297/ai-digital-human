@@ -253,8 +253,15 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
             assert resolve_reviewed_fact(location_first, resolved, managed) == ReviewedFactNeed(
                 13, "locker_location", (("day", "saturday"),),
             )
+            same_party = "我们把行李放在哪儿？我们周六去的是灵山大佛。"
+            resolved = await reviewed.resolve(same_party, None)
+            assert resolve_reviewed_fact(same_party, resolved, managed) == ReviewedFactNeed(
+                13, "locker_location", (("day", "saturday"),),
+            )
 
             for query in (
+                "我们把行李放在哪儿？我周六去的是灵山大佛。",
+                "我把行李放在哪儿？我们周六去的是灵山大佛。",
                 "想寄存一下超尺寸行李，灵山大佛星期五得去哪儿办？",
                 "行李该放到哪个寄存点？我周六下午去的是灵山大佛。",
                 "行李该放到哪个寄存点？我周六去的是灵山大佛，但周日才到。",
