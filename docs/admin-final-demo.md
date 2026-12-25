@@ -21,10 +21,10 @@ ROOT="$(pwd -P)"
 DEMO_PARENT="$(cd "$HOME" && pwd -P)"
 DEMO_DIR="$DEMO_PARENT/admin-ops-demo-1"
 DEMO_DATE="$(TZ=Asia/Shanghai date +%F)"
-"$ROOT/backend/.venv/bin/python" "$ROOT/scripts/ops_demo.py" init --dir "$DEMO_DIR" --date "$DEMO_DATE" --scale light
+"$ROOT/backend/.venv/bin/python" "$ROOT/scripts/ops_demo.py" init --dir "$DEMO_DIR" --date "$DEMO_DATE" --scale full
 ```
 
-`light` 是轻量版（lite）：40 个会话、200 条问答；需要完整规模时，首次初始化将最后的 `--scale light` 改为 `--scale full`（4,000 个会话、20,000 条问答）。脚本参数叫 `light`，不是 `lite`。日期及规模固定时生成的数据可复现，历史记录仅为合成数据。初始化会输出数据库路径、日期、规模和记录数；失败时不要把已有目录伪装成演示目录。
+正式展示用 `full`（4,000 个会话、20,000 条问答、1,000 条评价）；开发测试可用 `light`（40 个会话、200 条问答）。当天默认只生成到启动时刻，开园前「今日」可能为空，仍可查看默认的「近 7 日」。建议上海时间 10:00 后做正式录制。要精确复现一批数据，固定日期、规模和上海时间截止点，例如当天 10:00 之后增加 `--as-of 10:00`；初始化会打印使用的截止点。所有预置记录均为合成数据。
 
 在同一终端启动，保持窗口运行：
 
@@ -50,11 +50,11 @@ FAQ 是另一条独立路径：盲区页 **补充 FAQ → 核对后保存 FAQ**�
 ## 重置、回退与备选
 
 1. 在启动终端按 `Ctrl-C`，等待 API 和两个前端全部退出；也停止任何直接访问演示数据库的客户端。重置会丢弃本次演示中新增的会话、草稿和发布内容，且更换资源代次；只对该专用目录执行，绝不用于业务库。
-2. 在原终端、仓库根目录执行下面命令；可把 `light` 改为 `full`，日期按需更新。重置后按上面的 `serve` 命令重启，使用新密码重新登录。
+2. 在原终端、仓库根目录执行下面命令；使用同样的规模和截止点可复现同一批合成数据。重置后按上面的 `serve` 命令重启，使用新密码重新登录。
 
    ```sh
    DEMO_DATE="$(TZ=Asia/Shanghai date +%F)"
-   "$ROOT/backend/.venv/bin/python" "$ROOT/scripts/ops_demo.py" reset --dir "$DEMO_DIR" --date "$DEMO_DATE" --scale light
+   "$ROOT/backend/.venv/bin/python" "$ROOT/scripts/ops_demo.py" reset --dir "$DEMO_DIR" --date "$DEMO_DATE" --scale full
    ```
 
 3. 若提示目录标记或身份不匹配，停止并检查路径；若提示正在使用或 SQLite sidecar 存在，确认所有进程和数据库客户端已退出后再试。不要绕过检查、强行删除锁或 sidecar。端口被占用时选择另外三个空闲端口；发布结果未确认时使用页面的**恢复查询原任务**，不要重复创建任务。

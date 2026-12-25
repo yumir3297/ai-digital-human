@@ -13,11 +13,10 @@ import sys
 import time
 import uuid
 import tempfile
-from datetime import date
+from datetime import date, datetime, time as clock_time
 from pathlib import Path
 
-from ops_demo_dataset import build_dataset, utc_text
-from datetime import datetime
+from ops_demo_dataset import SHANGHAI, build_dataset, utc_text
 
 ROOT = Path(__file__).resolve().parents[1]
 MARKER = ".ops-demo-directory.json"
@@ -131,8 +130,12 @@ asyncio.run(seed_defaults())
         env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database}"
     subprocess.run([sys.executable, "-c", code], cwd=p, env=env, check=True)
 
-def populate(p: Path, day: date, scale: str, database: Path | None = None) -> None:
-    data = build_dataset(day, scale)
+def populate(p: Path, day: date, scale: str, database: Path | None = None, *, as_of: clock_time | None = None) -> None:
+    now = datetime.now(SHANGHAI).replace(tzinfo=None, second=0, microsecond=0)
+    cutoff = datetime.combine(day, as_of) if as_of is not None else None
+    if cutoff is None and day == now.date():
+        cutoff = now
+    data = build_dataset(day, scale, cutoff=cutoff)
     with sqlite3.connect(database or p / DB) as conn:
         # Re-check identity on the same connection used for the transaction.
         instance_id = json.loads((p / MARKER).read_text())["instance_id"]
@@ -172,10 +175,11 @@ def populate(p: Path, day: date, scale: str, database: Path | None = None) -> No
                      ("ops-demo-baseline-faq", json.dumps([QUESTION, QUESTION.rstrip("？")], ensure_ascii=False),
                       ANSWER, json.dumps(["本机演示咨询台（合成资料）"], ensure_ascii=False), timestamp, timestamp))
     print(json.dumps({"database": str(p / DB), "seed_date": day.isoformat(), "scale": scale,
+                      "shanghai_cutoff": cutoff.isoformat() if cutoff else "end-of-seed-day",
                       "counts": {k: len(data[k]) for k in ("chats", "visitors", "feedback", "blind_spots")}}, ensure_ascii=False))
 
 
-def reset(p: Path, day: date, scale: str) -> None:
+def reset(p: Path, day: date, scale: str, *, as_of: clock_time | None = None) -> None:
     p = checked_dir(p)
     with lock_demo(p, True):
         p = checked_dir(p)
@@ -194,7 +198,7 @@ def reset(p: Path, day: date, scale: str) -> None:
                 conn.execute("CREATE TABLE ops_demo_generation (id INTEGER PRIMARY KEY CHECK(id=1), generation TEXT NOT NULL)")
                 conn.execute("INSERT INTO ops_demo_generation VALUES (1, ?)", (str(uuid.uuid4()),))
             migrate(p, staged)
-            populate(p, day, scale, staged)
+            populate(p, day, scale, staged, as_of=as_of)
             checked_dir(p)
             os.replace(staged, p / DB)
         finally:
@@ -249,6 +253,7 @@ def main() -> None:
     parser.add_argument("action", choices=("init", "reset", "serve"))
     parser.add_argument("--dir", required=True, type=Path)
     parser.add_argument("--date", type=date.fromisoformat)
+    parser.add_argument("--as-of", type=clock_time.fromisoformat, help="optional Shanghai local cutoff (HH:MM)")
     parser.add_argument("--scale", choices=("light", "full"), default="light")
     parser.add_argument("--api-port", type=int, default=18080)
     parser.add_argument("--tourist-port", type=int, default=15173)
@@ -260,11 +265,15 @@ def main() -> None:
         return
     if args.date is None:
         parser.error("--date is required for init and reset")
+    now = datetime.now(SHANGHAI).replace(tzinfo=None)
+    if args.date > now.date() or (args.as_of is not None and
+            (args.as_of.tzinfo is not None or datetime.combine(args.date, args.as_of) > now)):
+        parser.error("seed date and local cutoff cannot be in the future or use a timezone offset")
     if args.action == "init":
         p = create(args.dir)
     else:
         p = checked_dir(args.dir)
-    reset(p, args.date, args.scale)
+    reset(p, args.date, args.scale, as_of=args.as_of)
 
 
 if __name__ == "__main__":

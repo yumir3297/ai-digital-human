@@ -26,7 +26,7 @@ class OpsDemoDatasetTests(unittest.TestCase):
         self.assertTrue(all(c["session_id"].startswith("ops-demo:") for c in chats.values()))
         local_times = [datetime.fromisoformat(c["created_at"]).replace(tzinfo=timezone.utc).astimezone(module.SHANGHAI) for c in chats.values()]
         self.assertTrue(all(date(2026, 11, 25) <= t.date() <= day for t in local_times))
-        self.assertTrue(all(t.time() == datetime.min.time() for t in local_times if t.date() == day))
+        self.assertGreater(len({t.time() for t in local_times if t.date() == day}), 2)
         self.assertTrue(all("T" not in c["created_at"] and len(c["created_at"]) == 26 for c in chats.values()))
         counts = Counter(c["normalized_query"] for c in chats.values() if c["hit_level"] == "rag_insufficient")
         for blind in data["blind_spots"]:
@@ -56,13 +56,14 @@ class OpsDemoDatasetTests(unittest.TestCase):
                                       len(data["blind_spots"])), expected)
                     self.assertEqual([c["created_at"] for c in chats], sorted(c["created_at"] for c in chats))
                     self.assertEqual([c["id"] for c in chats], list(range(1, len(chats) + 1)))
-                    self.assertGreaterEqual(len({c["normalized_query"] for c in chats if c["sources"]}), 30)
+                    self.assertGreaterEqual(len({c["normalized_query"] for c in chats if c["sources"]}), 55 if scale == "full" else 36)
                     self.assertEqual({c["input_mode"] for c in chats}, {"text", "voice"})
                     self.assertGreaterEqual(len({c["response_strategy"] for c in chats}), 4)
                     self.assertGreaterEqual(len({s["title"] for c in chats for s in c["sources"]}), 10)
                     self.assertTrue(any(c["emotion_conflict"] for c in chats))
                     self.assertTrue(any(c["input_mode"] == "voice" and c["audio_emotion"] is None for c in chats))
-                    self.assertTrue(all(c["response_strategy"] == c["fused_emotion"] for c in chats))
+                    self.assertTrue(any(c["fused_emotion"] != "neutral" and c["response_strategy"] == "neutral" for c in chats))
+                    self.assertTrue(any(c["response_strategy"] == "clarify" and c["fused_emotion"] == "neutral" for c in chats))
                     self.assertTrue(all(c["input_mode"] == "voice" for c in chats if c["audio_emotion"] is not None))
                     self.assertTrue(all(s["synthetic"] and s["snippet"] in c["answer"]
                                         for c in chats for s in c["sources"]))
@@ -74,8 +75,7 @@ class OpsDemoDatasetTests(unittest.TestCase):
                         start, end = local[group[0]["id"]], local[group[-1]["id"]]
                         self.assertEqual(start.date(), end.date())
                         self.assertLess(end - start, timedelta(minutes=40))
-                        if start.date() != day:
-                            self.assertLess(start, end)
+                        self.assertLess(start, end)
                         self.assertEqual(len({c["raw_query"] for c in group}), len(group))
                     for profile in data["visitors"]:
                         group = by_session[profile["session_id"]]
@@ -86,20 +86,36 @@ class OpsDemoDatasetTests(unittest.TestCase):
                     self.assert_feedback(data, chats, day)
                     self.assert_blind_spots(data, by_query)
 
+    def test_same_day_cutoff_supports_morning_and_preopening(self):
+        day = date(2026, 12, 24)
+        for hour in (0, 8, 10, 13, 18):
+            for scale in ("light", "full"):
+                with self.subTest(hour=hour, scale=scale):
+                    cutoff = datetime.combine(day, datetime.min.time()) + timedelta(hours=hour)
+                    data = module.build_dataset(day, scale, cutoff=cutoff)
+                    self.assertEqual(data, module.build_dataset(day, scale, cutoff=cutoff))
+                    boundary = module.utc_text(cutoff)
+                    midnight = module.utc_text(datetime.combine(day, datetime.min.time()))
+                    self.assertTrue(all(row["created_at"] <= boundary for key in ("chats", "feedback") for row in data[key]))
+                    self.assertEqual(any(row["created_at"] >= midnight for row in data["feedback"]), hour >= 10)
+
     def assert_feedback(self, data, chats, day):
         ratings = data["feedback"]
         by_id = {chat["id"]: chat for chat in chats}
         self.assertEqual(len({r["chat_log_id"] for r in ratings}), len(ratings))
         self.assertEqual({r["rating"] for r in ratings}, {"positive", "negative"})
         self.assertEqual({by_id[r["chat_log_id"]]["hit_level"] for r in ratings}, set(module.LATENCY))
-        self.assertGreater(max(r["chat_log_id"] for r in ratings), len(chats) // 2)
+        midnight = module.utc_text(datetime.combine(day, datetime.min.time()))
+        week_start = module.utc_text(datetime.combine(day - timedelta(days=6), datetime.min.time()))
+        self.assertTrue(any(by_id[r["chat_log_id"]]["created_at"] >= midnight for r in ratings))
+        self.assertGreaterEqual(sum(by_id[r["chat_log_id"]]["created_at"] >= week_start for r in ratings), 3)
         for rating in ratings:
             chat = by_id[rating["chat_log_id"]]
             self.assertEqual(rating["session_id"], chat["session_id"])
             self.assertTrue(rating["is_demo"] and rating["comment"])
             self.assertEqual(rating["reason_code"] is not None, rating["rating"] == "negative")
             self.assertLess(chat["created_at"], rating["created_at"])
-            self.assertLessEqual(rating["created_at"], module.utc_text(datetime.combine(day, datetime.min.time())))
+            self.assertLess(rating["created_at"], module.utc_text(datetime.combine(day + timedelta(days=1), datetime.min.time())))
 
     def assert_blind_spots(self, data, by_query):
         faqs = {f["id"]: f for f in data["faqs"]}

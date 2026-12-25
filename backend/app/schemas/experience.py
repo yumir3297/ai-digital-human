@@ -44,9 +44,21 @@ class ExperienceSuggestion(BaseModel):
     detail: str
 
 
+class ExperiencePathItem(BaseModel):
+    level: str
+    label: str
+    count: int
+    ratio: float
+
+
 class ExperienceReport(BaseModel):
     range: str
+    timezone: str
+    window_start: datetime
+    window_end: datetime
     data_mode: Literal["real", "demo", "empty"]
+    synthetic_count: int
+    live_count: int
     generated_at: datetime
     service_sessions: int
     interaction_count: int
@@ -59,4 +71,5 @@ class ExperienceReport(BaseModel):
     trend: list[ExperienceTrendItem]
     hot_questions: list[ExperienceTopicItem]
     negative_reasons: list[ExperienceTopicItem]
+    hit_distribution: list[ExperiencePathItem]
     suggestions: list[ExperienceSuggestion]

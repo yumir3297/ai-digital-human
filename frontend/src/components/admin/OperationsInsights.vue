@@ -11,8 +11,8 @@
         <button type="button" :disabled="loading" @click="refresh">刷新</button>
       </div>
       <p v-if="data && !loading" class="report-meta">
-        {{ modeLabel }}<template v-if="data.data_mode === 'demo' && data.synthetic_count != null"> · 合成 {{ data.synthetic_count }} 条 · 本机实测 {{ data.live_count }} 条</template>
-        <template v-if="data.window_start"> · {{ dayLabel(data.window_start) }} 至 {{ data.trend.at(-1)?.date }}</template>
+        {{ modeLabel }}<template v-if="data.data_mode === 'demo' && data.synthetic_count != null"> · 合成问答 {{ numberFormat.format(data.synthetic_count) }} 条 · 本机实测问答 {{ numberFormat.format(data.live_count) }} 条</template>
+        <template v-if="data.window_start && data.window_end"> · {{ dayLabel(data.window_start) }} 至 {{ dayLabel(new Date(Date.parse(data.window_end) - 1)) }}</template>
         · 更新于 {{ timeLabel(data.generated_at) }}
       </p>
     </header>
@@ -96,15 +96,26 @@
           <h3>{{ feedback ? '评价记录' : '问答记录' }}</h3>
           <p>{{ ranges.find(item => item.key === range)?.label }}<template v-if="path"> · {{ pathLabel(path) }}</template><template v-if="rating"> · {{ ratingLabel(rating) }}</template></p>
         </div>
-        <div v-if="feedback" class="controls" role="group" aria-label="评价筛选">
-          <button type="button" :aria-pressed="rating === 'negative'" @click="setQuery({ rating: 'negative', logId: undefined })">差评</button>
-          <button type="button" :aria-pressed="rating === 'positive'" @click="setQuery({ rating: 'positive', logId: undefined })">好评</button>
+        <div class="controls">
+          <label v-if="feedback" class="filter-select">
+            回答路径
+            <select :value="path" @change="setQuery({ path: $event.target.value || undefined, logId: undefined })">
+              <option value="">全部路径</option>
+              <option v-if="path && !data?.hit_distribution?.some(item => item.level === path)" :value="path">{{ pathLabel(path) }}</option>
+              <option v-for="item in data?.hit_distribution" :key="item.level" :value="item.level">{{ item.label }}</option>
+            </select>
+          </label>
+          <div class="controls" role="group" aria-label="评价筛选">
+            <button v-if="!feedback" type="button" :aria-pressed="!rating" @click="setQuery({ rating: undefined, logId: undefined })">全部问答</button>
+            <button type="button" :aria-pressed="rating === 'negative'" @click="setQuery({ rating: 'negative', logId: undefined })">差评</button>
+            <button type="button" :aria-pressed="rating === 'positive'" @click="setQuery({ rating: 'positive', logId: undefined })">好评</button>
+          </div>
+          <button v-if="!feedback && path" type="button" @click="filterQuestions({ path: undefined })">清除路径</button>
         </div>
-        <button v-else-if="path || rating" type="button" @click="filterQuestions({ path: undefined, rating: undefined })">清除筛选</button>
       </div>
       <p v-if="listLoading" role="status">加载问答中…</p>
       <p v-else-if="listError" role="alert">{{ listError }} <button @click="loadList(failedCursor)">重试</button></p>
-      <p v-else-if="!items.length" class="admin-notice">当前筛选没有{{ feedback ? '评价' : '问答' }}记录。</p>
+      <p v-else-if="!items.length" class="admin-notice">{{ emptyListMessage }}</p>
       <button v-for="item in items" :key="item.id" class="row" @click="showDetail(item.id, $event)">
         <span>{{ item.raw_query || item.normalized_query }}
           <small>{{ timeLabel(item.created_at) }} · {{ pathLabel(item.hit_level) }} · {{ originLabel(item.origin) }} · {{ ratingLabel(item.feedback?.rating) }}<template v-if="feedback && item.feedback?.reason_code"> · {{ reasonLabel(item.feedback.reason_code) }}</template></small>
@@ -186,12 +197,18 @@ const timeFormat = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
 });
 const numberFormat = new Intl.NumberFormat('zh-CN');
+const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
 const modeLabel = computed(() => ({ real: '运营数据', demo: '演示数据', empty: '当前范围无记录' })[data.value?.data_mode]);
 const percent = value => value == null ? '—' : `${value}%`;
 const ratio = value => value == null ? '—' : `${(value * 100).toFixed(1)}%`;
 const show = value => value == null || value === '' ? '未提供' : value;
 const timeLabel = value => value && !Number.isNaN(Date.parse(value)) ? timeFormat.format(new Date(value)) : '未提供';
-const dayLabel = value => value?.slice(0, 10) || '未提供';
+const dayLabel = value => dayFormat.format(new Date(value));
+const emptyListMessage = computed(() => {
+  if (feedback.value && data.value?.feedback_count === 0) return '当前时间范围没有有效评价，可切换统计范围查看。';
+  if (path.value || rating.value) return '当前筛选没有匹配记录，可调整筛选条件。';
+  return '当前时间范围没有问答记录。';
+});
 const ratingLabel = value => ({ positive: '好评', negative: '差评' })[value] || '未评价';
 const reasonLabel = value => ({ accuracy: '回答不准确', detail: '内容不够详细', recommendation: '推荐不符合需求', latency: '回复等待较久', other: '其他建议' })[value] || value;
 const inputLabel = value => ({ text: '文字', voice: '语音', audio: '语音' })[value] || show(value);
@@ -368,6 +385,8 @@ onBeforeUnmount(() => {
 .operations-controls, .controls, .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .operations-controls { flex-wrap: wrap; }
 .controls { flex-wrap: wrap; justify-content: flex-start; }
+.filter-select { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.filter-select select { max-width: 12rem; color: inherit; font: inherit; border: 1px solid #d6e0d8; border-radius: 6px; background: white; padding: 6px; }
 .operations h2, .operations h3 { margin: 0; }
 .operations h2 { font-size: 17px; }
 .operations h3 { font-size: 16px; }

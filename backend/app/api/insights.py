@@ -255,7 +255,7 @@ async def get_experience_report(
     _: None = Depends(require_admin_token),
     db: AsyncSession = Depends(get_db_session),
 ) -> ExperienceReport:
-    return await ExperienceReportService(db, get_app_settings().admin_demo_mode).build(range)
+    return await ExperienceReportService(db, get_app_settings().admin_demo_mode).build(range, _hit_level_label)
 
 
 @router.get("/operations/health")
