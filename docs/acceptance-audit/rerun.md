@@ -482,3 +482,14 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | --- | --- |
 | `locker-scope-review.wVHctsZo/1/receipt.json` | `29ae60c6d25f7cd4a49adcdcb495a6124d1f5b155a5a68dd6a1849df8001e8c5` |
 | `locker-scope-review.wVHctsZo/2/receipt.json` | `c4a370e0a8cbf1d0be1250573e3c5aaccea3cb154c93d62e468e7cc1be5a7d8a` |
+
+## 后置星期说明复验
+
+沿用[发布入口隔离命令](#已发布资料的原问入口)。在 `638a08cad4739f99409bd0241ec7db742a3b7645` 用上一节单景点夹具及原哈希回归，退出 `0`。新独立夹具运行于 `2120d4bb899150d766b5a088f5452e1bfa898cf9`，参数 `--fixture eval/competition_rc/published_locker_weekday_holdout.json --fixture-sha256 a54916f1fd6af192cea91e32d4e886de1337a621435cf3708df40a7ea2bf00b0`，退出 `2`。两臂共用生产发布服务、HTTP/SSE 和 SQL 仓库检索；SQLite、知识与审核为隔离合成数据，向量写入和生成使用替身。对留存发布库副本调用生产取证函数，核实两道可答漏题都有当版获审原句（关联公示使用重审版）；这一步仅作诊断，使用的结构化条件没有传入原问，结果不计入入口成绩。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-weekday-regression.g8zr7aQ2/receipt.json` | `2959a075676273a5094f31fb194fe686089367b3386ddcb358d641a51c4a755d` |
+| `locker-weekday-holdout.dmEdgjhX/receipt.json` | `f0365b933cbbb6eb0d323fb39b539fed1ec051c3e9370c6df8fd17b69a3aef84` |
+
+[脱敏聚合](results/published-locker-weekday-acceptance.json)分别记录取回候选、澄清、SSE 来源、替身输入、引用与换版。冻结输入、评分器及既有回执保持不变。
