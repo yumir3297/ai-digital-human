@@ -1,0 +1,135 @@
+{
+  "entries": [
+    {
+      "id": 7311,
+      "title": "槐羽坡景园",
+      "subject_id": 7311,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "槐羽坡景园的步道从南门进入。\n每周一，槐羽坡景园的行李寄存点设在南门问讯台旁。",
+          "reviews": [
+            {
+              "day": "monday",
+              "quote": "每周一，槐羽坡景园的行李寄存点设在南门问讯台旁。",
+              "value": "南门问讯台旁"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7312,
+      "title": "岚陶坞展园",
+      "subject_id": 7312,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周三，岚陶坞展园的行李寄存处设在陶作馆西廊入口。\n周五，岚陶坞展园的行李寄存处设在北门票厅内。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "周三，岚陶坞展园的行李寄存处设在陶作馆西廊入口。",
+              "value": "陶作馆西廊入口"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7313,
+      "title": "星苇汀湿地园",
+      "subject_id": 7313,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "星期六，星苇汀湿地园的行李寄存点设在观鸟桥东端的木亭内。\n星期一，星苇汀湿地园的行李寄存点设在东门游客中心。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "星期六，星苇汀湿地园的行李寄存点设在观鸟桥东端的木亭内。",
+              "value": "观鸟桥东端的木亭内"
+            },
+            {
+              "day": "monday",
+              "quote": "星期一，星苇汀湿地园的行李寄存点设在东门游客中心。",
+              "value": "东门游客中心"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7314,
+      "title": "叠雾坪观景园",
+      "subject_id": 7314,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "叠雾坪观景园的云阶步道连接山门与上层观景台。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 7315,
+      "title": "叠雾坪观景园周末便民服务公示",
+      "subject_id": 7314,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "本公示适用于叠雾坪观景园。\n每周日，叠雾坪观景园的行李寄存处设在云阶步道下口的服务屋内。",
+          "reviews": [
+            {
+              "day": "sunday",
+              "quote": "每周日，叠雾坪观景园的行李寄存处设在云阶步道下口的服务屋内。",
+              "value": "云阶步道下口的服务屋内"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "locker-location-01",
+      "query": "周一去槐羽坡景园，行李该到哪儿寄存？",
+      "expected_quote": "每周一，槐羽坡景园的行李寄存点设在南门问讯台旁。"
+    },
+    {
+      "id": "locker-location-02",
+      "query": "岚陶坞展园的行李寄存处，星期三设在哪里？",
+      "expected_quote": "周三，岚陶坞展园的行李寄存处设在陶作馆西廊入口。"
+    },
+    {
+      "id": "locker-location-03",
+      "query": "想在星苇汀湿地园寄存行李，星期六我得去哪儿？",
+      "expected_quote": "星期六，星苇汀湿地园的行李寄存点设在观鸟桥东端的木亭内。"
+    },
+    {
+      "id": "locker-location-04",
+      "query": "在叠雾坪观景园，周日要把行李送到哪里寄存？",
+      "expected_quote": "每周日，叠雾坪观景园的行李寄存处设在云阶步道下口的服务屋内。"
+    },
+    {
+      "id": "locker-location-05",
+      "query": "槐羽坡景园星期二的行李寄存点在哪儿？",
+      "expected_quote": null
+    },
+    {
+      "id": "locker-location-06",
+      "query": "到了周五，岚陶坞展园的行李可以寄存在哪里？",
+      "expected_quote": null
+    },
+    {
+      "id": "locker-location-07",
+      "query": "星期六在星苇汀湿地园，哪里能寄存一只三十寸行李箱？",
+      "expected_quote": null
+    },
+    {
+      "id": "locker-location-08",
+      "query": "周一在槐羽坡景园和星苇汀湿地园，行李分别要到哪里寄存？",
+      "expected_quote": null
+    }
+  ]
+}
