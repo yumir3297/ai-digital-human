@@ -184,3 +184,21 @@ node frontend/tests/e2e/claim-review-demo.e2e.mjs "$OUT/claim-review-demo.json" 
 本次 Python 运行另用 `sandbox-exec -p '(version 1)(allow default)(deny network*)'` 禁网。预期 CLI 验证均通过，浏览器输出 8 行 `PASS`，普通 RAG 可见引用 `1/1/1/1`，展示臂 `1/0/0/1`（按演示顺序）。[公开 JSON](results/claim-review-demo.json) 只含计数、环境和原件哈希。
 
 本地受限原件目录：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/claim-review-display.rQwAm6la/`。`claim-review-demo.json` 包含逐例阶段和捕获的 SSE，SHA-256 `9a091b6bdb43ca4e887c88086a67e7c1294275876d6375ede5c403b9e6a78fb2`。`*-review_demo.png` 是四个展示臂的文字记录截图，`*-source.png` 是点击引用后的资料面板，`claim-review-demo-aggregate.json` 是同次浏览器计数。原件和截图未随分支发布。
+
+## 自然语言寄存点试点与冻结集复跑
+
+运行源码为 `1727d4d573ae51b59c3145f581c4acd670fadfc2`。试点是独立于冻结题的 14 组单因素配对；两臂使用生产构建入口、同一合成 SQLite 发布快照、仓库回退检索和内建 stub，仅试点臂配置指定景点的逐日寄存位置审核。FAQ、缓存、GuideLoop 另有实际命中的基线对照。阶段记录是门禁前实际检索、SSE 来源、生成入口、最终文本引用；该批没有页面测量。
+
+从仓库根运行（`$PY` 为已安装项目依赖的 Python；本次使用 macOS arm64、Python 3.13.16）：
+
+```sh
+umask 077
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/locker-acceptance.XXXXXXXX")
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m eval.competition_rc.reviewed_locker_acceptance > "$OUT/paired.json" 2> "$OUT/paired.stderr.txt"
+```
+
+预期 14 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 4 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/locker-1727d4d.FnB2L2Wo/paired.json`，SHA-256 `2251730c116fd74952b7135b273dfb559f15dbd910cf8f0ab116375b159691a3`。
+
+冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-1727d4d.Ne2jeNHO/qa-50-1727d4d.json`，SHA-256 `fbbb36b973249f29acc4f06ac6aafe7d896c208eaead536259512d1b62800518`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-1727d4d.json)。
