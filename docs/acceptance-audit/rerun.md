@@ -374,3 +374,23 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `published-support-confirmation.LT0hVvxO/receipt.json` | `1b39fa1ec3a3c30568315a70b56d69114b5fcad554739bd6ea492d550e5c9d62` |
 
 [公开聚合](results/published-support-followup.json)核对了两臂实际发出的 SSE 引用键、来源条目与版本、替身输入以及引用。换版检查严格要求旧公示仍在检索候选，才把换版后的无引用计为已验证的审核失效；随后必须由重审后的新公示恢复引用。独立夹具未通过，冻结 50 题沿用原判分和原负结果。
+
+## 受管问答边界复验
+
+沿用[原问入口隔离命令](#已发布资料的原问入口)，每次新建 `$OUT`。前两批是已见问题的回归，使用 `f45803747de918cc9e0a2359137695894782f7d6` 及上一节的两份夹具和哈希，均预期退出 `0`。新寄存盲测使用 `b40dec94016a11e301ee13488297d53aa12f905f`，将夹具参数替换为：
+
+```sh
+--fixture eval/competition_rc/published_locker_blind.json \
+--fixture-sha256 0c64055927a39f91ec13f6e5cb6c617db4ffa45fd7c89e00bc9f05fd99006f12
+```
+
+新盲测预期退出 `2`：审核臂 0/4 精确给引、缺证 0/4 错引用。三批寄存问句共 54 次 HTTP/SSE 观测，两批回归验证了初版给引、旧审核失效与重审恢复；新盲测未进入完整审核核验。另有 18 次电话诊断观测（`0bb29b243c916e90e8dcdbd5bdb95dbf91082536`，夹具 `published_support_blind.json`，哈希 `8f385ccf9d4cf3caa00cbca81e46fea36fa836892295b5702074611341e72626`，预期退出 `2`）；首次加载因字符串 ID 失败，修正为整数后执行。电话不属于寄存，夹具的寄存审核标记语义无效，该轮只作范围外观察。所有运行使用隔离 SQLite、生产发布服务与 SQL 问答回退、向量写入替身和内建生成替身。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `published-support-blind.c1lF5nEJ/1/receipt.json` | `31e5bfed9f7e5cba80f5902e6882044d09dd509886735cb9528231043b3dbf1e` |
+| `published-support-blind.c1lF5nEJ/2/receipt.json` | `3e2ba5617dfb743044cea455b86296730e89b716ae552363296275d354167593` |
+| `published-locker-blind.O1MrYfsR/receipt.json` | `34c9c289a0c0e89fcbfde216ce18707fe89369b48f9a5915f6937da3993ed0a8` |
+| `published-support-blind-int.gCjHewjl/receipt.json` | `cd04f6c00f06a9a07ed9503bcd4e08f225b8aaf730536d79c1ec3ccbe55e531b` |
+
+[脱敏聚合](results/published-support-boundary.json)按夹具分别给出计数。原 50 题的发布器只发布正文与景点范围关联，未配置审核事实；题、评分器和已有冻结集结果均未更改。

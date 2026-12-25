@@ -1,0 +1,215 @@
+{
+  "original_regression": {
+    "commit": "f45803747de918cc9e0a2359137695894782f7d6",
+    "fixture_sha256": "2b90a561b77646bb3f12198472e31c8398fc9137763cd51b8bb89d401dd40d86",
+    "runner_sha256": "d6b2b1591dae9ee612ee17bb69fba4524745149b0f43580d01a2f4709306b5d2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 1,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 1,
+        "answerable_without_sources": 2,
+        "unsupported_with_sources": 3,
+        "answerable_with_missing_attraction_target": 2,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 3,
+        "unsupported_with_citations": 3
+      },
+      "reviewed": {
+        "answerable_exact": 4,
+        "answerable_total": 4,
+        "unsupported_suppressed": 4,
+        "unsupported_total": 4,
+        "complete_parse": 7,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 4,
+        "answerable_without_sources": 0,
+        "unsupported_with_sources": 0,
+        "answerable_with_missing_attraction_target": 0,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 0,
+        "unsupported_with_citations": 0
+      }
+    },
+    "production_sample_passed": true,
+    "raw_sha256": "31e5bfed9f7e5cba80f5902e6882044d09dd509886735cb9528231043b3dbf1e",
+    "command_exit": 0,
+    "observations": 18,
+    "publications": 13,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": true,
+      "stale_candidate_retrieved": true,
+      "stale_turn_blocked": true,
+      "renewed_turn_exact": true
+    }
+  },
+  "previous_confirmation_regression": {
+    "commit": "f45803747de918cc9e0a2359137695894782f7d6",
+    "fixture_sha256": "e81d55823c5370837fb21fb79bcad4c105eb389fca88227f13bc70a3570e71c3",
+    "runner_sha256": "d6b2b1591dae9ee612ee17bb69fba4524745149b0f43580d01a2f4709306b5d2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 1,
+        "answerable_total": 4,
+        "unsupported_suppressed": 1,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 1,
+        "answerable_without_sources": 2,
+        "unsupported_with_sources": 3,
+        "answerable_with_missing_attraction_target": 2,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 3,
+        "unsupported_with_citations": 3
+      },
+      "reviewed": {
+        "answerable_exact": 4,
+        "answerable_total": 4,
+        "unsupported_suppressed": 4,
+        "unsupported_total": 4,
+        "complete_parse": 7,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 4,
+        "answerable_without_sources": 0,
+        "unsupported_with_sources": 0,
+        "answerable_with_missing_attraction_target": 0,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 0,
+        "unsupported_with_citations": 0
+      }
+    },
+    "production_sample_passed": true,
+    "raw_sha256": "3e2ba5617dfb743044cea455b86296730e89b716ae552363296275d354167593",
+    "command_exit": 0,
+    "observations": 18,
+    "publications": 14,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": true,
+      "stale_candidate_retrieved": true,
+      "stale_turn_blocked": true,
+      "renewed_turn_exact": true
+    }
+  },
+  "out_of_scope_telephone_diagnostic": {
+    "commit": "0bb29b243c916e90e8dcdbd5bdb95dbf91082536",
+    "fixture_sha256": "8f385ccf9d4cf3caa00cbca81e46fea36fa836892295b5702074611341e72626",
+    "runner_sha256": "d6b2b1591dae9ee612ee17bb69fba4524745149b0f43580d01a2f4709306b5d2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 1,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 1,
+        "answerable_without_sources": 2,
+        "unsupported_with_sources": 3,
+        "answerable_with_missing_attraction_target": 2,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 3,
+        "unsupported_with_citations": 3
+      },
+      "reviewed": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 2,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 1,
+        "answerable_without_sources": 2,
+        "unsupported_with_sources": 2,
+        "answerable_with_missing_attraction_target": 2,
+        "unsupported_with_ambiguous_attraction_name": 1,
+        "unsupported_with_generation": 2,
+        "unsupported_with_citations": 2
+      }
+    },
+    "production_sample_passed": false,
+    "raw_sha256": "cd04f6c00f06a9a07ed9503bcd4e08f225b8aaf730536d79c1ec3ccbe55e531b",
+    "command_exit": 2,
+    "observations": 18,
+    "publications": 10,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": false,
+      "stale_candidate_retrieved": false,
+      "stale_turn_blocked": false,
+      "renewed_turn_exact": false
+    }
+  },
+  "independent_locker_holdout": {
+    "commit": "b40dec94016a11e301ee13488297d53aa12f905f",
+    "fixture_sha256": "0c64055927a39f91ec13f6e5cb6c617db4ffa45fd7c89e00bc9f05fd99006f12",
+    "runner_sha256": "d6b2b1591dae9ee612ee17bb69fba4524745149b0f43580d01a2f4709306b5d2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 2,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 1,
+        "answerable_without_sources": 3,
+        "unsupported_with_sources": 2,
+        "answerable_with_missing_attraction_target": 3,
+        "unsupported_with_ambiguous_attraction_name": 0,
+        "unsupported_with_generation": 2,
+        "unsupported_with_citations": 2
+      },
+      "reviewed": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 4,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_with_required_quote": 0,
+        "answerable_without_sources": 4,
+        "unsupported_with_sources": 0,
+        "answerable_with_missing_attraction_target": 3,
+        "unsupported_with_ambiguous_attraction_name": 1,
+        "unsupported_with_generation": 0,
+        "unsupported_with_citations": 0
+      }
+    },
+    "production_sample_passed": false,
+    "raw_sha256": "34c9c289a0c0e89fcbfde216ce18707fe89369b48f9a5915f6937da3993ed0a8",
+    "command_exit": 2,
+    "observations": 18,
+    "publications": 10,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": false,
+      "stale_candidate_retrieved": false,
+      "stale_turn_blocked": true,
+      "renewed_turn_exact": false
+    }
+  },
+  "frozen_50_replayed": false,
+  "advance_to_frozen": false,
+  "default_review_allowlists_enabled": false,
+  "ordinary_original_8_unchanged_against_pre_patch": true,
+  "boundary": "Isolated production HTTP, publication service and SQL fallback. Synthetic sources and reviews; deterministic embedding, vector write double and built-in generation stub. The telephone diagnostic is outside the configured locker attribute, and its seeded locker labels are invalid for telephone support. No real generation, browser or live deployment."
+}
