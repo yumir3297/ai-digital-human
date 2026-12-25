@@ -1,0 +1,108 @@
+{
+  "kind": "independent_synthetic_display_only",
+  "browser": "159.0.8154.113",
+  "transport": "captured SSE replay",
+  "rows": [
+    {
+      "case_id": "reviewed-v1",
+      "arm": "ordinary_rag",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "reviewed-v1",
+      "arm": "review_demo",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rejected-condition",
+      "arm": "ordinary_rag",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rejected-condition",
+      "arm": "review_demo",
+      "retrieval": 1,
+      "sse_sources": 0,
+      "generation_input": 0,
+      "generation_calls": 0,
+      "text_markers": 0,
+      "browser_citations": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "unreviewed-v2",
+      "arm": "ordinary_rag",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "unreviewed-v2",
+      "arm": "review_demo",
+      "retrieval": 1,
+      "sse_sources": 0,
+      "generation_input": 0,
+      "generation_calls": 0,
+      "text_markers": 0,
+      "browser_citations": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "reviewed-v3",
+      "arm": "ordinary_rag",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "reviewed-v3",
+      "arm": "review_demo",
+      "retrieval": 1,
+      "sse_sources": 1,
+      "generation_input": 1,
+      "generation_calls": 1,
+      "text_markers": 1,
+      "browser_citations": 1,
+      "hit_level": "rag_llm_fallback"
+    }
+  ],
+  "source_sha": "9e7c5baedba8f357e55bec4fadcd0b13b8db334a",
+  "paired_cases": 4,
+  "raw_sha256": "9a091b6bdb43ca4e887c88086a67e7c1294275876d6375ede5c403b9e6a78fb2",
+  "environment": {
+    "python": "3.13.16",
+    "node": "24.11.0",
+    "playwright_core": "1.65.1",
+    "vite": "7.3.8",
+    "platform": "macOS arm64",
+    "db": "in-memory SQLite",
+    "retrieval": "repository-backed, no vector model",
+    "generation": "built-in stub, no provider call"
+  }
+}

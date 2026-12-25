@@ -165,3 +165,22 @@ PYTHONDONTWRITEBYTECODE=1 python3 eval/scenario_rubric/export_summary.py \
 ```
 
 成功标准是**输出身份、分母及哈希匹配且负结果没有被隐藏**；不是全部断言通过即宣布真实生成或浏览器通过。数据本机目录已设置为用户独占；复跑后若输出权限宽松，请将**原件**限制为用户可读。公开仓库绝不包含模型权重、真实凭据、私有截图或逐题回答。
+
+## 合成答辩演示与浏览器回放
+
+运行源码、后端和浏览器脚本均为 `9e7c5baedba8f357e55bec4fadcd0b13b8db334a`。环境：macOS arm64、Python 3.13.16、Node 24.11.0、Vite 7.3.8、Playwright Core 1.65.1、Chrome 159.0.8154.113；使用内存 SQLite、生产仓库检索与内建 stub。真实执行 Chrome 游客端构建；聊天请求被截获并返回对应后端运行的 SSE 事件，不访问实际后端或模型供应商。
+
+从仓库根目录执行（`$PY` 指向已安装项目依赖的 Python；前端须先安装锁文件中的项目依赖；已有 Chrome 时可用 `PLAYWRIGHT_EXECUTABLE_PATH` 指定其可执行文件）：
+
+```sh
+umask 077
+OUT=$(mktemp -d "${TMPDIR:-/tmp}/claim-review-display.XXXXXXXX")
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m eval.competition_rc.claim_review_demo > "$OUT/claim-review-demo.json"
+npm --prefix frontend run build:tourist
+node frontend/tests/e2e/claim-review-demo.e2e.mjs "$OUT/claim-review-demo.json" "$OUT"
+```
+
+本次 Python 运行另用 `sandbox-exec -p '(version 1)(allow default)(deny network*)'` 禁网。预期 CLI 验证均通过，浏览器输出 8 行 `PASS`，普通 RAG 可见引用 `1/1/1/1`，展示臂 `1/0/0/1`（按演示顺序）。[公开 JSON](results/claim-review-demo.json) 只含计数、环境和原件哈希。
+
+本地受限原件目录：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/claim-review-display.rQwAm6la/`。`claim-review-demo.json` 包含逐例阶段和捕获的 SSE，SHA-256 `9a091b6bdb43ca4e887c88086a67e7c1294275876d6375ede5c403b9e6a78fb2`。`*-review_demo.png` 是四个展示臂的文字记录截图，`*-source.png` 是点击引用后的资料面板，`claim-review-demo-aggregate.json` 是同次浏览器计数。原件和截图未随分支发布。
