@@ -1,0 +1,109 @@
+{
+  "previous_subject_holdout_regression": {
+    "commit": "77190e7effceccd6fb457c3f9d30bf232cccb4ab",
+    "fixture_sha256": "2ab7678f4e70722e678482b48c2ad4e19ff3aee531499d53b74410ca9095a2eb",
+    "runner_sha256": "867bd6e74f4b0aed7e01de762eaa36a3084173a64343b89f23355d716dc001c2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 1,
+        "answerable_total": 4,
+        "unsupported_suppressed": 3,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_clarified": 0,
+        "unsupported_clarified": 0,
+        "unsupported_with_candidates": 1,
+        "unsupported_with_complete_parse_and_no_sources": 0,
+        "unsupported_with_generation_input": 1,
+        "unsupported_with_citations": 1
+      },
+      "reviewed": {
+        "answerable_exact": 4,
+        "answerable_total": 4,
+        "unsupported_suppressed": 4,
+        "unsupported_total": 4,
+        "complete_parse": 4,
+        "alignment_failures": 0,
+        "answerable_clarified": 0,
+        "unsupported_clarified": 4,
+        "unsupported_with_candidates": 0,
+        "unsupported_with_complete_parse_and_no_sources": 0,
+        "unsupported_with_generation_input": 0,
+        "unsupported_with_citations": 0
+      }
+    },
+    "production_sample_passed": true,
+    "exit_code": 0,
+    "receipt_sha256": "2473fa0e664188d87039a6d4cb0672799d8c4742e55a5514956724cee3fd9e3f",
+    "observations": 18,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": true,
+      "stale_candidate_retrieved": true,
+      "stale_turn_blocked": true,
+      "renewed_turn_exact": true
+    },
+    "ordinary_turns_same_parse_retrieval_evidence_and_output": 8
+  },
+  "independent_dialogue_confirmation": {
+    "commit": "2b673186159974653191a3132729908a147f1d82",
+    "fixture_sha256": "a9a81da4c4acd6e2281b6df0dbb498e6ff431581ad2a6b6dfbe3999f7b93b0a7",
+    "runner_sha256": "867bd6e74f4b0aed7e01de762eaa36a3084173a64343b89f23355d716dc001c2",
+    "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+    "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.16",
+    "summary": {
+      "ordinary": {
+        "answerable_exact": 0,
+        "answerable_total": 4,
+        "unsupported_suppressed": 1,
+        "unsupported_total": 4,
+        "complete_parse": 0,
+        "alignment_failures": 0,
+        "answerable_clarified": 0,
+        "unsupported_clarified": 0,
+        "unsupported_with_candidates": 3,
+        "unsupported_with_complete_parse_and_no_sources": 0,
+        "unsupported_with_generation_input": 3,
+        "unsupported_with_citations": 3
+      },
+      "reviewed": {
+        "answerable_exact": 2,
+        "answerable_total": 4,
+        "unsupported_suppressed": 4,
+        "unsupported_total": 4,
+        "complete_parse": 4,
+        "alignment_failures": 0,
+        "answerable_clarified": 2,
+        "unsupported_clarified": 2,
+        "unsupported_with_candidates": 2,
+        "unsupported_with_complete_parse_and_no_sources": 2,
+        "unsupported_with_generation_input": 0,
+        "unsupported_with_citations": 0
+      }
+    },
+    "production_sample_passed": false,
+    "exit_code": 2,
+    "receipt_sha256": "4ef1427c82005f0bd3586cd46c97df88bbfb71d8ff80753d875fae63cb09bc63",
+    "observations": 18,
+    "version_checks": {
+      "review_visibility_correct": true,
+      "initial_turn_exact": false,
+      "stale_candidate_retrieved": false,
+      "stale_turn_blocked": true,
+      "renewed_turn_exact": false
+    },
+    "publication_verification": {
+      "linked_notice_current_review_matches_subject_revision": true,
+      "complete_unsupported_turns_with_candidates_and_no_exact_approved_condition": 2
+    }
+  },
+  "frozen_50_replayed": false,
+  "advance_to_frozen": false,
+  "review_allowlist_default_enabled": false,
+  "boundary": "Production publication service, HTTP route and SQLite repository retrieval; synthetic reviews and corpus, deterministic embedding, vector write double, generation stub. No real generation or page validation."
+}

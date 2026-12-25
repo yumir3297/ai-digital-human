@@ -439,3 +439,14 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-subject-legacy.A1Bv0MOY/2/receipt.json` | `4112759b79d8de6595e77b1a8eb154c2d7247186fafd48098abf7ff33f6511bf` |
 
 [脱敏聚合](results/published-locker-subject-acceptance.json)区分缺证澄清和来源／替身引用抑制。另对冻结夹具的 `documents` 与发布器做了只读检查：`z-locker` 和 `c-locker` 均没有按星期限定的寄物事实；未改动资料、题目、评分器或最新 50 题回执。
+
+## 寄存意图与后置访问声明
+
+沿用[已发布资料的原问入口](#已发布资料的原问入口)的隔离命令，每次使用新的 `$OUT`。在 `77190e7` 用上一节主体夹具和哈希复跑，预期退出 `0`。独立确认在 `2b673186159974653191a3132729908a147f1d82`，夹具参数为 `--fixture eval/competition_rc/published_locker_dialogue_holdout.json --fixture-sha256 a9a81da4c4acd6e2281b6df0dbb498e6ff431581ad2a6b6dfbe3999f7b93b0a7`，预期退出 `2`。两次合计 36 次 HTTP/SSE 观测；用实际发布库只读核对了关联公示的当前版本关系和两道完整解析缺证题的审核条件。运行使用 SQLite、生产 SQL 检索及发布服务、合成审核和生成替身；未验证真实生成或页面渲染。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-dialogue-regression.S96U3yFy/receipt.json` | `2473fa0e664188d87039a6d4cb0672799d8c4742e55a5514956724cee3fd9e3f` |
+| `locker-dialogue-holdout.wG9LGH5X/receipt.json` | `4ef1427c82005f0bd3586cd46c97df88bbfb71d8ff80753d875fae63cb09bc63` |
+
+[脱敏聚合](results/published-locker-dialogue-acceptance.json)区分候选存在、完整解析后的无证、澄清、生成输入及最终引用。原27+9+14题、评分器和既有结果均未更改。
