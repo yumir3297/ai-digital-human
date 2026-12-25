@@ -258,8 +258,24 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
             assert resolve_reviewed_fact(same_party, resolved, managed) == ReviewedFactNeed(
                 13, "locker_location", (("day", "saturday"),),
             )
+            for query, day in (
+                ("想先把背包放下再游览，灵山大佛周五到哪儿寄存？", "friday"),
+                ("灵山大佛在哪儿寄存行李？我打算礼拜天去。", "sunday"),
+                ("行李该放到哪个寄存点？我周六准备到灵山大佛。", "saturday"),
+            ):
+                resolved = await reviewed.resolve(query, None)
+                assert resolved.clarification is None and resolved.scope == RetrievalScope(source_entry_id=13), query
+                assert resolve_reviewed_fact(query, resolved, managed) == ReviewedFactNeed(
+                    13, "locker_location", (("day", day),),
+                ), query
 
             for query in (
+                "想把超尺寸行李放下再游览，灵山大佛周五去哪儿寄存？",
+                "想先把背包放下再游览，灵山大佛周五往哪儿走？",
+                "先游览五印坛城再寄存，灵山大佛周五去哪儿寄存？",
+                "灵山大佛在哪儿寄存行李？我打算礼拜天下午去。",
+                "灵山大佛在哪儿寄存行李？我打算礼拜天去五印坛城。",
+                "在哪儿寄存行李？我打算礼拜天去。",
                 "我们把行李放在哪儿？我周六去的是灵山大佛。",
                 "我把行李放在哪儿？我们周六去的是灵山大佛。",
                 "想寄存一下超尺寸行李，灵山大佛星期五得去哪儿办？",

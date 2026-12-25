@@ -16,7 +16,10 @@ if TYPE_CHECKING:
 _BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
 _PLACE = r"(?:哪里|哪儿|哪边|哪|何处|什么地方|什么位置)"
 _STORE = r"(?:寄存|存放|存|搁|放)"
-_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}(?:个|一下)?{_BAG}")
+_BAG_BEFORE_TOUR = rf"把{_BAG}放下再(?:逛|游览|参观)"
+_LOCKER = re.compile(
+    rf"寄存|存包|{_BAG}(?:可以|能)?(?:先)?{_STORE}|{_STORE}(?:个|一下)?{_BAG}|{_BAG_BEFORE_TOUR}"
+)
 _WHERE = re.compile(
     rf"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|"
     rf"{_STORE}哪|哪个(?:行李)?寄存(?:点|处|柜)|哪(?:走|办|找|能|可以|先|把|[？?。！!，,；;\r\n]|$)"
@@ -47,7 +50,9 @@ _LOCKER_REQUEST = re.compile(
 _LOCKER_INTENT = re.compile(
     rf"(?:我|我们)?(?:想|打算|准备|要)(?:先)?{_STORE_BAG}(?:一下)?"
 )
+_BEFORE_TOUR = re.compile(rf"(?:我|我们)?(?:想|打算|准备|要)?(?:先)?{_BAG_BEFORE_TOUR}")
 _AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走|办)?")
+_WHERE_TO_STORE = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往|在)?{_PLACE}(?:寄存|存放)")
 _LOCKER_CONTEXT = re.compile(
     rf"^(?:我|我们)?(?:◇|(?:{_VISIT}|(?:想|要|打算|准备)?在)?◆(?:这边|那边|这里|那里|的)?)+"
 )
@@ -55,7 +60,8 @@ _VISIT_TARGET = re.compile(rf"{_VISIT}◆")
 _STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
 _DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
 _TRAILING_VISIT = re.compile(
-    r"(?P<request>[^？?]+)[？?][\r\n]*(?P<visitor>我们|我)?◇(?:要|准备)?(?:去|到)(?:的是)?◆[。！!]?"
+    r"(?P<request>[^？?]+)[？?][\r\n]*(?P<visitor>我们|我)?"
+    r"(?:(?:想|要|打算|准备)◇|◇(?:想|要|打算|准备)?)(?:去|(?:去|到)(?:的是)?(?P<destination>◆))[。！!]?"
 )
 _REQUEST_PARTY = re.compile(r"我们|我")
 
@@ -133,6 +139,10 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     trailing_visit = _TRAILING_VISIT.fullmatch(marked)
     if trailing_visit:
         request = trailing_visit["request"]
+        if not trailing_visit["destination"]:
+            if not request.startswith("◆"):
+                return None
+            request = request.removeprefix("◆")
         party = _REQUEST_PARTY.match(request)
         visitor = trailing_visit["visitor"]
         if party and visitor and party[0] != visitor:
@@ -157,6 +167,8 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
             return None
         if _LOCKER_INTENT.fullmatch(remainder) or _STORAGE_AT_SUBJECT.fullmatch(clause.lstrip("◇")):
             topic = "storage"
+        elif _BEFORE_TOUR.fullmatch(remainder):
+            topic = "before_tour"
         elif re.fullmatch(rf"(?:的)?{_FACILITY}", remainder):
             topic = "facility"
         else:
@@ -169,6 +181,7 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
         topic = None
     if (_LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request)
             or _DATED_FACILITY_QUESTION.fullmatch(request)
+            or (topic in {"storage", "before_tour"} and _WHERE_TO_STORE.fullmatch(request))
             or (topic == "storage" and _AFTER_LOCKER_INTENT.fullmatch(request))
             or (topic == "facility" and re.fullmatch(_LOCATION_QUESTION, request))):
         return day
