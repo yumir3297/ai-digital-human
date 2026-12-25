@@ -66,6 +66,9 @@ _TRAILING_VISIT = re.compile(
     r"(?P<request>[^？?]+)[？?][\r\n]*(?P<visitor>我们|我)?"
     r"(?:(?:想|要|打算|准备)◇|◇(?:想|要|打算|准备)?)(?:去|(?:去|到)(?:的是)?(?P<destination>◆))[。！!]?"
 )
+_TRAILING_WEEKDAY = re.compile(
+    r"◆(?P<request>[^？?]+?)[啊呀呢]?[？?][\r\n]*(?:(?:我|我们)?(?:想)?问的|指的)是◇[。！!]?"
+)
 _REQUEST_PARTY = re.compile(r"我们|我")
 
 
@@ -142,6 +145,14 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     marked = re.sub(_DAY, "◇", marked)
     marked = _ASK_INTRO.sub("", marked, count=1)
     day = (("day", _WEEKDAYS[day_matches[0]["day"]]),)
+    # A weekday-only follow-up must refer to an explicit, scoped request.
+    trailing_weekday = _TRAILING_WEEKDAY.fullmatch(marked)
+    if trailing_weekday:
+        request = trailing_weekday["request"]
+        if _LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request):
+            return day
+        return None
+
     # A trailing visit declaration can supply the subject and day, but only
     # to an explicit storage-location question, never a bare route question.
     trailing_visit = _TRAILING_VISIT.fullmatch(marked)
