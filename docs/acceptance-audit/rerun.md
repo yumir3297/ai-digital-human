@@ -187,7 +187,7 @@ node frontend/tests/e2e/claim-review-demo.e2e.mjs "$OUT/claim-review-demo.json" 
 
 ## 自然语言寄存点试点与冻结集复跑
 
-运行源码为 `1727d4d573ae51b59c3145f581c4acd670fadfc2`。试点是独立于冻结题的 14 组单因素配对；两臂使用生产构建入口、同一合成 SQLite 发布快照、仓库回退检索和内建 stub，仅试点臂配置指定景点的逐日寄存位置审核。FAQ、缓存、GuideLoop 另有实际命中的基线对照。阶段记录是门禁前实际检索、SSE 来源、生成入口、最终文本引用；该批没有页面测量。
+运行源码为 `231a1c51fc05b915c88ff3b6d50f3db5d172562f`。试点是独立于冻结题的 15 组单因素配对；两臂使用生产构建入口、同一合成 SQLite 发布快照、仓库回退检索和内建 stub，仅试点臂配置指定景点的逐日寄存位置审核。FAQ、缓存、GuideLoop 另有实际命中的基线对照。阶段记录是门禁前实际检索、SSE 来源、生成入口、最终文本引用；该批没有页面测量。
 
 从仓库根运行（`$PY` 为已安装项目依赖的 Python；本次使用 macOS arm64、Python 3.13.16）：
 
@@ -199,6 +199,6 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   "$PY" -m eval.competition_rc.reviewed_locker_acceptance > "$OUT/paired.json" 2> "$OUT/paired.stderr.txt"
 ```
 
-预期 14 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 4 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/locker-1727d4d.FnB2L2Wo/paired.json`，SHA-256 `2251730c116fd74952b7135b273dfb559f15dbd910cf8f0ab116375b159691a3`。
+预期 15 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 5 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/locker-231a1c5.OkEUQFtH/paired.json`，SHA-256 `bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9`。
 
-冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-1727d4d.Ne2jeNHO/qa-50-1727d4d.json`，SHA-256 `fbbb36b973249f29acc4f06ac6aafe7d896c208eaead536259512d1b62800518`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-1727d4d.json)。
+冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-231a1c5.vjkgNmy8/qa-50-231a1c5.json`，SHA-256 `553748373d7293ccc7c012b0a2521712419ea2f9af5542f5142e5694b4353e0d`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-231a1c5.json)。初版 `1727d4d` 的 [14 组及冻结复跑聚合](https://github.com/yumir3297/ai-digital-human/tree/5259f6ce2361e61f02a6843384df209635e08697/docs/acceptance-audit/results) 保存在历史提交，两批样本不累加。

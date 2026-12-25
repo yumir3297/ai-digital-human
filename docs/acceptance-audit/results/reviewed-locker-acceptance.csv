@@ -25,5 +25,7 @@ guideloop,block,ordinary,0,1,0,0,0,guide_loop_answer
 guideloop,block,reviewed,1,0,0,0,0,rag_insufficient
 new-pending-version,block,ordinary,1,1,1,1,1,rag_llm_fallback
 new-pending-version,block,reviewed,1,0,0,0,0,rag_insufficient
+new-pending-version-modal,block,ordinary,1,1,1,1,1,rag_llm_fallback
+new-pending-version-modal,block,reviewed,1,0,0,0,0,rag_insufficient
 new-approved-version,retain,ordinary,1,1,1,1,1,rag_llm_fallback
 new-approved-version,retain,reviewed,1,1,1,1,1,rag_llm_fallback

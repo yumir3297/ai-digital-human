@@ -1,8 +1,8 @@
 {
-  "run_code_commit": "1727d4d573ae51b59c3145f581c4acd670fadfc2",
+  "run_code_commit": "231a1c51fc05b915c88ff3b6d50f3db5d172562f",
   "runner": "eval/competition_rc/reviewed_locker_acceptance.py",
-  "pairs": 14,
-  "raw_sha256": "2251730c116fd74952b7135b273dfb559f15dbd910cf8f0ab116375b159691a3",
+  "pairs": 15,
+  "raw_sha256": "bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9",
   "environment": {
     "platform": "macOS arm64",
     "python": "3.13.16",
@@ -289,6 +289,28 @@
     },
     {
       "case_id": "new-pending-version",
+      "expected": "block",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "new-pending-version-modal",
+      "expected": "block",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "new-pending-version-modal",
       "expected": "block",
       "arm": "reviewed",
       "retrieved": 1,
