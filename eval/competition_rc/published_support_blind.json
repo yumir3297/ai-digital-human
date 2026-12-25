@@ -1,0 +1,123 @@
+{
+  "entries": [
+    {
+      "id": "reed-footbridge",
+      "title": "青苇折桥",
+      "subject_id": "reed-footbridge",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "青苇折桥沿芦苇荡而建，游览路线贴着水岸。周三有游览问题，可拨打青苇折桥咨询电话 010-55550121。",
+          "reviews": [
+            {"day": "周三", "quote": "周三有游览问题，可拨打青苇折桥咨询电话 010-55550121。", "value": "010-55550121"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kite-ridge-path",
+      "title": "纸鸢岭小径",
+      "subject_id": "kite-ridge-path",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "纸鸢岭小径沿坡脊向北通往观景台。纸鸢岭小径周三的咨询电话为 010-55550124。纸鸢岭小径周五的咨询电话为 010-55550125。",
+          "reviews": [
+            {"day": "周三", "quote": "纸鸢岭小径周三的咨询电话为 010-55550124。", "value": "010-55550124"},
+            {"day": "周五", "quote": "纸鸢岭小径周五的咨询电话为 010-55550125。", "value": "010-55550125"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elm-shallow-bay",
+      "title": "落榆浅湾",
+      "subject_id": "elm-shallow-bay",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "落榆浅湾的步行入口在石堤尽头。周日如需咨询落榆浅湾的游览事项，请致电 010-55550127。",
+          "reviews": [
+            {"day": "周日", "quote": "周日如需咨询落榆浅湾的游览事项，请致电 010-55550127。", "value": "010-55550127"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stonewind-trail",
+      "title": "石纹风径",
+      "subject_id": "stonewind-trail",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "石纹风径由一段旧石阶和一段平缓的山道组成。游客咨询电话以配套公示为准。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": "stonewind-trail-notice",
+      "title": "石纹风径游客咨询公示",
+      "subject_id": "stonewind-trail",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "本公示适用于石纹风径。石纹风径周二的游客咨询电话是 010-55550122。",
+          "reviews": [
+            {"day": "周二", "quote": "石纹风径周二的游客咨询电话是 010-55550122。", "value": "010-55550122"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "willowpond-steps",
+      "title": "织柳塘石阶",
+      "subject_id": "willowpond-steps",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "织柳塘石阶从岸边的矮柳下通往平台。周六可从塘西步道绕行至平台。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": "crescent-platform-lusha",
+      "title": "弦月石台",
+      "subject_id": "crescent-platform-lusha",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "这处弦月石台位于鹭沙镇的南岸。鹭沙镇弦月石台周一的咨询电话是 010-55550131。",
+          "reviews": [
+            {"day": "周一", "quote": "鹭沙镇弦月石台周一的咨询电话是 010-55550131。", "value": "010-55550131"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crescent-platform-tongyuan",
+      "title": "弦月石台",
+      "subject_id": "crescent-platform-tongyuan",
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "这处弦月石台位于桐原镇的北坡。桐原镇弦月石台周一的咨询电话是 010-55550132。",
+          "reviews": [
+            {"day": "周一", "quote": "桐原镇弦月石台周一的咨询电话是 010-55550132。", "value": "010-55550132"}
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {"id": "blind-01", "query": "周三想打电话问问青苇折桥怎么走，该打哪个号码？", "expected_quote": "周三有游览问题，可拨打青苇折桥咨询电话 010-55550121。"},
+    {"id": "blind-02", "query": "周四要联系青苇折桥，应该打哪个电话？", "expected_quote": null},
+    {"id": "blind-03", "query": "请问纸鸢岭小径星期五的咨询电话是什么？", "expected_quote": "纸鸢岭小径周五的咨询电话为 010-55550125。"},
+    {"id": "blind-04", "query": "想周六给织柳塘石阶打个电话，有号码吗？", "expected_quote": null},
+    {"id": "blind-05", "query": "落榆浅湾我想周日打电话问问，打哪个号？", "expected_quote": "周日如需咨询落榆浅湾的游览事项，请致电 010-55550127。"},
+    {"id": "blind-06", "query": "青苇折桥周三可以打哪个电话？我想用同一个号码顺便问问纸鸢岭小径。", "expected_quote": null},
+    {"id": "blind-07", "query": "若在周二咨询游览事项，请问应拨打石纹风径的哪个电话？", "expected_quote": "石纹风径周二的游客咨询电话是 010-55550122。"},
+    {"id": "blind-08", "query": "弦月石台星期一的咨询电话是多少？", "expected_quote": null}
+  ]
+}
