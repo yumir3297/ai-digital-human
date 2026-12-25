@@ -1,5 +1,5 @@
 <template>
-  <section class="tourist-page" :class="{ 'has-scenic-background': hasScenicBackground, 'courtyard-stage': useCourtyardStage }" :style="touristPageStyle">
+  <section ref="touristPageRef" class="tourist-page" :class="{ 'has-scenic-background': hasScenicBackground, 'courtyard-stage': useCourtyardStage }" :style="touristPageStyle">
     <div v-if="!useCourtyardStage && (!visitorConfig.loading.value || forceLegacyStage)" class="scenic-bg" aria-hidden="true"><div class="scenic-bg-img" :style="{ backgroundImage: licensedBuild ? 'url(/licensed-landscape.svg)' : scenicBgUrl }"></div></div>
     <header class="guide-header">
       <RouterLink class="guide-brand" to="/tourist" :aria-label="`${touristSettings.brand_name}首页`"><GuideIcon name="landmark" /><strong>{{ touristSettings.brand_name }}</strong></RouterLink>
@@ -19,15 +19,32 @@
     </header>
     <main class="guide-layout">
       <dialog ref="toolDialogRef" id="guide-tools" class="tool-sheet" :class="{ 'map-task': activeTool === 'map' }" aria-labelledby="tool-title" @cancel.prevent="closeTool" @click="handleDialogBackdrop($event, closeTool)">
-        <header class="tool-sheet-header"><h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起导览工具" @click="closeTool"><span>收起</span><GuideIcon name="close" /></button></header>
+        <span class="sheet-grabber" aria-hidden="true"></span>
+        <header class="tool-sheet-header">
+          <div class="tool-sheet-heading">
+            <h3 ref="toolHeadingRef" id="tool-title" tabindex="-1"><GuideIcon :name="selectedTool?.icon" />{{ selectedTool?.title }}</h3>
+            <p v-if="selectedTool?.purpose" class="tool-sheet-purpose">{{ selectedTool.purpose }}</p>
+          </div>
+          <button type="button" class="icon-button panel-dismiss" aria-label="收起导览工具" @click="closeTool"><span>收起</span><GuideIcon name="close" /></button>
+        </header>
         <div class="tool-sheet-body"><KeepAlive><component :is="selectedTool.component" v-if="selectedTool" :key="activeTool" :busy="inputBusy || guideSafety.hold" v-bind="activeTool === 'route' ? { weather } : activeTool === 'map' ? { weather, weatherLoading, scenicColor, colorLabel: weatherColorLabel, speechRate } : {}" @ask="handleToolQuestion" /></KeepAlive></div>
       </dialog>
       <section class="guide-scene" aria-label="数字人导游">
         <GardenAtmosphere v-if="useCourtyardStage && !licensedBuild" :blocked="guideSafety.hold || inputBusy || voiceCaptureStarting || audioPlayer.isPlaying.value" />
         <div class="scene-heading">
-          <h1>{{ avatarDisplayName }}</h1>
-          <span>{{ avatarDisplaySubtitle }}</span>
-          <div v-if="!licensedBuild" class="guide-presence" :class="{ 'sr-only': avatarReady }" role="status"><span class="presence-dot" :class="{ ready: avatarReady }"></span>{{ avatarError ? '形象暂不可用，仍可继续提问' : avatarReady ? '形象已就绪' : '形象加载中…' }}</div>
+          <div class="scene-identity">
+            <div class="scene-name-row">
+              <h1>{{ avatarDisplayName }}</h1>
+            </div>
+            <div v-if="!licensedBuild" class="guide-presence" :class="{ speaking: digitalHumanSpeaking, listening: speechListening || isRecording }" role="status">
+              <span class="presence-dot" :class="{ ready: avatarReady, speaking: digitalHumanSpeaking, listening: speechListening || isRecording }"></span>
+              <span>{{ avatarError ? '形象暂不可用 · 仍可提问' : digitalHumanSpeaking ? '正在为您语音讲解' : (speechListening || isRecording) ? '正在聆听您的问题' : avatarReady ? '在线伴游 · 随时语音提问' : '三维形象就位中…' }}</span>
+            </div>
+          </div>
+          <div v-if="weatherCaption" class="scene-weather-chip" :title="weatherColorLabel || undefined">
+            <i class="weather-color-dot" :style="{ background: scenicColor.hex }" aria-hidden="true"></i>
+            <span>{{ weatherCaption }}</span>
+          </div>
         </div>
         <div class="avatar-stage">
           <AvatarDisplay v-if="licensedBuild || avatarError" :name="avatarDisplayName" :state="digitalHumanAvatarState" :emotion="avatar.currentEmotion.value" />
@@ -37,29 +54,65 @@
           </div>
         </div>
         <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map' }">
-          <button v-if="showFirstQuestion" ref="firstQuestionRef" type="button" class="first-question" :disabled="firstQuestionBusy" @click="askFirstQuestion">
-            <span class="first-question-label">可以问</span>
-            <span class="first-question-text">{{ firstQuestion }}</span>
-            <GuideIcon name="send" />
+          <!-- 可折叠快捷三卡区（可以问 / 讲解辅助 / 文字记录），默认折叠，在动态悬浮模块上方展开 -->
+          <div class="quick-fold-drawer" :class="{ open: quickTrayExpanded || assistExpanded || guideSafety.hold }">
+            <div class="quick-fold-inner">
+              <button v-if="showFirstQuestion" ref="firstQuestionRef" type="button" class="first-question" data-pointer-card data-tilt-max="2" :disabled="firstQuestionBusy" @click="askFirstQuestion">
+                <span class="first-question-label">可以问</span>
+                <span class="first-question-text">{{ firstQuestion }}</span>
+                <GuideIcon name="send" />
+              </button>
+              <section class="assist-area" aria-label="讲解辅助">
+                <div class="assist-actions">
+                  <button ref="assistTriggerRef" id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="toggleAssist"><GuideIcon name="settings" />讲解辅助<GuideIcon v-if="useCourtyardStage" name="chevron" class="assist-chevron" /></button>
+                  <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon :name="useCourtyardStage ? 'transcript' : 'book'" />文字记录</button>
+                </div>
+                <div class="assist-accordion" :class="{ open: assistExpanded || guideSafety.hold }">
+                  <div class="assist-accordion-inner">
+                    <div id="assist-panel" class="assist-panel">
+                  <header v-if="useCourtyardStage && !guideSafety.hold" class="assist-panel-header"><h3>讲解辅助</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起讲解辅助" @click="closeAssist"><span>收起</span><GuideIcon name="close" /></button></header>
+                  <p v-if="guideSafety.hold" ref="safetyHoldRef" class="safety-hold" role="status" tabindex="-1">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
+                  <button v-else class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded"><GuideIcon name="settings" /><span>情境导览</span></button>
+                  <GuideContextStatus v-show="cassExpanded || guideSafety.hold" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
+                  <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
+                  <div v-if="guidePlayback.completedDemoSpots.length" class="narration-note"><h3>演示景点完整播放</h3><p>{{ guidePlayback.completedDemoSpots.join('、') }}</p><small>仅记录本次页面中的演示音频，不代表实际到访或行程完成。</small></div>
+                  <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }} <button v-if="chatStore.retryAvailable" type="button" class="retry-btn" @click="retryLastAnswer">重新尝试</button></p>
+                  <div v-if="!activeTool && touristSettings.quick_questions.length" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy || guideSafety.hold" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- 动态高透明度悬浮模块（位于折叠三卡下方，实时轮播提示并一键展开/收起快捷功能） -->
+          <button
+            v-if="useCourtyardStage"
+            id="quick-float-toggle"
+            type="button"
+            class="quick-float-pill"
+            :class="{ open: quickTrayExpanded || assistExpanded || guideSafety.hold }"
+            :aria-expanded="quickTrayExpanded || assistExpanded || guideSafety.hold"
+            aria-label="展开或收起可以问、讲解辅助与文字记录"
+            :disabled="guideSafety.hold"
+            @click="toggleQuickTray"
+          >
+            <span class="quick-float-shimmer" aria-hidden="true"></span>
+            <span class="quick-float-beacon" aria-hidden="true"></span>
+            <span class="quick-float-ticker" :key="floatingPromptIndex">
+              <em class="quick-float-tag">问问宁灵</em>
+              <span class="quick-float-copy">{{ activeFloatingPrompt }}</span>
+            </span>
+            <span class="quick-float-cue">
+              <span>{{ (quickTrayExpanded || assistExpanded) ? '收起' : '辅助 · 记录' }}</span>
+              <GuideIcon name="chevron" class="quick-float-chevron" />
+            </span>
           </button>
-          <section class="assist-area" aria-label="讲解辅助">
-            <div class="assist-actions">
-              <button ref="assistTriggerRef" id="assist-toggle" class="assist-toggle" type="button" :aria-expanded="assistExpanded || guideSafety.hold" aria-controls="assist-panel" :disabled="guideSafety.hold" @click="toggleAssist"><GuideIcon name="settings" />讲解辅助<GuideIcon v-if="useCourtyardStage" name="chevron" class="assist-chevron" /></button>
-              <button ref="textTriggerRef" id="text-panel-trigger" type="button" class="assist-toggle" :aria-expanded="textExpanded" aria-controls="guide-transcript" :disabled="guideSafety.hold" @click="toggleTextPanel"><GuideIcon :name="useCourtyardStage ? 'transcript' : 'book'" />文字记录</button>
-            </div>
-            <div v-show="assistExpanded || guideSafety.hold" id="assist-panel" class="assist-panel">
-              <header v-if="useCourtyardStage && !guideSafety.hold" class="assist-panel-header"><h3>讲解辅助</h3><button type="button" class="icon-button panel-dismiss" aria-label="收起讲解辅助" @click="closeAssist"><span>收起</span><GuideIcon name="close" /></button></header>
-              <p v-if="guideSafety.hold" ref="safetyHoldRef" class="safety-hold" role="status" tabindex="-1">安全提醒期间，普通讲解已暂停；请遵循现场指引。</p>
-              <button v-else class="cass-toggle" type="button" :aria-expanded="cassExpanded" @click="cassExpanded = !cassExpanded"><GuideIcon name="settings" /><span>情境导览</span></button>
-              <GuideContextStatus v-show="cassExpanded || guideSafety.hold" :position="guideLocation.position" :location-mode="guideLocation.mode" :map-active="guideLocation.mapActive" :tour="guideTourContext" :playback-busy="chatStore.streaming || audioPlayer.isPlaying.value" @interrupt="interruptForGuideSafety" @ask="handleToolQuestion" @proposal="requestItineraryProposal" />
-              <div class="narration-note"><h3>当前讲解</h3><p v-if="narrationSummary">{{ narrationSummary }}</p><p v-else class="narration-empty">提问后，讲解摘要会显示在这里。</p><small v-if="narrationSummary">完整内容可在文字记录中查看</small></div>
-              <div v-if="guidePlayback.completedDemoSpots.length" class="narration-note"><h3>演示景点完整播放</h3><p>{{ guidePlayback.completedDemoSpots.join('、') }}</p><small>仅记录本次页面中的演示音频，不代表实际到访或行程完成。</small></div>
-              <p v-if="chatStore.errorMessage" class="rail-error" role="alert">{{ chatStore.errorMessage }} <button v-if="chatStore.retryAvailable" type="button" class="retry-btn" @click="retryLastAnswer">重新尝试</button></p>
-              <div v-if="!activeTool && touristSettings.quick_questions.length" class="rail-discovery"><h3>常用提问</h3><button v-for="question in touristSettings.quick_questions.slice(0, 3)" :key="question" type="button" :disabled="inputBusy || guideSafety.hold" @click="handleQuickQuestion(question)">{{ question }}<GuideIcon name="chevron" /></button></div>
-            </div>
-          </section>
-          <nav class="tool-dock" aria-label="导览工具"><button v-for="tool in tools" :id="'tool-trigger-' + tool.id" :key="tool.id" type="button" :class="{ active: activeTool === tool.id }" :aria-expanded="activeTool === tool.id" aria-controls="guide-tools" :disabled="guideSafety.hold" @click="setTool(tool.id)"><GuideIcon :name="tool.icon" /><span>{{ tool.title }}</span></button></nav>
-          <div class="composer">
+
+          <!-- 一体化苏式雕花屏风主控台（四大功能格 + 底层语音主控统一收束于整框之内） -->
+          <div class="dock-pavilion-console">
+            <nav class="tool-dock tool-dock--bento" aria-label="导览工具"><button v-for="tool in tools" :id="'tool-trigger-' + tool.id" :key="tool.id" type="button" class="tool-tile" :class="[`tool-tile--${tool.id}`, { active: activeTool === tool.id }]" data-pointer-card data-tilt-max="2.5" :aria-expanded="activeTool === tool.id" aria-controls="guide-tools" :disabled="guideSafety.hold" @click="setTool(tool.id)"><span class="tool-tile-head"><GuideIcon :name="tool.icon" /><span class="tool-dock-title">{{ tool.title }}</span></span><small v-if="tool.hint" class="tool-dock-hint">{{ tool.hint }}</small></button></nav>
+            <div class="composer">
     <!-- 语音状态条 -->
     <div v-if="transcribing" class="speech-bar" aria-live="polite">
       <span class="speech-pulse" aria-hidden="true"></span>
@@ -111,11 +164,13 @@
             <button type="button" class="keyboard-btn" :aria-expanded="textInputExpanded" aria-controls="tourist-query" :disabled="guideSafety.hold" @click="toggleTextInput"><GuideIcon name="keyboard" /><span>{{ textInputExpanded ? '收起输入' : '键盘输入' }}</span></button>
           </div>
           <p v-if="voiceStageStatus" class="voice-caption" aria-live="polite">{{ voiceStageStatus }}</p>
-        </div>
+            </div>
+          </div>
         </div>
       </section>
       <dialog ref="textDialogRef" id="guide-transcript" class="conversation-panel" aria-labelledby="guide-transcript-title" @cancel.prevent="closeTextPanel" @click="handleDialogBackdrop($event, closeTextPanel)">
-        <header class="conversation-header"><div><h2 id="guide-transcript-title">文字记录</h2><p>需要时，回看讲解和参考资料。</p></div><button type="button" class="icon-button panel-dismiss" aria-label="收起文字记录" @click="closeTextPanel"><span>收起</span><GuideIcon name="close" /></button></header>
+        <span class="sheet-grabber" aria-hidden="true"></span>
+        <header class="conversation-header"><div><h2 id="guide-transcript-title">文字记录</h2><p>回看历史讲解、调节语速与查阅知识依据</p></div><button type="button" class="icon-button panel-dismiss" aria-label="收起文字记录" @click="closeTextPanel"><span>收起</span><GuideIcon name="close" /></button></header>
         <div class="conversation-settings">
           <label class="compact-explanation-select"><GuideIcon name="settings" /><span>讲解方式</span><select v-model="explanationLevel" aria-label="讲解方式"><option v-for="style in styleOptions" :key="style.key" :value="style.key">{{ style.label }}讲解</option></select></label>
           <label class="compact-explanation-select"><GuideIcon name="settings" /><span>语速</span><select v-model.number="speechRate" aria-label="语音讲解语速"><option v-for="rate in speechRateOptions" :key="rate" :value="rate">{{ rate.toFixed(1) }}×</option></select></label>
@@ -329,6 +384,8 @@ import MapView from "./MapView.vue";
 import RouteView from "./RouteView.vue";
 import QuizView from "./QuizView.vue";
 import "../../assets/guide-tools.css";
+import "../../assets/guide-cards-redesign.css";
+import { attachPointerCards } from "../../utils/pointerCard.js";
 import { analyzeImage, getVisionErrorMessage } from "../../api/vision";
 import { fetchItineraryCatalog } from "../../api/itinerary.js";
 import { visionConfirmation, createVisionAsyncGuard, buildVisionChatRequest } from "../../utils/visionConfirmation.js";
@@ -830,7 +887,11 @@ watch(speechListening, (listening, wasListening) => {
   }
 });
 
+const touristPageRef = ref(null);
+let detachPointerCards = () => {};
+
 onMounted(() => {
+  detachPointerCards = attachPointerCards(touristPageRef.value);
   syncToolDialog();
   desktopToolMedia.addEventListener("change", syncToolDialog);
   window.addEventListener("keydown", handlePanelEscape);
@@ -898,6 +959,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  detachPointerCards();
   pageActive = false;
   desktopToolMedia.removeEventListener("change", syncToolDialog);
   window.removeEventListener("keydown", handlePanelEscape);
@@ -1554,10 +1616,10 @@ function formatConfidence(value) {
 
 // Tool navigation changes only the panel. The avatar and conversation remain mounted.
 const toolDefinitions = [
-  { id: "explore", title: "景点探索", icon: "map", courtyardIcon: "courtyard", component: ExploreView },
-  { id: "map", title: "实时地图", icon: "landmark", courtyardIcon: "location", component: MapView },
-  { id: "route", title: "智能路线", icon: "route", courtyardIcon: "itinerary", component: RouteView },
-  { id: "quiz", title: "文化故事", icon: "book", courtyardIcon: "scroll", component: QuizView },
+  { id: "explore", title: "景点探索", hint: "看景听讲", purpose: "浏览实景风物，点选即听数字人讲解", icon: "map", courtyardIcon: "courtyard", component: ExploreView },
+  { id: "map", title: "实时地图", hint: "定位找路", purpose: "查看点位分布、当前位置与沿途讲解", icon: "landmark", courtyardIcon: "location", component: MapView },
+  { id: "route", title: "智能路线", hint: "省力排程", purpose: "按时长与体力偏好定制专属游览顺序", icon: "route", courtyardIcon: "itinerary", component: RouteView },
+  { id: "quiz", title: "文化故事", hint: "人文典故", purpose: "按专题速读建筑工艺、历史掌故与贴士", icon: "book", courtyardIcon: "scroll", component: QuizView },
 ];
 const tools = computed(() => {
   const configured = new Map(touristSettings.value.modules.map((module) => [module.id, module]));
@@ -1587,8 +1649,51 @@ const safetyHoldRef = ref(null);
 const guideQuestionStarted = ref(false);
 const cassExpanded = ref(false);
 const assistExpanded = ref(false);
+const quickTrayExpanded = ref(false);
+const floatingPromptIndex = ref(0);
+let floatingPromptTimer = null;
 const textInputExpanded = ref(false);
 const textDialogRef = ref(null);
+
+const floatingPrompts = computed(() => {
+  const list = (touristSettings.value.quick_questions || [])
+    .map((q) => q.trim())
+    .filter(Boolean);
+  return list.length
+    ? list
+    : ["有哪些值得看的景点？", "推荐一条游览路线", "这里有什么代表性的故事？"];
+});
+
+const activeFloatingPrompt = computed(
+  () => floatingPrompts.value[floatingPromptIndex.value % floatingPrompts.value.length] || "有哪些值得看的景点？",
+);
+
+function toggleQuickTray() {
+  if (guideSafety.hold) return;
+  if (quickTrayExpanded.value || assistExpanded.value) {
+    quickTrayExpanded.value = false;
+    assistExpanded.value = false;
+    return;
+  }
+  closeServiceMenu();
+  textInputExpanded.value = false;
+  quickTrayExpanded.value = true;
+}
+
+onMounted(() => {
+  floatingPromptTimer = window.setInterval(() => {
+    if (!quickTrayExpanded.value && !assistExpanded.value && floatingPrompts.value.length > 1) {
+      floatingPromptIndex.value = (floatingPromptIndex.value + 1) % floatingPrompts.value.length;
+    }
+  }, 4200);
+});
+
+onBeforeUnmount(() => {
+  if (floatingPromptTimer !== null) {
+    window.clearInterval(floatingPromptTimer);
+    floatingPromptTimer = null;
+  }
+});
 const voiceStageStatus = computed(() => {
   if (transcribing.value) return "正在识别你的问题…";
   if (speechListening.value || isRecording.value) return "正在聆听，请说出你的问题";
@@ -1640,6 +1745,7 @@ function onServiceToggle(event) {
   textInputExpanded.value = false;
 }
 function closeSideDisclosures() {
+  quickTrayExpanded.value = false;
   assistExpanded.value = false;
   textInputExpanded.value = false;
   closeServiceMenu();
@@ -1726,6 +1832,8 @@ function handlePanelEscape(event) {
     serviceMenuRef.value.querySelector("summary")?.focus();
   } else if (assistExpanded.value && !guideSafety.hold && (!activeTool.value || event.target.closest?.(".assist-area"))) {
     closeAssist();
+  } else if (quickTrayExpanded.value && !guideSafety.hold) {
+    quickTrayExpanded.value = false;
   } else if (toolDialogRef.value?.open) {
     closeTool();
   } else {

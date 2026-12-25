@@ -15,6 +15,7 @@
           <path d="M8 14V5l8-2v9M8 14a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Zm8-2a2.5 1.8 0 1 1-5 0 2.5 1.8 0 1 1 5 0Z" />
           <path v-if="!optedIn || blocked" d="m3 3 14 14" />
         </svg>
+        <span class="garden-toggle-label">{{ optedIn && !blocked ? '雅乐开' : '雅乐' }}</span>
       </button>
       <p v-if="statusText" class="garden-status" role="status" aria-live="polite">{{ statusText }}</p>
     </div>
