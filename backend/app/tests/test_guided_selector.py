@@ -229,6 +229,50 @@ def test_reviewed_locker_context_keeps_every_additional_condition() -> None:
     asyncio.run(scenario())
 
 
+def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question() -> None:
+    async def scenario():
+        engine, session, ordinary = await build_resolver()
+        reviewed = GuidedSelectionResolver(
+            ordinary.knowledge_repository, ordinary.quick_topic_repository, ordinary.route_repository,
+            reviewed_locker_entry_ids=(13,),
+        )
+        managed = {"locker_location": frozenset({13})}
+        try:
+            intent_first = "想寄存一下行李，灵山大佛星期五得去哪儿办？"
+            assert (await ordinary.resolve(intent_first, None)).warnings == ("missing_attraction_target",)
+            resolved = await reviewed.resolve(intent_first, None)
+            assert resolved.clarification is None
+            assert resolved.scope == RetrievalScope(source_entry_id=13)
+            assert resolve_reviewed_fact(intent_first, resolved, managed) == ReviewedFactNeed(
+                13, "locker_location", (("day", "friday"),),
+            )
+
+            location_first = "行李该放到哪个寄存点？我周六去的是灵山大佛。"
+            resolved = await reviewed.resolve(location_first, None)
+            assert resolved.scope == RetrievalScope(source_entry_id=13)
+            assert resolve_reviewed_fact(location_first, resolved, managed) == ReviewedFactNeed(
+                13, "locker_location", (("day", "saturday"),),
+            )
+
+            for query in (
+                "想寄存一下超尺寸行李，灵山大佛星期五得去哪儿办？",
+                "行李该放到哪个寄存点？我周六下午去的是灵山大佛。",
+                "行李该放到哪个寄存点？我周六去的是灵山大佛，但周日才到。",
+                "行李该放到哪个寄存点？我周六去的不是灵山大佛。",
+                "行李该放到哪个寄存点？我周六去的是灵山大佛和五印坛城。",
+                "行李该放到哪个寄存点？收费多少？我周六去的是灵山大佛。",
+                "我想存包。往哪儿走？我周六去的是灵山大佛。",
+                "行李该放到哪个寄存点？我周六去的是灵山大佛？",
+            ):
+                resolved = await reviewed.resolve(query, None)
+                assert resolved.clarification or isinstance(resolve_reviewed_fact(query, resolved, managed), str), query
+        finally:
+            await session.close()
+            await engine.dispose()
+
+    asyncio.run(scenario())
+
+
 def test_invalid_selection_is_cleared_without_creating_scope() -> None:
     async def scenario():
         engine, session, resolver = await build_resolver()

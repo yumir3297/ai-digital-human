@@ -28,7 +28,7 @@ _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
 _MODAL = r"(?:可以|能|要|该|应该|得)"
 _LOCATION_QUESTION = rf"(?:在|设在|位于)?{_PLACE}"
-_STORE_BAG = rf"(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE}(?:一下)?)"
+_STORE_BAG = rf"(?:存包|{_STORE}(?:个|一下)?{_BAG}|把{_BAG}{_STORE}(?:一下)?)"
 _VISIT = r"(?:(?:想|要|打算|准备)?(?:去|到|逛))"
 _LOCKER_QUESTION = (
     rf"(?:的)?(?:{_FACILITY}(?:是)?{_LOCATION_QUESTION}|"
@@ -40,11 +40,12 @@ _LOCKER_REQUEST = re.compile(
     rf"(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?(?:去|到|上|往|在)?{_PLACE}"
     rf"(?:可以|能)?(?:先)?(?:{_STORE_BAG}|找{_FACILITY})"
     rf"|(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?把{_BAG}{_STORE}(?:到|在)?{_PLACE}"
+    rf"|(?:我|我们)?(?:把)?{_BAG}(?:{_MODAL})?(?:先)?{_STORE}(?:到|在)?哪个{_FACILITY}"
     rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?{_LOCATION_QUESTION}(?:可以|能)?(?:先)?{_STORE}"
     rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
 )
 _LOCKER_INTENT = re.compile(
-    rf"(?:我|我们)?(?:想|打算|准备|要)(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE})(?:一下)?"
+    rf"(?:我|我们)?(?:想|打算|准备|要)(?:先)?{_STORE_BAG}(?:一下)?"
 )
 _AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走|办)?")
 _LOCKER_CONTEXT = re.compile(
@@ -53,6 +54,7 @@ _LOCKER_CONTEXT = re.compile(
 _VISIT_TARGET = re.compile(rf"{_VISIT}◆")
 _STORAGE_AT_SUBJECT = re.compile(rf"(?:想|要|打算|准备)?在◆(?:这边|那边|这里|那里)?(?:◇)?(?:先)?{_STORE_BAG}")
 _DATED_FACILITY_QUESTION = re.compile(rf"(?:的)?{_FACILITY}◇(?:的)?{_LOCATION_QUESTION}")
+_TRAILING_VISIT = re.compile(r"(?P<request>[^？?]+)[？?][\r\n]*(?:我|我们)?◇(?:要|准备)?(?:去|到)(?:的是)?◆[。！!]?")
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
 _WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
@@ -121,7 +123,18 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     if len(day_matches) != 1:
         return None
     marked = re.sub(_DAY, "◇", marked)
-    marked = re.sub(r"^请问[，,]?|[啊呀呢]?[？?。！!]$", "", marked)
+    marked = re.sub(r"^请问[，,]?", "", marked)
+    day = (("day", _WEEKDAYS[day_matches[0]["day"]]),)
+    # A trailing visit declaration can supply the subject and day, but only
+    # to an explicit storage-location question, never a bare route question.
+    trailing_visit = _TRAILING_VISIT.fullmatch(marked)
+    if trailing_visit:
+        request = trailing_visit["request"]
+        if _LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request):
+            return day
+        return None
+
+    marked = re.sub(r"[啊呀呢]?[？?。！!]$", "", marked)
     clauses = re.split(r"[，,。；;\r\n]+", marked)
     topic = None
     for clause in clauses[:-1]:
@@ -151,7 +164,7 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
             or _DATED_FACILITY_QUESTION.fullmatch(request)
             or (topic == "storage" and _AFTER_LOCKER_INTENT.fullmatch(request))
             or (topic == "facility" and re.fullmatch(_LOCATION_QUESTION, request))):
-        return (("day", _WEEKDAYS[day_matches[0]["day"]]),)
+        return day
     return None
 
 
