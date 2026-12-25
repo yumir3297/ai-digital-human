@@ -38,8 +38,8 @@ WEDNESDAY_NEED = Need(ENTRY_ID, "locker_location", WEDNESDAY)
 WEDNESDAY_QUERY = "雾湾观潮台周三寄存柜在哪里？"
 
 
-async def _stage_revision(session, entry, revision_id, quote, *, reuse_source_from=None):
-    content = quote + "观潮台设有步道和休息区。"
+async def _stage_revision(session, entry, revision_id, quote, *, reuse_source_from=None, extra_text="观潮台设有步道和休息区。"):
+    content = quote + extra_text
     digest = sha256(content.encode()).hexdigest()
     source_suffix = reuse_source_from or revision_id
     version_id = f"document-{source_suffix}"

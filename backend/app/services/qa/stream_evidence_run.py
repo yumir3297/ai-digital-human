@@ -29,6 +29,7 @@ class StreamEvidenceRun:
         faq_sources: list[dict],
         epoch_is_current: Callable[[], Awaitable[bool]],
         top_k: int = 5,
+        filter_documents: Callable[[list[RetrievedDocument]], Awaitable[list[RetrievedDocument]]] | None = None,
     ) -> None:
         self.rag_service = rag_service
         self.query = query
@@ -38,6 +39,7 @@ class StreamEvidenceRun:
         self.faq_sources = faq_sources
         self.epoch_is_current = epoch_is_current
         self.top_k = top_k
+        self.filter_documents = filter_documents
         self.outcome: StreamEvidenceOutcome | None = None
 
     async def events(self) -> AsyncIterator[StreamEvent]:
@@ -57,6 +59,7 @@ class StreamEvidenceRun:
                 normalized_query=self.normalized_query,
                 scope=self.scope,
                 top_k=self.top_k,
+                filter_documents=self.filter_documents,
             )
             documents = evidence.documents
             sources = evidence.sources

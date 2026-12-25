@@ -219,6 +219,7 @@ class Settings(BaseSettings):
     admin_token_ttl_seconds: int = Field(default=8 * 60 * 60, ge=60, le=24 * 60 * 60)
     # No reviewer is enabled by default. Configure only through a private environment variable.
     claim_review_reviewer_key_sha256_json: str = Field(default="{}", repr=False)
+    reviewed_locker_location_entry_ids: tuple[int, ...] = ()
 
     model_config = SettingsConfigDict(
         env_file=".env",

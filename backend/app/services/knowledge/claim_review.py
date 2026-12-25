@@ -1,4 +1,4 @@
-"""Internal review receipts only. No public write API and no production QA gate.
+"""Internal review receipts. No public write API.
 
 The caller must authenticate a real reviewer, independently assess entailment,
 and supply the decision. These checks establish identity and provenance, not
@@ -130,7 +130,7 @@ async def record_claim_review(
     """Experimental authenticated writer; PostgreSQL READ COMMITTED only.
 
     Must be called with a clean session and private reviewer credentials, not
-    merely a shared admin token. No HTTP route or production QA consumer exists.
+    merely a shared admin token. No HTTP write route exists.
     The reviewer, not the program, judges whether the complete claim is true.
     """
     if session.in_transaction() or session.new or session.dirty or session.deleted:
