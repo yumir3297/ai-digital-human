@@ -27,8 +27,9 @@ _WEEKDAYS = dict(zip("一二三四五六日天", (
 _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _FACILITY = rf"(?:(?:{_BAG})?(?:寄存点|寄存处|寄存柜台|寄存柜)|存包处|(?:{_STORE}{_BAG}的)(?:柜台|地方))"
 _MODAL = r"(?:可以|能|要|该|应该|得)"
+_LOCATION_QUESTION = rf"(?:在|设在|位于)?{_PLACE}"
 _LOCKER_QUESTION = (
-    rf"(?:的)?(?:{_FACILITY}(?:是|设在|在)?{_PLACE}|"
+    rf"(?:的)?(?:{_FACILITY}(?:是)?{_LOCATION_QUESTION}|"
     rf"{_BAG}(?:可以|能|要)?(?:先)?{_STORE}(?:在)?{_PLACE}|"
     rf"(?:要)?(?:去|到)?{_PLACE}(?:可以|能)?(?:存包|{_STORE}{_BAG})|"
     rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?{_STORE}(?:一下)?)"
@@ -37,6 +38,7 @@ _LOCKER_REQUEST = re.compile(
     rf"(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?(?:去|到|上|往)?{_PLACE}"
     rf"(?:可以|能)?(?:先)?(?:存包|{_STORE}(?:个)?{_BAG}|把{_BAG}{_STORE}(?:一下)?|找{_FACILITY})"
     rf"|(?:我|我们)?(?:先)?(?:{_MODAL})?(?:先)?把{_BAG}{_STORE}(?:到|在)?{_PLACE}"
+    rf"|(?:我|我们)?{_BAG}(?:{_MODAL})?(?:先)?{_LOCATION_QUESTION}(?:可以|能)?(?:先)?{_STORE}"
     rf"|{_PLACE}(?:是|有){_FACILITY}|{_FACILITY}的位置(?:在|是)?{_PLACE}"
 )
 _LOCKER_INTENT = re.compile(
@@ -44,7 +46,7 @@ _LOCKER_INTENT = re.compile(
 )
 _AFTER_LOCKER_INTENT = re.compile(rf"(?:我|我们)?(?:{_MODAL})?(?:去|到|上|往)?{_PLACE}(?:找柜台|走)?")
 _LOCKER_CONTEXT = re.compile(
-    r"^(?:我|我们)?(?:◇|(?:去|到|在|逛)?◆(?:这边|那边|这里|那里|的)?)+"
+    r"^(?:我|我们)?(?:◇|(?:(?:想|要|打算|准备)?(?:去|到|在|逛))?◆(?:这边|那边|这里|那里|的)?)+"
 )
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
@@ -119,16 +121,21 @@ def _locker_conditions(text: str, title: str) -> tuple[tuple[str, str], ...] | N
     # and their visit syntax; the remainder stays intact for full matching.
     clauses = [_LOCKER_CONTEXT.sub("", clause, count=1) for clause in re.split(r"[，,。；;]", marked)]
     expressed_intent = False
+    expressed_facility = False
     for clause in clauses[:-1]:
         if not clause:
+            continue
+        if not expressed_facility and re.fullmatch(rf"(?:的)?{_FACILITY}", clause):
+            expressed_facility = True
             continue
         if expressed_intent or not _LOCKER_INTENT.fullmatch(clause):
             return None
         expressed_intent = True
 
-    request = clauses[-1]
+    request = re.sub(r"^那天(?:的)?", "", clauses[-1])
     if (_LOCKER_REQUEST.fullmatch(request) or re.fullmatch(_LOCKER_QUESTION, request)
-            or (expressed_intent and _AFTER_LOCKER_INTENT.fullmatch(request))):
+            or (expressed_intent and _AFTER_LOCKER_INTENT.fullmatch(request))
+            or (expressed_facility and re.fullmatch(_LOCATION_QUESTION, request))):
         return (("day", _WEEKDAYS[day_matches[0]["day"]]),)
     return None
 

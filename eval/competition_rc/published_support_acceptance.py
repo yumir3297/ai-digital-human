@@ -35,6 +35,7 @@ from eval.competition_rc.structured_support_probe import Need
 from eval.competition_rc.workflow import RepositoryFallbackLog, parse_sse
 
 FIXTURE = Path(__file__).with_name("published_support_fixture.json")
+WEEKDAYS = frozenset({"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"})
 
 
 async def publish(session, service, spec, label, *, stage):
@@ -247,9 +248,14 @@ def main():
     fixture = args.fixture.read_bytes()
     if sha256(fixture).hexdigest() != args.fixture_sha256:
         parser.error("independent fixture SHA-256 mismatch")
+    data = json.loads(fixture)
+    for entry in data["entries"]:
+        for revision in entry["revisions"]:
+            if any(review["day"] not in WEEKDAYS for review in revision["reviews"]):
+                parser.error(f"entry {entry['id']}: use lowercase English weekday values in review conditions")
     with args.output.open("x", encoding="utf-8") as output:
         args.output.chmod(0o600)
-        result = asyncio.run(run(json.loads(fixture), root))
+        result = asyncio.run(run(data, root))
         result.update(commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
                       fixture_sha256=args.fixture_sha256, runner_sha256=sha256(Path(__file__).read_bytes()).hexdigest(),
                       protocol_sha256=sha256(FIXTURE.with_name("published_support_protocol.md").read_bytes()).hexdigest(),
