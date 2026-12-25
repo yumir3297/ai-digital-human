@@ -295,3 +295,16 @@ sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
 ```
 
 预期退出 `2`，`eligible_for_manual_review=false`。本地受限原件 `$ROOT_PRIVATE/quoted-support.LACKPBge/receipt.json`，SHA-256 `f6b3f73fbecd4678efb0533bc9a22c75bcc6f0e1606b0292086d1a7b56dfb56a`；同目录有退出状态、模型服务及运行日志。自动指标中的 `unsupported_with_parseable_missing_item=2` 指结构合法、至少一项空引句。人工确认其中仅 1 例识别了正确的缺证项。未接入问答、未用此方案复跑冻结 50 题。
+
+## 双关卡证据筛选可行性试验
+
+正式运行源码 `283868cc3e3633aa7447420a0fcf864a75c2860a`。[协议](../../eval/competition_rc/two_gate_support_protocol.md)、[独立合成 12 题](../../eval/competition_rc/two_gate_support_fixture.json)及[脱敏汇总](results/two-gate-support-feasibility.json)见分支。沿用本地模型、权重和回环沙箱；模型服务 `/health` 成功后，从仓库根运行（`OUT` 为新建受限目录）：
+
+```sh
+sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
+  -m eval.competition_rc.two_gate_support_acceptance --port 19257 \
+  --fixture-sha256 2c8711175ab9f774e282b54534866bf19736ecaafc8d7bcef3460a1fb640bb57 \
+  --output "$OUT/receipt.json"
+```
+
+预期退出 `2`，`eligible_for_manual_review=false`。本地受限原件 `$ROOT_PRIVATE/two-gate-support.AWvPNl6D/receipt.json`，SHA-256 `f134455289fe9006beb6f628d01834a9e5e0af82a44798683c19a07234e4f458`；同目录保留标准输出、退出码、服务器日志。`gold_split_diagnostic` 用同批题的人工子问观察证据关，不计作完整双关通过。两个筛选臂各有四题判定出错；错误后的无来源不等于正确缺证。未改生产问答或原冻结题与评分。

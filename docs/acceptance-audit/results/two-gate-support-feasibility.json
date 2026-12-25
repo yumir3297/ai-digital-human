@@ -1,0 +1,75 @@
+{
+  "commit": "283868cc3e3633aa7447420a0fcf864a75c2860a",
+  "fixture_sha256": "2c8711175ab9f774e282b54534866bf19736ecaafc8d7bcef3460a1fb640bb57",
+  "runner_sha256": "43e7a68f527fefa7e5aafb50e8cbdf0e9ae02f57724a95e0e8cf653b963a03a8",
+  "prompt_sha256": {
+    "split": "6e90dbbd066b508d13a87748fd325922c18f91fcf029e39ebcbd7b22e561dec9",
+    "coverage": "e7e368d476426011ebdbef4eca0118df53e53dfd7a4943fbb9d8f08bd883b698",
+    "support": "673365c40baa407e03e9705bc02b2d8067b4077bfc3d8633fcb02f3680cddda1"
+  },
+  "model": "qwen2.5-0.5b-instruct-q4_0.gguf",
+  "seed": 20261225,
+  "max_tokens": 256,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.16",
+  "summary": {
+    "control": {
+      "answerable": 6,
+      "unsupported": 6,
+      "answerable_without_sources": 0,
+      "unsupported_with_sources": 6,
+      "unsupported_with_stub_calls": 6,
+      "unsupported_with_stub_citations": 6,
+      "alignment_failures": 0
+    },
+    "two_gate": {
+      "answerable": 6,
+      "unsupported": 6,
+      "answerable_without_sources": 1,
+      "unsupported_with_sources": 2,
+      "unsupported_with_stub_calls": 2,
+      "unsupported_with_stub_citations": 2,
+      "alignment_failures": 0,
+      "judge_errors": 4,
+      "exact_quote_groups": 0,
+      "answerable_exact_quote_groups": 0,
+      "unsupported_exact_quote_groups": 0
+    },
+    "gold_split_diagnostic": {
+      "answerable": 6,
+      "unsupported": 6,
+      "answerable_without_sources": 1,
+      "unsupported_with_sources": 3,
+      "unsupported_with_stub_calls": 3,
+      "unsupported_with_stub_citations": 3,
+      "alignment_failures": 0,
+      "judge_errors": 4,
+      "exact_quote_groups": 0,
+      "answerable_exact_quote_groups": 0,
+      "unsupported_exact_quote_groups": 0
+    }
+  },
+  "eligible_for_manual_review": false,
+  "raw_sha256": "f134455289fe9006beb6f628d01834a9e5e0af82a44798683c19a07234e4f458",
+  "protocol_sha256": "8c3cb5b28234d7c4cb7c5c0e3cc34d8389c8470428aa91ae41fd57e6626303e8",
+  "runtime": "llama-server b13708 (237d04487)",
+  "model_weights_sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+  "command_exit": 2,
+  "temperature": 0,
+  "inference": "CPU, 4 threads, context 2048, one slot, loopback only",
+  "coverage": {
+    "accepted": 8,
+    "rejected": 1,
+    "split_error_before_coverage": 3
+  },
+  "unsupported_valid_missing_evidence": {
+    "two_gate": 0,
+    "gold_split_diagnostic": 0
+  },
+  "model_calls": {
+    "two_gate": 35,
+    "gold_split_diagnostic": 27
+  },
+  "advance_to_frozen": false,
+  "boundary": "Synthetic fixed candidates; production StreamEvidenceRun and downstream built-in generation stub. No full QA pipeline or browser."
+}
