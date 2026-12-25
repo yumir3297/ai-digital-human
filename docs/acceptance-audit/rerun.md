@@ -452,3 +452,15 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 [脱敏聚合](results/published-locker-dialogue-acceptance.json)区分候选存在、完整解析后的无证、澄清、生成输入及最终引用。原27+9+14题、评分器和既有结果均未更改。
 
 独立复核发现后置访问声明可能把个人行程用于同行小组，或反过来。`f187eb149f5c3bc24f363dd08743f14530187739` 已处理两句明确用“我／我们”且不一致的情况；主体和审核契约等相关测试共 189 项通过。用上一节的主体夹具复跑，退出 `0`，审核臂仍为 4/4 精确给引、0/4 缺证错引，换版检查通过。私有原件为 `locker-dialogue-party.HyKfmRW1/receipt.json`，相对 `$ROOT_PRIVATE`，SHA-256 `c5cdf0299d8b9184dbad0eab34b7897b71025a32c8cd1211c42ab85c7fdfb2da`。这是复核修正和回归；独立确认的负结果及冻结验收结论不变。
+
+## 寄存意图与星期补充复验
+
+在 `09fa3414f92b66ca5c226276d758cba5e1616e05` 沿用[发布入口隔离命令](#已发布资料的原问入口)。新独立夹具参数为 `--fixture eval/competition_rc/published_locker_visit_holdout.json --fixture-sha256 6a5ae5512a8df0874bdcb846c91642942bc601e3ba02ea477fb4667a4fb6d5a2`，退出 `2`。前两批对话和主体夹具沿用各自哈希，分别退出 `0`，只计回归。三批均使用 SQLite、生产发布服务、HTTP 和仓库检索、合成审核及生成替身。新盲测两道漏例已从留存发布库副本直接核验当前审核原句；这一步的主体和星期用于事后诊断，没有传给原问入口。
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-visit-check.VnhMeubN/1/receipt.json` | `63f0f0116ce0e2d1a5984482bd805d53911de773700799bdfa9b347b3e1b5b84` |
+| `locker-visit-check.VnhMeubN/2/receipt.json` | `9c35bff15163fc69ebcb727bc42381368e877c18f3642d27036e9334e1c5fc7e` |
+| `locker-visit-check.VnhMeubN/3/receipt.json` | `b8bf03d57e8a9991d7158cb83e06d8a8f3c95b7dfc6cb08e609397d6bdfcd58c` |
+
+[脱敏聚合](results/published-locker-visit-acceptance.json)分别保留候选、SSE 来源、生成替身输入、最终引用和换版判定。冻结输入、评分器和最新回执无变更。
