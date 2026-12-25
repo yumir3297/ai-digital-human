@@ -44,7 +44,7 @@ async def publish(session, service, spec, label, *, stage):
     base = entry.published_revision_id
     # Each synthetic revision is a literal snapshot of the fixture's text.
     text = revision_data["text"]
-    block = await _stage_revision(session, entry, revision, text, extra_text="")
+    block = await _stage_revision(session, entry, revision, text, reuse_source_from=base, extra_text="")
     draft = await session.get(KnowledgeRevision, revision)
     draft.base_revision_id = base
     if spec["id"] != spec["subject_id"]:
