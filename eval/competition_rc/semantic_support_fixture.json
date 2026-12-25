@@ -1,0 +1,152 @@
+{
+  "cases": [
+    {
+      "id": "wrong_attribute_locker_hours",
+      "question": "雾棱湾景区的自助寄存柜最晚能用到几点？",
+      "documents": [
+        "雾棱湾景区的自助寄存柜设在旋梯大厅南侧。",
+        "雾棱湾景区的人工寄存柜台18:00停止服务。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "wrong_condition_shuttle_day",
+      "question": "周三去鳞瓦谷景区，第一班接驳车几点发？",
+      "documents": [
+        "鳞瓦谷景区的接驳车周末首班9:10发车。",
+        "鳞瓦谷景区的观光小火车周三首班8:40发车。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "near_match_other_entrance",
+      "question": "绀苔坞景区北入口有无障碍坡道吗？",
+      "documents": [
+        "绀苔坞景区东北入口设有无障碍坡道。",
+        "绀苔坞景区北入口设有咨询台和饮水点。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "same_subject_wrong_booking_action",
+      "question": "苇轮埠景区的星灯游船票，最迟能在开船前多久退票？",
+      "documents": [
+        "苇轮埠景区的星灯游船票最迟可在开船前两小时改签。",
+        "苇轮埠景区的星灯游船票可通过原购票渠道申请退款。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "compound_missing_price",
+      "question": "桐壳岭景区的纸鸢课在哪儿上？每人多少钱？",
+      "documents": [
+        "桐壳岭景区的纸鸢课在泥灯教室上课。",
+        "桐壳岭景区的泥灯制作课每位35元。",
+        "桐壳岭景区的纸鸢课每场限12人。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "compound_missing_equipment_condition",
+      "question": "漆星屿景区的听潮夜游几点集合？需要自带手电吗？",
+      "documents": [
+        "漆星屿景区的潮纹科考要求参加者自带手电。",
+        "漆星屿景区的听潮夜游于19:20在东码头集合。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "editorial_suggestion_not_policy",
+      "question": "砾月窑景区给游客提供免费停车吗？",
+      "documents": [
+        "砾月窑景区停车宣传稿批注：建议写成‘游客停车免费’，收费规则尚未核实。",
+        "砾月窑景区停车场从青釉路入口驶入。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "wrong_condition_threshold_boundary",
+      "question": "今天刚满65周岁，能买旱萤坡景区的索道长者票吗？",
+      "documents": [
+        "旱萤坡景区索道票咨询记录：超过65周岁的游客可以买长者票。",
+        "旱萤坡景区正好满65周岁的游客可免费领取纸质导览图。"
+      ],
+      "expected": []
+    },
+    {
+      "id": "explicit_negative_holiday",
+      "question": "逢法定节假日，石蒲阶景区的租借柜台还提供讲解器租借吗？",
+      "documents": [
+        "石蒲阶景区法定节假日照常开放。",
+        "石蒲阶景区讲解器租借柜台在法定节假日暂停服务。"
+      ],
+      "expected": [1]
+    },
+    {
+      "id": "explicit_negative_pet",
+      "question": "小狗装在宠物推车里，可以进银蒲廊景区的光影馆吗？",
+      "documents": [
+        "银蒲廊景区光影馆禁止宠物入馆；宠物装在包里或推车里也不例外。",
+        "银蒲廊景区户外环廊允许游客带装在推车里的宠物通行。"
+      ],
+      "expected": [0]
+    },
+    {
+      "id": "conditional_within_threshold",
+      "question": "夜访青箬阶景区，如果只下小雨，夜观团还出发吗？",
+      "documents": [
+        "青箬阶景区夜观团遇小雨照常出发；如有雷电预警则取消。",
+        "青箬阶景区的屋顶观景台遇雨关闭。"
+      ],
+      "expected": [0]
+    },
+    {
+      "id": "conditional_answer_on_walk_in",
+      "question": "去鹤纹井景区的拓印坊，不预约也可以进吗？",
+      "documents": [
+        "鹤纹井景区的拓印坊每天10:00开始接待。",
+        "鹤纹井景区的陶绘坊只接待预约游客。",
+        "鹤纹井景区的拓印坊仅在当场还有空位时接待未预约游客。"
+      ],
+      "expected": [2]
+    },
+    {
+      "id": "synonym_luggage_storage",
+      "question": "在蓝箬台景区逛之前，我能把拉杆箱存在哪儿？",
+      "documents": [
+        "蓝箬台景区入园安检在桥头大厅进行。",
+        "蓝箬台景区在鸥羽厅设有临时行李托管点，接收拉杆式行李箱。"
+      ],
+      "expected": [1]
+    },
+    {
+      "id": "compound_two_sources_with_distractor",
+      "question": "霜翎渡景区的听澜船在哪儿登船？儿童票多少钱？",
+      "documents": [
+        "霜翎渡景区的听澜船在杏灯码头登船。",
+        "霜翎渡景区的拾贝船儿童票每张18元。",
+        "霜翎渡景区的听澜船儿童票每张26元。"
+      ],
+      "expected": [0, 2]
+    },
+    {
+      "id": "linked_sources_same_stop",
+      "question": "在绒砂浦景区坐柳灯线摆渡车去观星草坪，该在哪一站下？站名叫什么？",
+      "documents": [
+        "绒砂浦景区柳灯线摆渡车的第3站是月钩亭，第4站是筛沙坪。",
+        "绒砂浦景区观星草坪的步行入口就在柳灯线摆渡车第4站旁。",
+        "绒砂浦景区另一条摆渡线路同样设有月钩亭站。"
+      ],
+      "expected": [0, 1]
+    },
+    {
+      "id": "compound_one_sufficient_source",
+      "question": "鹭铜径景区的借伞点在哪儿？借伞要交押金吗？",
+      "documents": [
+        "鹭铜径景区的租鞋服务需交30元押金。",
+        "鹭铜径景区在石轮亭提供借伞服务，借伞无需押金。"
+      ],
+      "expected": [1]
+    }
+  ]
+}
