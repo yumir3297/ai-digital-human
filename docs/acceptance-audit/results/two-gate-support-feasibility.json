@@ -60,7 +60,11 @@
   "coverage": {
     "accepted": 8,
     "rejected": 1,
-    "split_error_before_coverage": 3
+    "split_error_before_coverage": 3,
+    "accepted_but_incomplete_or_inaccurate_manual_review": 8,
+    "accepted_correct_manual_review": 0,
+    "rejected_incorrect_split_manual_review": 1,
+    "correct_splits_available_to_check_false_rejection": 0
   },
   "unsupported_valid_missing_evidence": {
     "two_gate": 0,
