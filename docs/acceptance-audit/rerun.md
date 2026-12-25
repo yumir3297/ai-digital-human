@@ -493,3 +493,11 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-weekday-holdout.dmEdgjhX/receipt.json` | `f0365b933cbbb6eb0d323fb39b539fed1ec051c3e9370c6df8fd17b69a3aef84` |
 
 [脱敏聚合](results/published-locker-weekday-acceptance.json)分别记录取回候选、澄清、SSE 来源、替身输入、引用与换版。冻结输入、评分器及既有回执保持不变。
+
+## 行李寄存地点问法复验
+
+沿用[发布入口隔离命令](#已发布资料的原问入口)。在 `c04908d40eef38c23c5fe1feea95cf999b1a6c07` 复跑上一节的星期夹具及原哈希，退出 `0`。私有原件（相对 `$ROOT_PRIVATE`）为 `locker-delivery-regression.oPOb5yq2/receipt.json`，SHA-256 `f50d7b13b80f373a31c49b38e2d4c873f48aa7d8dd69580767de83ec236c1810`。八个普通臂请求的解析、候选、来源、替身输入及输出、引用与首次盲测一致。
+
+新独立夹具首次运行于 `8870a8f4ee841abeeba2a4d98fa1592fe57e2e99`，参数为 `--fixture eval/competition_rc/published_locker_delivery_holdout.json --fixture-sha256 6455fe12587dae1865eca30ea7d508b65e244834f77295099f5905bc3c62a7be`，退出 `0`。私有原件为 `locker-delivery-holdout.4g1uhlPe/receipt.json`，SHA-256 `ab5e14f887d7ee419cd17d1210f571f5e4fc3d1774ef6fc4a65ccbe3f7fe711a`。两批均使用生产发布服务、HTTP/SSE 和 SQL 仓库检索，以及隔离 SQLite、合成审核、向量写入和生成替身。独立批次有 2 道缺证原问取回候选后被审核拦截，另 2 道澄清；[脱敏聚合](results/published-locker-delivery-acceptance.json)保留分阶段计数和换版断言。
+
+冻结资料供证复核仅使用 `eval/competition_rc/retrieval-fixture.json` 的 `documents`（20 篇，文件 SHA-256 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`）与 `retrieval.py` 的 `publish_corpus`。两篇寄物正文 `z-locker`、`c-locker` 均有寄物位置和尺寸限制，无星期事实；“请当天取走”是领取要求。原发布器只建立景区范围关联，未写审核事实。没有读取原问题或金标进行标注，无可独立审核的星期事实，冻结 50 题不复跑。
