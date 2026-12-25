@@ -64,11 +64,7 @@ from app.services.qa.fast_path_answer_factory import FastPathAnswerFactory
 from app.services.qa.no_evidence_answer_handler import NoEvidenceAnswerHandler
 from app.services.qa.ambiguous_subject import AmbiguousSubjectResolver
 from app.services.qa.live_inventory_evidence import requires_live_inventory
-from app.services.qa.reviewed_locker_evidence import (
-    LOCKER_CLARIFICATION,
-    ReviewedLockerNeed,
-    requires_locker_review,
-)
+from app.services.qa.reviewed_fact_evidence import ReviewedFactNeed, resolve_reviewed_fact
 from app.services.qa.stream_evidence_run import StreamEvidenceRun
 from app.services.qa.chat_interaction_persister import ChatInteractionPersister
 from app.services.rag.base import BaseRAGService, RetrievalScope
@@ -126,6 +122,7 @@ class QAPipeline:
         guidematch_gate=None,
         guide_loop_visitor_enabled=False,
         reviewed_locker_location_entry_ids: tuple[int, ...] = (),
+        reviewed_activity_fact_entry_ids: dict[str, tuple[int, ...]] | None = None,
         evolution_policy: EvolutionRuntimePolicy | None = None,
         evolution_recorder: EvolutionSampleRecorder | None = None,
         llm_prompt_cost_micros_per_million: int = 0,
@@ -134,7 +131,13 @@ class QAPipeline:
         self.query_rewriter = query_rewriter
         self.guide_loop_session = guide_loop_session
         self.guide_loop_visitor_enabled = guide_loop_visitor_enabled
-        self.reviewed_locker_location_entry_ids = frozenset(reviewed_locker_location_entry_ids)
+        self.reviewed_fact_entry_ids = {
+            attribute: frozenset(entry_ids)
+            for attribute, entry_ids in {
+                **(reviewed_activity_fact_entry_ids or {}),
+                "locker_location": reviewed_locker_location_entry_ids,
+            }.items() if entry_ids
+        }
         self.faq_matcher = faq_matcher
         self.qa_cache = qa_cache
         self.answer_knowledge_path_resolver = AnswerKnowledgePathResolver(
@@ -351,21 +354,19 @@ class QAPipeline:
         ):
             clarification_answer = _UNCONFIRMED_VISUAL_LOCATION_REPLY
         navigation_query = is_navigation_query(request.query)
-        reviewed_locker_question = requires_locker_review(
-            request.query, resolved, self.reviewed_locker_location_entry_ids,
+        reviewed_fact = resolve_reviewed_fact(
+            request.query, resolved, self.reviewed_fact_entry_ids,
         )
-        locker_need = None
-        if clarification_answer is None and reviewed_locker_question:
-            locker_need = ReviewedLockerNeed.parse(request.query, resolved)
-            if locker_need is None:
-                clarification_answer = LOCKER_CLARIFICATION
+        fact_need = reviewed_fact if isinstance(reviewed_fact, ReviewedFactNeed) else None
+        if clarification_answer is None and isinstance(reviewed_fact, str):
+            clarification_answer = reviewed_fact
 
         guide_loop_result = None
         live_inventory_query = requires_live_inventory(request.query)
         skip_guide_loop = bool(
             clarification_answer is not None
             or live_inventory_query
-            or reviewed_locker_question
+            or fact_need is not None
             or navigation_query
             or intent_decision.intent == "static_route"
             or is_comparison_query(request.query)
@@ -481,7 +482,7 @@ class QAPipeline:
                     yield event
             return
 
-        deterministic_answer = None if locker_need else await self.deterministic_answer_resolver.resolve(
+        deterministic_answer = None if fact_need else await self.deterministic_answer_resolver.resolve(
             request,
             vision_present=confirmed_visual_title is not None,
             intent=intent_decision.intent,
@@ -519,7 +520,7 @@ class QAPipeline:
             resolved.scope.entry_ids or resolved.scope.subject_entry_id is not None
         )
         scoped_faq_match = (
-            locker_need is None
+            fact_need is None
             and scoped_attraction
             and resolved.scope is not None
             and resolved.scope.source_entry_id is None
@@ -527,8 +528,8 @@ class QAPipeline:
             and bool(self.faq_matcher.match(normalized_query).is_hit)
         )
         # Text-only reuse paths do not establish that their evidence was
-        # approved for the current weekday and publication.
-        if locker_need:
+        # approved for the requested fact, conditions, and publication.
+        if fact_need:
             knowledge_path = AnswerKnowledgePathResolution(faq_path=None, cache_allowed=False, cached_answer=None)
         else:
             knowledge_path = await self.answer_knowledge_path_resolver.resolve(
@@ -611,7 +612,9 @@ class QAPipeline:
             )
 
         async def reviewed_excerpts(documents):
-            return await locker_need.excerpts(session, documents) if session is not None else []
+            if fact_need is None or session is None:
+                return []
+            return await fact_need.excerpts(session, documents)
 
         evidence_run = StreamEvidenceRun(
             rag_service=self.rag_service,
@@ -622,7 +625,7 @@ class QAPipeline:
             faq_sources=faq_sources,
             epoch_is_current=lambda: self._epoch_is_current(request_epoch),
             top_k=self.evolution_policy.top_k(),
-            filter_documents=reviewed_excerpts if locker_need else None,
+            filter_documents=reviewed_excerpts if fact_need else None,
         )
         async with SSEClosing(evidence_run.events()) as evidence_events:
             async for event in evidence_events:
@@ -667,7 +670,7 @@ class QAPipeline:
             request=request,
             documents=documents,
             audience=audience,
-            memory=None if locker_need else self._memory_prompt,
+            memory=None if fact_need else self._memory_prompt,
             confirmed_visual_title=confirmed_visual_title,
             vision_context_present=vision is not None and resolved.resolution_source != "query",
             faq_documents_present=faq_documents is not None,

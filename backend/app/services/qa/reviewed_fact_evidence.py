@@ -1,0 +1,140 @@
+"""Opt-in evidence policy for exact single-attraction facts."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, replace
+
+from app.services.knowledge.claim_review import visible_claim_reviews
+from app.services.qa.guided_selector import ResolvedInteraction
+from app.services.rag.base import RetrievedDocument
+
+
+_LOCKER = re.compile(r"寄存|存包|(?:包|行李)(?:可以|能)?存")
+_WHERE = re.compile(r"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|存哪|哪[？?。]?\s*$")
+_WEEKDAYS = dict(zip("一二三四五六日天", (
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
+)))
+_DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
+_LOCKER_QUESTION = (
+    r"(?:的)?(?:(?:寄存柜|寄存点|寄存处|行李寄存点|行李寄存处|存包处)"
+    r"(?:在)?(?:哪里|哪儿|哪|何处)|"
+    r"(?:包|行李)(?:可以|能)?(?:存|寄存)(?:在)?(?:哪里|哪儿|哪|何处)|"
+    r"(?:去|到)?(?:哪里|哪儿|哪)(?:存包|寄存行李))"
+)
+
+_WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
+_WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
+_OUTDOOR_ACTIVITY = re.compile(r"室外活动|户外活动")
+_OPERATING = re.compile(r"开放|举行|举办|取消")
+_ACTIVITY_ADMISSION = re.compile(r"室外活动|户外活动|活动报名|报名参加活动")
+_AGE = re.compile(r"年龄|岁")
+
+
+@dataclass(frozen=True, slots=True)
+class _FactQuestion:
+    signals: tuple[re.Pattern[str], re.Pattern[str]]
+    patterns: tuple[str, ...]
+    condition_values: dict[str, str]
+    clarification: str
+
+    def conditions(self, text: str, title: str) -> tuple[tuple[str, str], ...] | None:
+        if not title:
+            return None
+        for pattern in self.patterns:
+            match = re.fullmatch(rf"(?:请问[，,]?)?{pattern.replace('{title}', title)}[？?。]?", text)
+            if match:
+                return tuple((key, self.condition_values[value]) for key, value in match.groupdict().items())
+        return None
+
+
+_QUESTIONS = {
+    "locker_location": _FactQuestion(
+        (_LOCKER, _WHERE),
+        (rf"(?:{{title}}(?:的)?)?{_DAY}{_LOCKER_QUESTION}",
+         rf"{_DAY}(?:去|到|在)?{{title}}[，,]?{_LOCKER_QUESTION}"),
+        _WEEKDAYS,
+        "请确认一个景点和星期几。如果还涉及节假日、临时安排或多个景点，现有资料暂无法一起核实。",
+    ),
+    "outdoor_activity_availability": _FactQuestion(
+        (_OUTDOOR_ACTIVITY, _OPERATING),
+        (rf"(?:{{title}}(?:的)?)?{_WEATHER_CONDITION}(?:的)?(?:室外|户外)活动"
+         r"(?:还|仍)?(?:开放|举行|举办)(?:吗|么)?",
+         rf"{_WEATHER_CONDITION}(?:在)?{{title}}(?:的)?(?:室外|户外)活动"
+         r"(?:还|仍)?(?:开放|举行|举办)(?:吗|么)?"),
+        _WEATHER,
+        "请确认一个景点，并说明是晴天还是雨天；现有资料暂无法核实多个地点或额外条件。",
+    ),
+    "activity_minimum_age": _FactQuestion(
+        (_ACTIVITY_ADMISSION, _AGE),
+        (r"(?:{title}(?:的)?)?(?:参加)?(?:室外|户外)活动(?:报名)?"
+         r"(?:最低年龄(?:是)?多少|最低(?:是)?几岁|至少几岁(?:才能|才可以)?(?:报名|参加)?)",),
+        {},
+        "请确认一个景点，并单独询问户外活动报名最低年龄；现有资料暂无法核实额外条件。",
+    ),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ReviewedFactNeed:
+    subject_id: int
+    attribute: str
+    conditions: tuple[tuple[str, str], ...]
+
+    async def excerpts(self, session, candidates: list[RetrievedDocument]) -> list[RetrievedDocument]:
+        # Only direct, exact-version evidence is used for this small fact domain.
+        # Multiple chunks from the same revision must share one review snapshot.
+        reviews_by_revision = {}
+        conditions = dict(self.conditions)
+        for doc in candidates:
+            if doc.entry_id != self.subject_id or not doc.revision_id:
+                continue
+            if doc.revision_id not in reviews_by_revision:
+                reviews_by_revision[doc.revision_id] = await visible_claim_reviews(
+                    session, revision_id=doc.revision_id,
+                )
+            quotes = sorted({
+                row.quote for row in reviews_by_revision[doc.revision_id]
+                if row.entry_id == row.subject_entry_id == self.subject_id
+                and row.attribute == self.attribute
+                and json.loads(row.conditions_json) == conditions
+                and row.quote in doc.content
+            })
+            if quotes:
+                return [replace(doc, content=quotes[0], snippet=quotes[0])]
+        return []
+
+
+def resolve_reviewed_fact(
+    query: str, resolved: ResolvedInteraction, managed_attributes: dict[str, frozenset[int]],
+) -> ReviewedFactNeed | str | None:
+    """Return a complete fact, a clarification, or no policy for this turn."""
+    if not managed_attributes:
+        return None
+    scope = resolved.scope
+    subject_id = (scope.source_entry_id or scope.subject_entry_id) if scope else None
+    subject_title = resolved.active_subject or ""
+    title = re.escape(re.sub(r"[ \t]+", "", subject_title))
+    text = re.sub(r"[ \t]+", "", query.strip())
+    matched = []
+    for attribute, entry_ids in managed_attributes.items():
+        if not entry_ids or (scope and not scope.is_empty() and subject_id not in entry_ids
+                             and entry_ids.isdisjoint(scope.entry_ids)):
+            continue
+        question = _QUESTIONS[attribute]
+        conditions = question.conditions(text, title)
+        # Any fully parsed question enters the policy, even if a new
+        # paraphrase did not match the broader clarification signals.
+        if conditions is not None or all(signal.search(text) for signal in question.signals):
+            matched.append((attribute, conditions, question.clarification))
+
+    if not matched:
+        return None
+    if len(matched) > 1:
+        return "请确认一个景点，并一次询问一项活动或设施信息。"
+    attribute, conditions, clarification = matched[0]
+    if (conditions is None or subject_id is None or resolved.selection.mode != "attraction"
+            or subject_id != resolved.selection.attraction_id):
+        return clarification
+    return ReviewedFactNeed(subject_id, attribute, conditions)

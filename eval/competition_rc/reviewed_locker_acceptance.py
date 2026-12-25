@@ -53,12 +53,13 @@ async def _stage(session, entry, revision, quote, *, approve, value="", reuse_so
     await _publish(session, entry)
 
 
-async def _build_arm(session, root, *, enabled):
+async def _build_arm(session, root, *, enabled=False, activity_facts=None):
     settings = Settings(
         _env_file=None, app_env="test", llm_provider="stub", tts_provider="stub",
         embedding_model_name=SimpleEmbedder.model_name, model_cache_dir=str(root / "model-cache"),
         guide_loop_pilot_enabled=True, guidematch_enabled=False,
         reviewed_locker_location_entry_ids=(MANAGED_ID,) if enabled else (),
+        reviewed_activity_fact_entry_ids=activity_facts or {},
     )
     pipeline = await build_pipeline(session, settings)
     # This fixture deliberately uses the normal stale-index repository

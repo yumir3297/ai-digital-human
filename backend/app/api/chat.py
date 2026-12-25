@@ -303,6 +303,7 @@ async def build_pipeline(
         guide_loop_visitor_enabled=settings.guide_loop_visitor_enabled and settings.app_env.strip().lower() in {"development", "test"},
         guidematch_gate=guidematch_gate,
         reviewed_locker_location_entry_ids=settings.reviewed_locker_location_entry_ids,
+        reviewed_activity_fact_entry_ids=settings.reviewed_activity_fact_entry_ids,
         evolution_policy=evolution_policy,
         evolution_recorder=EvolutionSampleRecorder(session),
         llm_prompt_cost_micros_per_million=settings.llm_prompt_cost_micros_per_million,
