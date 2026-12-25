@@ -402,3 +402,25 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `reviewed-history-check.5KyQt071/1/receipt.json` | `fde1af0a9c6e0c563398f68de3571b550feac4ceca43e450d5227a1ee7d53b66` |
 | `reviewed-history-check.5KyQt071/2/receipt.json` | `5f2e70b5872aef3b6d236c67f7435614863cb104845e290b4d7a7a2925894ab3` |
 | `reviewed-history-check.5KyQt071/3/receipt.json` | `9daa0d630609411f09a5eb1664e42baf2b269e4ea0567f96892a50c1a487d89c` |
+
+## 寄存原问分句验证
+
+沿用[已发布资料的原问入口](#已发布资料的原问入口)命令，每次新建 `$OUT`，加 `--fixture eval/competition_rc/<夹具文件>` 并使用下表哈希。所有运行使用 SQLite、生产 HTTP 路由与发布服务、生产仓库回退、确定性嵌入、向量写入替身和内建生成替身。
+
+| 夹具文件 | SHA-256 | 正式结果 |
+| --- | --- | --- |
+| `published_locker_blind_canonical.json` | `14b1a91a2f5afbb075e2cba9ac9c617ce7b8c4afa0b7568dced81cde558efa09` | `570da4b` 退出 `0`（修复旧编码的回归） |
+| `published_locker_compositional_holdout.json` | `8a5af1e8112d6b95c4e2ed1d3a9e20a0f4220377235c3be9efffeb2c7ddbb55d` | `59f2b1e`、`570da4b` 均退出 `2`（首次确认、诊断后回归） |
+| `published_locker_clause_holdout.json` | `6caa0654d8b8e6acb8787dae39bd66cf67ff22a291c6b9501928b224841d37df` | `da45fc5` 退出 `2`（最终独立确认） |
+
+旧 `published_locker_blind.json` 不改。`59f2b1e` 版运行确认它的四个可答请求均能完成问句解析，但库中星期都是不匹配的中文键；该诊断不得按模型或取证准确率解读。新运行器会拒绝旧格式；需复现历史失败时使用当时的源码。逐例回执、出版 SQLite 和运行日志仅保存在 `$ROOT_PRIVATE`：
+
+| 私有原件（相对 `$ROOT_PRIVATE`） | SHA-256 |
+| --- | --- |
+| `locker-context-check.4ooanSHw/3/receipt.json` | `7a2fef31b2f7427f194a02a01bc927bb75b6e1bbf3a5e7a242fe844134056261` |
+| `locker-context-check.4ooanSHw/4/receipt.json` | `178196c817f89a30f3b49d7c32462a939c7c158424939e32cea977ad83830855` |
+| `locker-compose-final.ZIrdEXon/1/receipt.json` | `4a20b094ba511130845d04bb600708aade39968965d949fad18ab4c52ad3f069` |
+| `locker-compose-final.ZIrdEXon/2/receipt.json` | `1ac8cc9b4e8231c2f957196b20d3a642d7b6286f0c9376d7afb1668aa11feb61` |
+| `locker-clause-holdout.mpUsAsCt/receipt.json` | `9ce5dda8031d03fd38ead2ecef9d349049d2bd79c6449879f4cb303817823e64` |
+
+[脱敏聚合](results/published-locker-clause-acceptance.json)保留源码、运行器及协议哈希。原 27+9+14 题、评分与已有结果无变更；最终独立确认未满足复跑门槛。
