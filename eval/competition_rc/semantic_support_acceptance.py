@@ -46,7 +46,10 @@ class FixedCandidates(BaseRAGService):
         return self.documents[:top_k]
 
 
-def judge(port: int, question: str, documents: list[RetrievedDocument], trace: dict) -> list[RetrievedDocument]:
+def judge(port: int, question: str, documents: list[RetrievedDocument], trace: dict, *, bound_indexes: bool) -> list[RetrievedDocument]:
+    index_schema = {"type": "integer"}
+    if bound_indexes:
+        index_schema["enum"] = list(range(len(documents)))
     payload = {
         "model": MODEL,
         "messages": [
@@ -57,7 +60,7 @@ def judge(port: int, question: str, documents: list[RetrievedDocument], trace: d
             }, ensure_ascii=False)},
         ],
         "response_format": {"type": "json_object", "schema": {
-            "type": "object", "properties": {"support": {"type": "array", "items": {"type": "integer"}}},
+            "type": "object", "properties": {"support": {"type": "array", "items": index_schema}},
             "required": ["support"], "additionalProperties": False,
         }},
         "stream": False, "temperature": 0, "seed": SEED, "max_tokens": 64,
@@ -141,7 +144,7 @@ def score(rows, arm):
     }
 
 
-async def run(port):
+async def run(port, *, bound_indexes):
     data = FIXTURE.read_bytes()
     if sha256(data).hexdigest() != FIXTURE_SHA256:
         raise ValueError("independent fixture SHA-256 mismatch")
@@ -153,7 +156,7 @@ async def run(port):
         trace = {}
 
         async def semantic_filter(documents):
-            return await asyncio.to_thread(judge, port, question, documents, trace)
+            return await asyncio.to_thread(judge, port, question, documents, trace, bound_indexes=bound_indexes)
 
         rows.append({**case, "ordinary": await observe(question, rag, stub),
                      "screened": await observe(question, rag, stub, semantic_filter), "judge": trace})
@@ -161,13 +164,14 @@ async def run(port):
     failures = sum("error" in row["judge"] for row in rows)
     screened = summary["screened"]
     advance = (
-        screened["exact_answerable"] == screened["answerable_denominator"]
+        not bound_indexes and screened["exact_answerable"] == screened["answerable_denominator"]
         and not (screened["unsupported_with_sources"] or screened["unsupported_with_citations"]
                  or screened["alignment_failures"] or failures)
     )
     return {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
             "fixture_sha256": FIXTURE_SHA256, "runner_sha256": sha256(Path(__file__).read_bytes()).hexdigest(),
             "prompt_sha256": sha256(PROMPT.encode()).hexdigest(), "model": MODEL, "seed": SEED,
+            "bound_indexes_diagnostic": bound_indexes,
             "platform": platform.platform(), "python": platform.python_version(),
             "judge_errors": failures, "summary": summary, "advance_to_frozen": advance, "cases": rows}
 
@@ -176,12 +180,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--bound-indexes", action="store_true",
+                        help="After-the-fact format diagnostic only; cannot qualify for frozen testing.")
     args = parser.parse_args()
     if args.output.resolve().parent.stat().st_mode & 0o077:
         parser.error("use a private output directory")
     with args.output.open("x", encoding="utf-8") as handle:
         args.output.chmod(0o600)
-        results = asyncio.run(run(args.port))
+        results = asyncio.run(run(args.port, bound_indexes=args.bound_indexes))
         json.dump(results, handle, ensure_ascii=False, indent=2)
         handle.write("\n")
     print(json.dumps({key: results[key] for key in ("summary", "judge_errors", "advance_to_frozen")}, indent=2))
