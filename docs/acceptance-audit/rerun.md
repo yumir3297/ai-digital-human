@@ -321,3 +321,18 @@ sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
 ```
 
 预期退出 `2`，`eligible_for_manual_review=false`。权重、私有逐例原件和日志同存 `$ROOT_PRIVATE/local-support-judge.q6lXKEqs/`；`receipt.json` SHA-256 `f2f5100de094483b33adcad024cc0da0af9ea5b9109c2a94e4fa4242477366e5`。自动门禁使用人工完整子问，未验证自动拆问，不改原评分或重跑冻结 50 题。
+
+## 显式对象对齐与双句连证
+
+正式运行源码 `56b366beaf410deb6becb88bb424530c0745b414`。[协议](../../eval/competition_rc/object_chain_protocol.md)、[独立夹具](../../eval/competition_rc/object_chain_fixture.json)与[脱敏汇总](results/object-chain-feasibility.json)同分支保存。无需模型或外部网络。用已安装项目依赖的 `$PY`，在仓库根运行：
+
+```sh
+umask 077
+OUT=$(mktemp -d "$ROOT_PRIVATE/object-chain.XXXXXXXX")
+sandbox-exec -p '(version 1)(allow default)(deny network*)' env PYTHONPATH=.:backend "$PY" -B \
+  -m eval.competition_rc.object_chain_acceptance \
+  --fixture-sha256 221fca136dc1eab61ba0def3b6c2ce1749b0edd78f0e131e9b966f915ed9f319 \
+  --output "$OUT/receipt.json"
+```
+
+预期退出 `0`，`mechanism_passed=true`。本机原件 `$ROOT_PRIVATE/object-chain.51eyGbVZ/receipt.json`，SHA-256 `a6891271e9d957e29e76de7fa8bb629c339ffda0e136597edb5b87ff107b9251`。这个通过只用于已标注输入的匹配机制；`advance_to_frozen=false`，生产没有提供本探针所需的同类结构化输入，不拿冻结题金标补这些输入。

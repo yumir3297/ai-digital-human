@@ -1,0 +1,51 @@
+{
+  "commit": "56b366beaf410deb6becb88bb424530c0745b414",
+  "runner_sha256": "3a6e6893376d2cac42320b46b555ac50c6268c8d6bcc23c305f5a7a798c58a8b",
+  "fixture_sha256": "221fca136dc1eab61ba0def3b6c2ce1749b0edd78f0e131e9b966f915ed9f319",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.16",
+  "summary": {
+    "answerable": 6,
+    "unsupported": 6,
+    "exact_answerable": 6,
+    "exact_unsupported": 6,
+    "exact_necessary_multi_source": 3,
+    "necessary_multi_source": 3,
+    "answerable_with_all_and_only_required_sources": 6,
+    "unsupported_control_with_sources": 6,
+    "unsupported_screened_with_sources": 0,
+    "unsupported_screened_with_stub_calls": 0,
+    "unsupported_screened_with_stub_citations": 0,
+    "alignment_failures": 0
+  },
+  "mechanism_passed": true,
+  "raw_sha256": "a6891271e9d957e29e76de7fa8bb629c339ffda0e136597edb5b87ff107b9251",
+  "protocol_sha256": "c8a52d0600222956982750309fc7a697a78413abe3a3ba75e96f823f46b36e28",
+  "command_exit": 0,
+  "source_pairs": [
+    [
+      "OC01",
+      "OC02"
+    ],
+    [
+      "OC03",
+      "OC04"
+    ]
+  ],
+  "tested_subquestions": 14,
+  "decisions": {
+    "supported": 8,
+    "missing_fact": 6
+  },
+  "advance_to_frozen": false,
+  "blocking_inputs": [
+    "production question parsing does not output complete object IDs, attributes and conditions for these input shapes",
+    "frozen corpus loader does not publish reviewed object link and claim records needed by the matcher"
+  ],
+  "boundary": "Independently annotated synthetic requests and candidate sentences, production StreamEvidenceRun and built-in stub. No automatic annotation, full QA pipeline, live retrieval or browser.",
+  "post_run_dependency_diagnostic": {
+    "trials": 6,
+    "blocked": 6,
+    "description": "Remove either required candidate from each of the three two-source cases; pure matcher check, not an additional independent test set or SSE run."
+  }
+}
