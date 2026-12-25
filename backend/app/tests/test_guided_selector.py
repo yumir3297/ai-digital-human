@@ -262,6 +262,9 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
                 ("想先把背包放下再游览，灵山大佛周五到哪儿寄存？", "friday"),
                 ("灵山大佛在哪儿寄存行李？我打算礼拜天去。", "sunday"),
                 ("行李该放到哪个寄存点？我周六准备到灵山大佛。", "saturday"),
+                ("想问下，去灵山大佛的话，周四寄存行李的地方在哪？", "thursday"),
+                ("周六到灵山大佛，行李搁哪儿寄存？", "saturday"),
+                ("周五去灵山大佛，行李要拿到哪儿寄存？", "friday"),
             ):
                 resolved = await reviewed.resolve(query, None)
                 assert resolved.clarification is None and resolved.scope == RetrievalScope(source_entry_id=13), query
@@ -270,6 +273,12 @@ def test_reviewed_locker_resolves_intent_before_subject_and_visit_after_question
                 ), query
 
             for query in (
+                "想问下，周四下午去灵山大佛的话，寄存行李的地方在哪？",
+                "想问下，不去灵山大佛的话，周四寄存行李的地方在哪？",
+                "周六到灵山大佛，超大行李搁哪儿寄存？",
+                "周六到灵山大佛或五印坛城，行李搁哪儿寄存？",
+                "周六去灵山大佛之前，行李搁哪儿寄存？",
+                "周六去灵山大佛的话，行李搁哪儿寄存，还要付多少钱？",
                 "想把超尺寸行李放下再游览，灵山大佛周五去哪儿寄存？",
                 "想先把背包放下再游览，灵山大佛周五往哪儿走？",
                 "先游览五印坛城再寄存，灵山大佛周五去哪儿寄存？",
