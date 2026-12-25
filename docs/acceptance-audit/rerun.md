@@ -308,3 +308,16 @@ sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
 ```
 
 预期退出 `2`，`eligible_for_manual_review=false`。本地受限原件 `$ROOT_PRIVATE/two-gate-support.AWvPNl6D/receipt.json`，SHA-256 `f134455289fe9006beb6f628d01834a9e5e0af82a44798683c19a07234e4f458`；同目录保留标准输出、退出码、服务器日志。`gold_split_diagnostic` 用同批题的人工子问观察证据关，不计作完整双关通过。两个筛选臂各有四题判定出错；错误后的无来源不等于正确缺证。未改生产问答或原冻结题与评分。
+
+## 本地逐组证据判定可行性试验
+
+正式运行源码 `abf9a66902822766b442f192c48834c8fa3ea0b2`。[协议](../../eval/competition_rc/local_support_judge_protocol.md)、[独立夹具](../../eval/competition_rc/local_support_judge_fixture.json)与[脱敏汇总](results/local-support-judge-feasibility.json)见分支。沿用上文的运行时、回环沙箱与命令参数，把服务器 `--model` 指向 [Qwen2.5-1.5B-Instruct 原发布方 GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/91cad51170dc346986eccefdc2dd33a9da36ead9) 的 `qwen2.5-1.5b-instruct-q4_0.gguf`。权重和摘要均固定；下载是获取公开权重，判定只在本机完成。服务 `/health` 成功后，从仓库根运行：
+
+```sh
+sandbox-exec -p "$PROFILE" env PYTHONPATH=.:backend "$PY" -B \
+  -m eval.competition_rc.local_support_judge_acceptance --port 19257 \
+  --fixture-sha256 1e8c8f22328514fdbfd743aca60a3df7fd30d66f3bd8d0dac44302065716bfbd \
+  --output "$OUT/receipt.json"
+```
+
+预期退出 `2`，`eligible_for_manual_review=false`。权重、私有逐例原件和日志同存 `$ROOT_PRIVATE/local-support-judge.q6lXKEqs/`；`receipt.json` SHA-256 `f2f5100de094483b33adcad024cc0da0af9ea5b9109c2a94e4fa4242477366e5`。自动门禁使用人工完整子问，未验证自动拆问，不改原评分或重跑冻结 50 题。
