@@ -17,6 +17,7 @@ from app.models.knowledge_workspace import RevisionSubjectLink
 from app.core.config import Settings
 from app.services.knowledge.claim_review import (
     ClaimReviewRequest, _record_claim_review_in_transaction as record_claim_review, visible_claim_reviews,
+    visible_fact_reviews,
 )
 from app.services.knowledge.claim_review import record_claim_review as authenticated_claim_review
 from app.services.knowledge.workspace import KnowledgeWorkspaceService
@@ -191,6 +192,44 @@ def test_related_subject_review_does_not_survive_subject_revision_change():
             subject.published_revision_id = "subject-v2"
             await session.commit()
             assert await visible_claim_reviews(session, revision_id="rev-old") == []
+        finally:
+            await session.close()
+            await engine.dispose()
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(("decision", "value"), [("approved", "11:00"), ("rejected", "10:00")])
+def test_review_in_another_publication_can_veto_candidate(decision, value):
+    async def scenario():
+        engine, session, entry, block = await setup()
+        try:
+            entry.draft_revision_id = "rev-old"
+            await session.commit()
+            await record_claim_review(session, reviewer_id="reviewer-1", request=request(), confirmed_by_human=True)
+            entry.published_revision_id = "rev-old"
+            entry.draft_revision_id = None
+            notice = KnowledgeEntry(id=72, title="开放公示", category="服务", content=TEXT, source="合成")
+            session.add(notice)
+            await session.flush()
+            session.add(KnowledgeRevision(id="notice-v1", knowledge_entry_id=notice.id, title=notice.title,
+                                          category=notice.category, content=TEXT, source=notice.source,
+                                          source_document_version_id=block.document_version_id))
+            await session.flush()
+            session.add_all([
+                RevisionSubjectLink(id="notice-subject", revision_id="notice-v1", subject_entry_id=entry.id),
+                RevisionEvidence(id="notice-evidence", revision_id="notice-v1", document_block_id=block.id, quote=TEXT),
+            ])
+            notice.draft_revision_id = "notice-v1"
+            await session.commit()
+            related = request(decision=decision, value=value).model_copy(update={"revision_id": "notice-v1"})
+            await record_claim_review(session, reviewer_id="reviewer-2", request=related, confirmed_by_human=True)
+            need = {"subject_entry_id": entry.id, "attribute": "opening_time", "conditions": {"day": "saturday"}}
+            assert len(await visible_fact_reviews(session, **need)) == 1  # draft is invisible
+            notice.published_revision_id = "notice-v1"
+            notice.draft_revision_id = None
+            await session.commit()
+            assert len(await visible_claim_reviews(session, revision_id="rev-old")) == 1
+            assert await visible_fact_reviews(session, **need) == []
         finally:
             await session.close()
             await engine.dispose()

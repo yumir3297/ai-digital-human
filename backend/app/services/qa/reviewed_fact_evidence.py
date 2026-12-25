@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
 
-from app.services.knowledge.claim_review import visible_claim_reviews
-from app.services.qa.guided_selector import ResolvedInteraction
+from app.services.knowledge.claim_review import visible_fact_reviews
 from app.services.rag.base import RetrievedDocument
 
+if TYPE_CHECKING:
+    from app.services.qa.guided_selector import ResolvedInteraction
 
-_LOCKER = re.compile(r"寄存|存包|(?:包|行李)(?:可以|能)?存")
+
+_BAG = r"(?:行李箱|旅行箱|箱子|行李|背包|包)"
+_PLACE = r"(?:哪里|哪儿|哪|何处|什么地方)"
+_LOCKER = re.compile(rf"寄存|存包|{_BAG}(?:可以|能)?存|(?:存放|放下){_BAG}")
 _WHERE = re.compile(r"在哪|哪儿|哪里|哪边|何处|什么地方|位置|地点|哪存包|哪寄存|去哪|到哪|存哪|哪[？?。]?\s*$")
 _WEEKDAYS = dict(zip("一二三四五六日天", (
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "sunday",
@@ -19,9 +23,10 @@ _WEEKDAYS = dict(zip("一二三四五六日天", (
 _DAY = r"(?:周|星期|礼拜)(?P<day>[一二三四五六日天])"
 _LOCKER_QUESTION = (
     r"(?:的)?(?:(?:寄存柜|寄存点|寄存处|行李寄存点|行李寄存处|存包处)"
-    r"(?:在)?(?:哪里|哪儿|哪|何处)|"
-    r"(?:包|行李)(?:可以|能)?(?:存|寄存)(?:在)?(?:哪里|哪儿|哪|何处)|"
-    r"(?:去|到)?(?:哪里|哪儿|哪)(?:存包|寄存行李))"
+    rf"(?:在)?{_PLACE}|"
+    rf"{_BAG}(?:可以|能)?(?:先)?(?:存放|存|寄存)(?:在)?{_PLACE}|"
+    rf"(?:要)?(?:去|到)?{_PLACE}(?:存包|(?:寄存|存放){_BAG})|"
+    rf"(?:我(?:带|拖)着{_BAG}[，,])?(?:去|到)?{_PLACE}(?:可以|能)把{_BAG}(?:先)?(?:寄存|存放|存)(?:一下)?)"
 )
 
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
@@ -76,6 +81,13 @@ _QUESTIONS = {
 }
 
 
+def is_single_locker_question(query: str, subject_title: str) -> bool:
+    """Recognize a complete one-subject clause, including its optional commas."""
+    return _QUESTIONS["locker_location"].conditions(
+        re.sub(r"[ \t]+", "", query.strip()), re.escape(re.sub(r"[ \t]+", "", subject_title)),
+    ) is not None
+
+
 @dataclass(frozen=True, slots=True)
 class ReviewedFactNeed:
     subject_id: int
@@ -83,23 +95,14 @@ class ReviewedFactNeed:
     conditions: tuple[tuple[str, str], ...]
 
     async def excerpts(self, session, candidates: list[RetrievedDocument]) -> list[RetrievedDocument]:
-        # Only direct, exact-version evidence is used for this small fact domain.
-        # Multiple chunks from the same revision must share one review snapshot.
-        reviews_by_revision = {}
-        conditions = dict(self.conditions)
+        if not candidates:
+            return []
+        reviews = await visible_fact_reviews(session, subject_entry_id=self.subject_id,
+                                             attribute=self.attribute, conditions=dict(self.conditions))
         for doc in candidates:
-            if doc.entry_id != self.subject_id or not doc.revision_id:
-                continue
-            if doc.revision_id not in reviews_by_revision:
-                reviews_by_revision[doc.revision_id] = await visible_claim_reviews(
-                    session, revision_id=doc.revision_id,
-                )
             quotes = sorted({
-                row.quote for row in reviews_by_revision[doc.revision_id]
-                if row.entry_id == row.subject_entry_id == self.subject_id
-                and row.attribute == self.attribute
-                and json.loads(row.conditions_json) == conditions
-                and row.quote in doc.content
+                row.quote for row in reviews
+                if row.entry_id == doc.entry_id and row.revision_id == doc.revision_id and row.quote in doc.content
             })
             if quotes:
                 return [replace(doc, content=quotes[0], snippet=quotes[0])]

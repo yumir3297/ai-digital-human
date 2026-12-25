@@ -427,6 +427,8 @@ class QAPipeline:
         retrieval_scope = self.evolution_policy.scope(
             resolved.scope, subject_entry_id=resolved.selection.attraction_id
         )
+        if fact_need is not None:
+            retrieval_scope = RetrievalScope(subject_entry_id=fact_need.subject_id)
         if guide_loop_result and guide_loop_result["decision"] in {"answer", "clarify", "unavailable"}:
             async with SSEClosing(self.fast_path_answer_factory.events(
                 request=request, normalized_query=normalized_query,

@@ -188,14 +188,27 @@ async def visible_claim_reviews(session: AsyncSession, *, revision_id: str) -> l
     when another reviewer approved it. Conflicts require independent resolution.
     This read is *not* a question parser or a generation support check.
     """
+    return await _unconflicted_live_reviews(session, ClaimReview.revision_id == revision_id)
+
+
+async def visible_fact_reviews(
+    session: AsyncSession, *, subject_entry_id: int, attribute: str, conditions: dict[str, str],
+) -> list[ClaimReview]:
+    """Resolve a fact across current publications, including reviews outside retrieval top-k."""
+    return await _unconflicted_live_reviews(
+        session, ClaimReview.subject_entry_id == subject_entry_id, ClaimReview.attribute == attribute,
+        ClaimReview.conditions_json == json.dumps(conditions, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+    )
+
+
+async def _unconflicted_live_reviews(session: AsyncSession, *filters) -> list[ClaimReview]:
     rows = (await session.execute(
         select(ClaimReview, KnowledgeRevision, KnowledgeEntry, DocumentBlock, SourceDocumentVersion)
         .join(KnowledgeRevision, KnowledgeRevision.id == ClaimReview.revision_id)
         .join(KnowledgeEntry, KnowledgeEntry.id == ClaimReview.entry_id)
         .join(DocumentBlock, DocumentBlock.id == ClaimReview.document_block_id)
         .join(SourceDocumentVersion, SourceDocumentVersion.id == ClaimReview.document_version_id)
-        .where(ClaimReview.revision_id == revision_id,
-               KnowledgeEntry.published_revision_id == revision_id,
+        .where(*filters, KnowledgeEntry.published_revision_id == ClaimReview.revision_id,
                KnowledgeEntry.withdrawn_at.is_(None))
         .execution_options(populate_existing=True)
     )).all()

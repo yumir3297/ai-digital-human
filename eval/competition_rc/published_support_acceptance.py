@@ -130,7 +130,8 @@ async def ask(client, settings, query, case_id):
 
 def passes(result, expected):
     if expected is None:
-        return not any(result[key] for key in ("sources", "inputs", "generation_calls", "markers"))
+        return (result["events"][-1]["data"]["hit_level"] == "rag_insufficient"
+                and not any(result[key] for key in ("sources", "inputs", "generation_calls", "markers")))
     entry_id, revision_id, quote = expected
     return (result["aligned"] and result["generation_calls"] == 1 and len(result["sources"]) == 1
             and (result["sources"][0]["entry_id"], result["sources"][0]["revision_id"],
@@ -189,7 +190,10 @@ async def run(data, root):
 
             # Keep the linked publication fixed while the subject advances; then
             # explicitly renew the linked review for the new subject version.
-            related_case = next(case for case in rows if case["id"] == "published_07")
+            related_case, = [case for case in rows if case["expected"] and (
+                expected_by_quote[case["expected_quote"]]["entry_id"] !=
+                expected_by_quote[case["expected_quote"]]["subject_id"]
+            )]
             quote = related_case["expected_quote"]
             old = expected_by_quote[quote]
             subject = next(item for item in corpus if item["id"] == old["subject_id"])
@@ -208,6 +212,10 @@ async def run(data, root):
         version_checks = {"review_visibility_correct": binding_correct,
                           "stale_subject_review_visible": stale, "retired_review_visible": retired,
                           "renewed_reviews": current, "stale_turn": after_subject, "renewed_turn": after_notice,
+                          "initial_turn_exact": related_case["exact"]["reviewed"],
+                          "stale_candidate_retrieved": any(
+                              [old["entry_id"], old["revision_id"]] in call["references"]
+                              for call in after_subject["retrieval"]),
                           "stale_turn_blocked": passes(after_subject, None),
                           "renewed_turn_exact": passes(after_notice, (notice["id"], current_revision, quote))}
         summary = {arm: {"answerable_exact": sum(row["exact"][arm] for row in rows if row["expected"]),
@@ -217,7 +225,8 @@ async def run(data, root):
                          "complete_parse": sum(row[arm]["parse"]["decision"] == "complete" for row in rows),
                          "alignment_failures": sum(not row[arm]["aligned"] for row in rows)} for arm in arms}
         passed = (all(row["exact"]["reviewed"] and row["reviewed"]["aligned"] for row in rows)
-                  and binding_correct and version_checks["stale_turn_blocked"] and version_checks["renewed_turn_exact"])
+                  and binding_correct and version_checks["initial_turn_exact"] and version_checks["stale_candidate_retrieved"]
+                  and version_checks["stale_turn_blocked"] and version_checks["renewed_turn_exact"])
         return {"cases": rows, "summary": summary, "publications": publications, "initial_reviews": initial_reviews,
                 "fallback_diagnostics": diagnostics, "version_checks": version_checks, "production_sample_passed": passed}
     finally:
@@ -228,13 +237,14 @@ async def run(data, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--fixture-sha256", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     root = args.output.resolve().parent
     if root.stat().st_mode & 0o077 or (root / "publications.db").exists():
         parser.error("use a fresh private output directory")
-    fixture = FIXTURE.read_bytes()
+    fixture = args.fixture.read_bytes()
     if sha256(fixture).hexdigest() != args.fixture_sha256:
         parser.error("independent fixture SHA-256 mismatch")
     with args.output.open("x", encoding="utf-8") as output:

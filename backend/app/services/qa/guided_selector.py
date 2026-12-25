@@ -15,6 +15,7 @@ from app.schemas.selection import SelectionContext
 from app.services.qa.intent_router import COMPARISON_MARKERS, is_comparison_query
 from app.services.qa.request_profile import _LINGSHAN_ATTRACTIONS
 from app.services.rag.base import RetrievalScope
+from app.services.qa.reviewed_fact_evidence import is_single_locker_question
 
 
 ResolutionSource = Literal["query", "selection", "history", "default"]
@@ -488,7 +489,10 @@ class GuidedSelectionResolver:
             )
 
         if published_mentions and self._has_unverified_coordination(query, published_mentions):
-            return _INCOMPLETE_TARGET_REPLY, ("missing_attraction_target",)
+            # A complete one-attraction service question can contain commas
+            # without introducing a new attraction operand.
+            if len(published_entries) != 1 or not is_single_locker_question(query, published_entries[0].title):
+                return _INCOMPLETE_TARGET_REPLY, ("missing_attraction_target",)
 
         if comparison:
             operand_spans = self._comparison_operand_spans(query)
