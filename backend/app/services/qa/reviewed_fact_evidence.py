@@ -27,9 +27,9 @@ _LOCKER_QUESTION = (
 _WEATHER = {"雨天": "rain", "下雨": "rain", "晴天": "clear"}
 _WEATHER_CONDITION = r"(?P<weather>雨天|下雨|晴天)"
 _OUTDOOR_ACTIVITY = re.compile(r"室外活动|户外活动")
-_OPERATING = re.compile(r"开放|举行|举办|取消")
+_OPERATING = re.compile(r"开放|举行|举办|取消|开展")
 _ACTIVITY_ADMISSION = re.compile(r"室外活动|户外活动|活动报名|报名参加活动")
-_AGE = re.compile(r"年龄|岁")
+_AGE = re.compile(r"年龄|岁|多大")
 
 
 @dataclass(frozen=True, slots=True)
