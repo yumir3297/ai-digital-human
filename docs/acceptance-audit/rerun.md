@@ -450,3 +450,5 @@ env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
 | `locker-dialogue-holdout.wG9LGH5X/receipt.json` | `4ef1427c82005f0bd3586cd46c97df88bbfb71d8ff80753d875fae63cb09bc63` |
 
 [脱敏聚合](results/published-locker-dialogue-acceptance.json)区分候选存在、完整解析后的无证、澄清、生成输入及最终引用。原27+9+14题、评分器和既有结果均未更改。
+
+独立复核发现后置访问声明可能把个人行程用于同行小组，或反过来。`f187eb149f5c3bc24f363dd08743f14530187739` 已处理两句明确用“我／我们”且不一致的情况；主体和审核契约等相关测试共 189 项通过。用上一节的主体夹具复跑，退出 `0`，审核臂仍为 4/4 精确给引、0/4 缺证错引，换版检查通过。私有原件为 `locker-dialogue-party.HyKfmRW1/receipt.json`，相对 `$ROOT_PRIVATE`，SHA-256 `c5cdf0299d8b9184dbad0eab34b7897b71025a32c8cd1211c42ab85c7fdfb2da`。这是复核修正和回归；独立确认的负结果及冻结验收结论不变。
