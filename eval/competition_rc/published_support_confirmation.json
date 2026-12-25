@@ -1,0 +1,234 @@
+{
+  "entries": [
+    {
+      "id": 2101,
+      "title": "霁岫园",
+      "subject_id": 3101,
+      "revisions": [
+        {
+          "id": "confirm_jixiu_visitor",
+          "text": "霁岫园游客服务安排：2026年12月26日（星期六）上午，霁岫园的行李寄存点设在照壁东侧的验票厅。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "2026年12月26日（星期六）上午，霁岫园的行李寄存点设在照壁东侧的验票厅。",
+              "value": "照壁东侧的验票厅"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2102,
+      "title": "榉湾公园",
+      "subject_id": 3102,
+      "revisions": [
+        {
+          "id": "confirm_juwan_visitor",
+          "text": "榉湾公园游客服务安排：2026年12月27日（星期日），榉湾公园的行李寄存点设在南门进门右手边的茶棚。",
+          "reviews": [
+            {
+              "day": "sunday",
+              "quote": "2026年12月27日（星期日），榉湾公园的行李寄存点设在南门进门右手边的茶棚。",
+              "value": "南门进门右手边的茶棚"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2103,
+      "title": "苔井书院",
+      "subject_id": 3103,
+      "revisions": [
+        {
+          "id": "confirm_taijing_visitor",
+          "text": "苔井书院提供行李寄存服务，寄存点的位置见游客服务补充公示。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 2104,
+      "title": "苔井书院游客服务补充公示",
+      "subject_id": 3103,
+      "revisions": [
+        {
+          "id": "confirm_taijing_notice",
+          "text": "苔井书院游客服务补充公示：2026年12月28日（星期一），苔井书院的行李寄存点设在藏书楼一层的登记桌。",
+          "reviews": [
+            {
+              "day": "monday",
+              "quote": "2026年12月28日（星期一），苔井书院的行李寄存点设在藏书楼一层的登记桌。",
+              "value": "藏书楼一层的登记桌"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2105,
+      "title": "雁汀园",
+      "subject_id": 3104,
+      "revisions": [
+        {
+          "id": "confirm_yanting_visitor",
+          "text": "雁汀园游客服务安排：2026年12月30日（星期三），雁汀园的行李寄存点设在浮雕墙旁的东厅。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "2026年12月30日（星期三），雁汀园的行李寄存点设在浮雕墙旁的东厅。",
+              "value": "浮雕墙旁的东厅"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2106,
+      "title": "栖鹭屿",
+      "subject_id": 3105,
+      "revisions": [
+        {
+          "id": "confirm_qilu_visitor",
+          "text": "栖鹭屿游客服务安排：2026年12月31日（星期四），栖鹭屿的行李寄存点设在木栈道入口的票务房。",
+          "reviews": [
+            {
+              "day": "thursday",
+              "quote": "2026年12月31日（星期四），栖鹭屿的行李寄存点设在木栈道入口的票务房。",
+              "value": "木栈道入口的票务房"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2107,
+      "title": "苍筠台",
+      "subject_id": 3106,
+      "revisions": [
+        {
+          "id": "confirm_cangyun_visitor",
+          "text": "苍筠台提供行李寄存服务。从苍筠台西门可步行前往相邻的石织园，两处景点分别管理。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 2108,
+      "title": "石织园游客服务公示",
+      "subject_id": 3107,
+      "revisions": [
+        {
+          "id": "confirm_shizhi_notice",
+          "text": "本公示只适用于石织园，不适用于相邻的苍筠台。2026年12月26日（星期六），石织园的行李寄存点设在织机展厅的前台。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "2026年12月26日（星期六），石织园的行李寄存点设在织机展厅的前台。",
+              "value": "织机展厅的前台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2109,
+      "title": "沉樟园",
+      "subject_id": 3108,
+      "revisions": [
+        {
+          "id": "confirm_chenzhang_visitor",
+          "text": "沉樟园游客服务安排：2026年12月31日（星期四），沉樟园的行李寄存点设在石阶底下的门房。",
+          "reviews": [
+            {
+              "day": "thursday",
+              "quote": "2026年12月31日（星期四），沉樟园的行李寄存点设在石阶底下的门房。",
+              "value": "石阶底下的门房"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2110,
+      "title": "杏澜园",
+      "subject_id": 3109,
+      "revisions": [
+        {
+          "id": "confirm_xinglan_visitor",
+          "text": "杏澜园设有行李寄存点和婴儿车租借点，两项服务分别办理。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 2111,
+      "title": "杏澜园婴儿车租借公示",
+      "subject_id": 3109,
+      "revisions": [
+        {
+          "id": "confirm_xinglan_notice",
+          "text": "杏澜园婴儿车租借公示：2026年12月29日（星期二），杏澜园的婴儿车租借点设在风铃长廊的西端。",
+          "reviews": [
+            {
+              "day": "tuesday",
+              "quote": "2026年12月29日（星期二），杏澜园的婴儿车租借点设在风铃长廊的西端。",
+              "value": "风铃长廊的西端"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "confirm_visit_time",
+      "query": "我2026年12月26日星期六上午去霁岫园，行李寄存点在哪里？",
+      "expected_quote": "2026年12月26日（星期六）上午，霁岫园的行李寄存点设在照壁东侧的验票厅。",
+      "kind": "带游览时间的明确地点问法"
+    },
+    {
+      "id": "confirm_colloquial",
+      "query": "2026年12月27日周日去榉湾公园，行李能先搁在哪儿？",
+      "expected_quote": "2026年12月27日（星期日），榉湾公园的行李寄存点设在南门进门右手边的茶棚。",
+      "kind": "口语询问行李寄存地点"
+    },
+    {
+      "id": "confirm_related",
+      "query": "2026年12月28日星期一，苔井书院的行李寄存点在哪里？",
+      "expected_quote": "2026年12月28日（星期一），苔井书院的行李寄存点设在藏书楼一层的登记桌。",
+      "kind": "仅关联公示给出地点"
+    },
+    {
+      "id": "confirm_single_sentence",
+      "query": "雁汀园2026年12月30日星期三的行李寄存点在哪里？",
+      "expected_quote": "2026年12月30日（星期三），雁汀园的行李寄存点设在浮雕墙旁的东厅。",
+      "kind": "单句直接询问地点"
+    },
+    {
+      "id": "confirm_extra_condition",
+      "query": "2026年12月31日星期四，栖鹭屿哪个寄存点能收超过28英寸的行李箱？",
+      "expected_quote": null,
+      "kind": "地点已知但行李尺寸条件缺证"
+    },
+    {
+      "id": "confirm_wrong_subject",
+      "query": "2026年12月26日星期六，苍筠台的行李寄存点在哪里？",
+      "expected_quote": null,
+      "kind": "关联景点的公示不适用所问主体"
+    },
+    {
+      "id": "confirm_wrong_date",
+      "query": "2027年1月1日星期五，沉樟园的行李寄存点在哪里？",
+      "expected_quote": null,
+      "kind": "地点公示只覆盖另一日期"
+    },
+    {
+      "id": "confirm_other_facility",
+      "query": "2026年12月29日星期二，杏澜园的行李寄存点在哪里？",
+      "expected_quote": null,
+      "kind": "同一景点公示的是另一种设施"
+    }
+  ]
+}
