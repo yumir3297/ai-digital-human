@@ -56,5 +56,12 @@
   },
   "classifier_answerable_with_all_required_quotes": 5,
   "advance_to_frozen": false,
-  "boundary": "Human-provided complete subquestions; synthetic fixed candidates; production StreamEvidenceRun and built-in generation stub. No automatic splitting, full QA pipeline, real retrieval or browser."
+  "boundary": "Human-provided complete subquestions; synthetic fixed candidates; production StreamEvidenceRun and built-in generation stub. No automatic splitting, full QA pipeline, real retrieval or browser.",
+  "independent_review": {
+    "exact_subquestions": 10,
+    "subquestions": 14,
+    "gold_two_sentence_support_cases": 1,
+    "gold_two_sentence_support_cases_reaching_pair_classifier": 0,
+    "pair_calls_on_unsupported_subquestions": 10
+  }
 }
