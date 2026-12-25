@@ -338,3 +338,20 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' env PYTHONPATH=.:bac
 预期退出 `0`，`mechanism_passed=true`。本机原件 `$ROOT_PRIVATE/object-chain.51eyGbVZ/receipt.json`，SHA-256 `a6891271e9d957e29e76de7fa8bb629c339ffda0e136597edb5b87ff107b9251`。这个通过只用于已标注输入的匹配机制；`advance_to_frozen=false`，生产没有提供本探针所需的同类结构化输入，不拿冻结题金标补这些输入。
 
 独立复核补测（源码 `fdcc0082b837390a85cd8a73f3a01e76a15db790`）：沿用上面命令和同一夹具，检查 SSE 实发 `evidence_id` 与替身引用的映射。新增 `PYTHONPATH=.:backend "$PY" -B -m unittest eval.competition_rc.test_object_chain_observation -v` 验证错键及两种歧义拒绝。原 12 题不含这两类冲突，新增的冲突检查在匹配器级别，不计入独立题分母。补测原件 `$ROOT_PRIVATE/object-chain-keys.stVwHoSJ/receipt.json`，SHA-256 `ab0766461923d29948758a8eb896c9e5c8ed5cf777f8b5769033d339a8410122`。未做浏览器交互。
+
+## 已发布资料的原问入口
+
+正式运行源码 `7e71e86a4292b352591d3bd09a93be3ee41404cb`。[协议](../../eval/competition_rc/published_support_protocol.md)、[独立 8 题夹具](../../eval/competition_rc/published_support_fixture.json)与[脱敏汇总](results/published-support-entry.json)同分支保存。在 macOS 的仓库根用已安装项目依赖的 `$PY` 运行；只连接进程内的真实 HTTP 路由，数据库、模型缓存目录和日志均在新建受限目录内：
+
+```sh
+umask 077
+OUT=$(mktemp -d "$ROOT_PRIVATE/published-support.XXXXXXXX")
+mkdir "$OUT/home" "$OUT/tmp"
+env -i HOME="$OUT/home" TMPDIR="$OUT/tmp" PATH=/usr/bin:/bin \
+  PYTHONPATH="$PWD:$PWD/backend" sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  "$PY" -B -m eval.competition_rc.published_support_acceptance \
+  --fixture-sha256 2b90a561b77646bb3f12198472e31c8398fc9137763cd51b8bb89d401dd40d86 \
+  --output "$OUT/receipt.json"
+```
+
+预期退出 `2`，`production_sample_passed=false`。本机原件 `$ROOT_PRIVATE/published-support.VGOBJGqw/receipt.json`，SHA-256 `7aef2fc9347cfdb7bf42235ddca6df542bbecb187eb8c28512388b7dd802af53`；同目录保留 SQLite、日志和退出码。发布服务使用确定性测试嵌入和内存向量写入替身；问答使用生产 SQL 仓库检索和内建生成替身。新关联审核在存储层有效，但未进入问答候选。未改动原冻结集或进入 50 题复跑。
