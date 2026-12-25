@@ -115,15 +115,19 @@ async def observe(question, rag, stub, filter_documents=None):
                 text += event.text
     citations = [int(number) for number in re.findall(r"\[证据([0-9]+)\]", text)]
     indexes = [doc["entry_id"] - 1 for doc in emitted]
+    evidence_ids = [doc.get("evidence_id") for doc in emitted]
+    citation_indexes = [next((index for key, index in zip(evidence_ids, indexes) if key == f"证据{number}"), None)
+                        for number in citations]
     alignment = (
         indexes == [doc.entry_id - 1 for doc in documents]
+        and evidence_ids == [f"证据{number}" for number in citations]
         and [doc["revision_id"] for doc in emitted] == [doc.revision_id for doc in documents]
         and [doc["snippet"] for doc in emitted] == [doc.content for doc in documents]
         and citations == list(range(1, len(documents) + 1))
     )
-    return {"sse_indexes": indexes, "sse_events": [event.type for event in events],
+    return {"sse_indexes": indexes, "sse_evidence_ids": evidence_ids, "sse_events": [event.type for event in events],
             "generation_input": [doc.content for doc in documents], "generation_calls": int(bool(documents)),
-            "final_citation_indexes": [indexes[i - 1] for i in citations if 0 < i <= len(indexes)],
+            "final_citation_indexes": citation_indexes,
             "aligned": alignment, "stub_text": text}
 
 

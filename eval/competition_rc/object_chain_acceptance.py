@@ -13,6 +13,7 @@ import subprocess
 
 from app.core.config import Settings
 from app.services.llm.openai_compatible import OpenAICompatibleLLMService
+from eval.competition_rc import semantic_support_acceptance as observation
 from eval.competition_rc.semantic_support_acceptance import FixedCandidates, observe
 
 
@@ -122,6 +123,7 @@ async def run(fixture_digest):
                                                    "unsupported_screened_with_stub_citations", "alignment_failures")))
     return {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
             "runner_sha256": sha256(Path(__file__).read_bytes()).hexdigest(), "fixture_sha256": fixture_digest,
+            "observation_sha256": sha256(Path(observation.__file__).read_bytes()).hexdigest(),
             "platform": platform.platform(), "python": platform.python_version(),
             "summary": summary, "mechanism_passed": passed, "cases": rows}
 
