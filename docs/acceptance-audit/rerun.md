@@ -24,7 +24,7 @@
 
 `results/summary.json` 记录各原件 SHA-256；若更换本机输出，请重算并与哈希比对。旧检索为 Python 3.13.16、SQLite 3.53.4、Chroma 1.5.9，BGE-small-zh-v1.5 权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，CPU。v1 计分使用 Python 3.12.9；v2 使用项目私有 venv Python 版本在逐例 JSON 的 metadata 中；均为 macOS arm64。原工作流的生成和视觉为替身，CASS 时钟与天气为合成；本轮**未新增付费服务调用**。
 
-`results/qa-50-7fae495.json` 和 `results/qa-50-16961e1.json` 分别是换版回退首次修复与审查收紧后的**脱敏计数**及本地原件哈希；最后一次以 `16961e1` 为准，不替换 `summary.json` 中标注的历史输入与早期复跑哈希；生成器为离线 stub。50 行对照比较了分组、标签、金标、检索/来源/引用、证据支持和澄清等 17 字段，均未变；没有把逐题内容导出。该运行 stderr 记录 CrossEncoder 无法本地加载，实际使用回退排序器；不能称其为 CrossEncoder 模型复跑。
+`results/qa-50-7fae495.json` 和 `results/qa-50-16961e1.json` 分别是换版回退首次修复与审查收紧后的**历史脱敏计数**及本地原件哈希；最新复跑见下方「跨属性证据试点」。`summary.json` 保留历史输入和早期复跑哈希。生成器为离线 stub；日志记录 CrossEncoder 无法本地加载，实际使用回退排序器。
 
 ## 复核指令（从本分支根目录执行）
 
@@ -202,3 +202,64 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' \
 预期 15 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 5 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/locker-231a1c5.OkEUQFtH/paired.json`，SHA-256 `bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9`。
 
 冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-231a1c5.vjkgNmy8/qa-50-231a1c5.json`，SHA-256 `553748373d7293ccc7c012b0a2521712419ea2f9af5542f5142e5694b4353e0d`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-231a1c5.json)。初版 `1727d4d` 的 [14 组及冻结复跑聚合](https://github.com/yumir3297/ai-digital-human/tree/5259f6ce2361e61f02a6843384df209635e08697/docs/acceptance-audit/results) 保存在历史提交，两批样本不累加。
+
+## 跨属性证据试点
+
+实跑源码 `39a2284636a677dd9b5b753ba5efd0f4be0d732b`。沿用上一节的隔离环境、`$OUT`、`$PY` 并分别运行：
+
+```sh
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m eval.competition_rc.reviewed_fact_acceptance > "$OUT/paired.json" 2> "$OUT/paired.stderr.txt"
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -m eval.competition_rc.reviewed_locker_acceptance > "$OUT/locker-regression.json" 2> "$OUT/locker-regression.stderr.txt"
+```
+
+预期跨属性 17 组：保留 5、非纳管持平 2、检索后拦截 3、澄清 7。寄存点另 15 组与前次结果字节相同。`$ROOT_PRIVATE/reviewed-facts-39a2284.xa8WKAIg/` 中 `paired.json` 的 SHA-256 是 `34e5a12b9a91842565a876adfdaa290acc2fb1129a86ad77126690012d29138e`，`locker-regression.json` 是 `bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9`。初版 14 组和开发期失败日志保留在本机 `reviewed-facts-06f1171.JsGhpxYC/`、`reviewed-facts-dev.*`，不计入正式分母。
+
+继续沿用默认配置（两个审核名单均空）及前文冻结 50 题命令，`$ROOT_PRIVATE/acceptance-39a2284.tcVnByf2/qa-50-39a2284.json` 的 SHA-256 是 `6e02e065d270349a7f7d3331f2571835159eac1f543b5a396d5199e27799f8d2`。当前三个公开聚合：[跨属性 JSON](results/reviewed-fact-acceptance.json)／[CSV](results/reviewed-fact-acceptance.csv)、[冻结 50 题 JSON](results/qa-50-39a2284.json)。
+
+## 七类场景补充对照
+
+下列是原来缺失的适用对照或独立生产工作流；不改 v2 样本和判据。[脱敏聚合](results/scenario-follow-up.json) 记录运行源码、脚本指纹、环境与结果。除标注的历史原件外，均使用合成输入，无第三方生成调用。
+
+**知识动态更新。** 从仓库根执行，`$PY` 使用已安装项目依赖的 RC 本地解释器；需要本地 PostgreSQL 17 和较短的路径（否则 Unix socket 路径超限）。本次用一次性 PostgreSQL（仅 Unix socket）、真实管理 API 和发布任务、受管 Chroma、测试嵌入器与内建生成替身：
+
+```sh
+umask 077
+OUT=$(mktemp -d "$ROOT_PRIVATE/ku.XXXXXXXX")
+sandbox-exec -p '(version 1)(allow default)(deny network-inbound (local ip "*:*"))(deny network-outbound (remote ip "*:*"))(deny network-bind (local ip "*:*"))' \
+  env -i HOME="$OUT" PATH=/opt/homebrew/bin:/usr/bin:/bin LC_ALL=C \
+  "$PY" -B -m eval.competition_rc.update_scenario_acceptance \
+  --pg-bin /opt/homebrew/opt/postgresql@17/bin --output "$OUT/run.json" \
+  > "$OUT/stdout.txt" 2> "$OUT/stderr.txt"
+```
+
+受限目录 `$ROOT_PRIVATE/ku.YS6dRclt/`：事前预期 `expected.txt`、正式实跑 `run-3.json`（SHA-256 `0beaa043ce232c4fa989162323b9d6aed8d788f21d80557ddce587fa0b3205b1`）、stdout/stderr 和两次未通过的运行。第一次因 socket 路径过长阻塞；第二次观察器拿仓库摘要比对向量摘要，随后按向量路径独有的标题和类别前缀修正观察器；未更改冻结输入或计分。正式运行 K01–K03 **3/3**，保留原始向量仍命中旧版本的观察。
+
+**情境安全、个性化、多模态主体冲突。** 新运行器的生产函数来自 `06f1171`，V01/V02 读 `db06e2b` 的 RC ASGI、隔离 PostgreSQL SSE 原件；V03 使用固定目录和已知上游主体来源单测明确文字优先。用已有本机原档复跑（`$RC` 与 `$ROOT_PRIVATE` 见前文，原运行用 RC 重跑目录的依赖环境）：
+
+```sh
+umask 077
+OUT=$(mktemp -d "$ROOT_PRIVATE/interaction-rerun.XXXXXXXX")
+BASE="$ROOT_PRIVATE/interaction-scenarios.gTqZg3cp"
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -B -m eval.competition_rc.interaction_scenario_acceptance \
+  --workflow "$RC/workflow.json" --protocol "$BASE/preregister.txt" --output "$OUT/replay.json"
+```
+
+受限原件：`$BASE/observations-final.json`；缺原档时保留三道视觉例并退出 `2`，证据 `missing-archive-check.json`（SHA-256 `aeeb7d445501018ffb246169ef7e59d4495c7164fb4377172cb343dc04476f1c`）。事前协议为 `preregister.txt`，指纹见聚合。检查的是生产动作、画像和检索范围，不测真实识别或生成效果。
+
+**反馈演化。** 原 v2 F01–F03 的候选与发布门禁仍单独保留。新例使用真实问答入口和内存 SQLite，空目录触发无证据；检查问答日志、盲点归集、草案、审批和发布限制：
+
+```sh
+umask 077
+OUT=$(mktemp -d "$ROOT_PRIVATE/feedback-rerun.XXXXXXXX")
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  env PYTHONPATH=.:backend DATABASE_URL=sqlite+aiosqlite:///:memory: \
+  "$PY" -B -m eval.competition_rc.feedback_scenario_acceptance --private-root "$OUT"
+```
+
+受限原件：`$ROOT_PRIVATE/feedback-acceptance.IYHpHolI/feedback-scenario-7itl0ehk/repeated-unknown.json`。预期 15 项断言通过、运行策略不变、发布数为 0。

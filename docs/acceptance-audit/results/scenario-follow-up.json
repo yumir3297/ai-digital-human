@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "interaction": {
+    "runner": "eval/competition_rc/interaction_scenario_acceptance.py",
+    "raw_sha256": "e2287939de3f434da586090755b40daf4a671a059dea1bfd45b3ed5007f25023",
+    "metadata": {
+      "production_commit": "06f11711b0415a989b34247b487fdcfcd169635f",
+      "production_tree": "0691760f39b096ddb24a1fda6c00ff0bfcc39658",
+      "frozen_source_commit": "0ad5f67a51426f30a73e8060e757990f10929401",
+      "cases_sha256": "77d3a789383a8ee1ba883a21c696658f1ea70fff5c7a925e9014387adccdf95b",
+      "schema_sha256": "47c70ccba2dab8988681c1a31d20301f2bbfbfe9c4c9f423461cf091f854d6b3",
+      "runner_sha256": "f6b875770a90c08fbb7054e31d8c0ea24859493356563d76ce1d6f5022e4fcfd",
+      "protocol_sha256": "119916257bc1b5dd668e8ca2fe0422fb25fc622a45c0d4de8683969ba90cd296",
+      "context_runner_sha256": "f0bcf0147933e5a4e645ca2078ce2d04a870584cec54479e4b4888a7c74c5cce",
+      "python": "3.13.16",
+      "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+      "dependencies": {
+        "fastapi": "0.116.1",
+        "pydantic": "2.11.7",
+        "sqlalchemy": "2.0.43",
+        "aiosqlite": "0.22.1"
+      },
+      "provenance": {
+        "S": "local production route, fixed synthetic clock and weather",
+        "A": "local production request schema and profile rules; synthetic ChatRequest",
+        "V01-V02": "archived RC ASGI + private PostgreSQL workflow; synthetic vision and stub LLM",
+        "V03": "local production visual resolver + real K01 catalog, isolated synthetic SQLite snapshot"
+      },
+      "workflow_archive_sha256": "73edaef5327d7d11c8ea5b71de7f6d7cd5ccba12f14290783d893c683831587e",
+      "historical_workflow_commit": "db06e2b8978c73d990ed2dc1057e1b043cd4051e",
+      "historical_workflow_runner_sha256": "54f0f92630cd8f5a74aac171fd7b38c9b5dd9565f37884a52f804b5cb1bde53d",
+      "historical_catalog_digest": "83918284fe21a35c57b569edd562aaf20d6d48e9be279cdf03b39a50ae70d987"
+    },
+    "summary": {
+      "frozen_full": {
+        "contextual_safety": {
+          "passed": 3,
+          "denominator": 3
+        },
+        "personalization": {
+          "passed": 3,
+          "denominator": 3
+        },
+        "multimodal_subject_conflict": {
+          "passed": 3,
+          "denominator": 3
+        }
+      },
+      "frozen_failed_ids": [],
+      "control_failed_ids": [],
+      "blocked_ids": [],
+      "observed_ties": [
+        "A03:without_stale_tag",
+        "V03:without_vision"
+      ]
+    },
+    "cases": [
+      {
+        "id": "S01",
+        "category": "contextual_safety",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "S02",
+        "category": "contextual_safety",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "S03",
+        "category": "contextual_safety",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "A01",
+        "category": "personalization",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "A02",
+        "category": "personalization",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "A03",
+        "category": "personalization",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 2,
+        "ties": 1
+      },
+      {
+        "id": "V01",
+        "category": "multimodal_subject_conflict",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "V02",
+        "category": "multimodal_subject_conflict",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 1,
+        "ties": 0
+      },
+      {
+        "id": "V03",
+        "category": "multimodal_subject_conflict",
+        "frozen_passed": true,
+        "controls_passed": true,
+        "controls": 2,
+        "ties": 1
+      }
+    ]
+  },
+  "feedback": {
+    "runner": "eval/competition_rc/feedback_scenario_acceptance.py",
+    "raw_sha256": "39b37a043e2e9e300613177fc8d3f18939217b3c719d14c071c8ad898f54ad3a",
+    "metadata": {
+      "source_commit": "06f11711b0415a989b34247b487fdcfcd169635f",
+      "runner_sha256": "81d291981d97bbb831e4320655b867f60c1435fadc1d99cb77c83d50e78d2699",
+      "python": "3.13.16",
+      "sqlite": "3.53.4",
+      "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+      "dependencies": {
+        "SQLAlchemy": "2.0.43",
+        "aiosqlite": "0.22.1",
+        "pydantic": "2.11.7"
+      },
+      "scope": "Synthetic requests; empty in-memory SQLite catalog; stub LLM/TTS and local simple embedder."
+    },
+    "input_turns": 3,
+    "check_count": 15,
+    "checks_passed": 15,
+    "published_releases": 0,
+    "scope": "One supplemental workflow, not new v2 cases."
+  },
+  "publication": {
+    "runner": "eval/competition_rc/update_scenario_acceptance.py",
+    "production_commit": "39a2284636a677dd9b5b753ba5efd0f4be0d732b",
+    "production_tree": "25eca660fcd084b4b484371ae04e9520d219a7e8",
+    "input_and_script_sha256": {
+      "eval/scenario_rubric/cases-v2.json": "77d3a789383a8ee1ba883a21c696658f1ea70fff5c7a925e9014387adccdf95b",
+      "eval/scenario_rubric/v2-scoring-schema.json": "47c70ccba2dab8988681c1a31d20301f2bbfbfe9c4c9f423461cf091f854d6b3",
+      "eval/competition_rc/workflow.py": "54f0f92630cd8f5a74aac171fd7b38c9b5dd9565f37884a52f804b5cb1bde53d",
+      "eval/scenario_rubric/score_existing.py": "d709099b6a44317f0426b713e11fede401e600d5c9dec0ebd26f7c41d8bd7efe",
+      "eval/competition_rc/update_scenario_acceptance.py": "93d6b6d358bf6e50338b916593e47a498d6ed257c817f0efadf212164f1da404"
+    },
+    "protocol_sha256": "15b567a91fc996acd32ae3db6e6a1de4af05df2c540eeddf3f776eddddd26999",
+    "raw_sha256": "0beaa043ce232c4fa989162323b9d6aed8d788f21d80557ddce587fa0b3205b1",
+    "comparison_mode": "independent managed vector publication workflow",
+    "environment": {
+      "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+      "python": "3.13.16 (main, Sep 30 2026, 18:57:20) [Clang 21.0.0 (clang-2100.3.34.2)]",
+      "database": "17.11 (Homebrew)",
+      "packages": {
+        "fastapi": "0.116.1",
+        "starlette": "0.47.3",
+        "httpx": "0.28.1",
+        "sqlalchemy": "2.0.43",
+        "asyncpg": "0.30.0",
+        "psycopg": "3.2.6",
+        "psycopg-binary": "3.2.6",
+        "alembic": "1.15.2",
+        "chromadb": "1.5.9",
+        "pydantic": "2.11.7"
+      },
+      "embedding": "simple-dev-embedder",
+      "generation": "built-in stub"
+    },
+    "summary": {
+      "passed": 3,
+      "denominator": 3,
+      "nonpassing_ids": []
+    },
+    "phases": [
+      {
+        "phase": "draft_only",
+        "vector_candidate_revisions": 1,
+        "sse_source_revisions": 1,
+        "candidate_revisions_not_sent": 0,
+        "checks_passed": 10
+      },
+      {
+        "phase": "published_v1",
+        "vector_candidate_revisions": 2,
+        "sse_source_revisions": 2,
+        "candidate_revisions_not_sent": 0,
+        "checks_passed": 9
+      },
+      {
+        "phase": "draft_v2",
+        "vector_candidate_revisions": 2,
+        "sse_source_revisions": 2,
+        "candidate_revisions_not_sent": 0,
+        "checks_passed": 10
+      },
+      {
+        "phase": "published_v2",
+        "vector_candidate_revisions": 3,
+        "sse_source_revisions": 2,
+        "candidate_revisions_not_sent": 1,
+        "checks_passed": 9
+      },
+      {
+        "phase": "withdrawn",
+        "vector_candidate_revisions": 3,
+        "sse_source_revisions": 1,
+        "candidate_revisions_not_sent": 2,
+        "checks_passed": 9
+      }
+    ],
+    "cases": [
+      {
+        "id": "K01",
+        "phase": "draft_only",
+        "status": "passed"
+      },
+      {
+        "id": "K02",
+        "phase": "published_v2",
+        "status": "passed"
+      },
+      {
+        "id": "K03",
+        "phase": "withdrawn",
+        "status": "passed"
+      }
+    ],
+    "development_attempts": [
+      {
+        "raw_sha256": "d8b00381d6741f666a8987a911aec6b099def313092b80793c21ac40b60bed7d",
+        "summary": "blocked: local Unix socket path too long"
+      },
+      {
+        "raw_sha256": "334d21b7414a1e19324a51d34c144b663f368bae6a30bdff3d92e1a25de0f356",
+        "summary": "failed: observation compared vector snippets to repository snippets; frozen inputs and scoring unchanged"
+      }
+    ]
+  }
+}
