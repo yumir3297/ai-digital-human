@@ -336,3 +336,5 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' env PYTHONPATH=.:bac
 ```
 
 预期退出 `0`，`mechanism_passed=true`。本机原件 `$ROOT_PRIVATE/object-chain.51eyGbVZ/receipt.json`，SHA-256 `a6891271e9d957e29e76de7fa8bb629c339ffda0e136597edb5b87ff107b9251`。这个通过只用于已标注输入的匹配机制；`advance_to_frozen=false`，生产没有提供本探针所需的同类结构化输入，不拿冻结题金标补这些输入。
+
+独立复核补测（源码 `fdcc0082b837390a85cd8a73f3a01e76a15db790`）：沿用上面命令和同一夹具，检查 SSE 实发 `evidence_id` 与替身引用的映射。新增 `PYTHONPATH=.:backend "$PY" -B -m unittest eval.competition_rc.test_object_chain_observation -v` 验证错键及两种歧义拒绝。原 12 题不含这两类冲突，新增的冲突检查在匹配器级别，不计入独立题分母。补测原件 `$ROOT_PRIVATE/object-chain-keys.stVwHoSJ/receipt.json`，SHA-256 `ab0766461923d29948758a8eb896c9e5c8ed5cf777f8b5769033d339a8410122`。未做浏览器交互。

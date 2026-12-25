@@ -47,5 +47,17 @@
     "trials": 6,
     "blocked": 6,
     "description": "Remove either required candidate from each of the three two-source cases; pure matcher check, not an additional independent test set or SSE run."
+  },
+  "review_followup": {
+    "commit": "fdcc0082b837390a85cd8a73f3a01e76a15db790",
+    "runner_sha256": "63af7cd3b2b51f96260bfb4627b46242703e80722377fc3ac2e64229c836dc25",
+    "observation_sha256": "57f2fab6131a4b6e431faec29da91cdcb22da496d826304fe82270668822b331",
+    "raw_sha256": "ab0766461923d29948758a8eb896c9e5c8ed5cf777f8b5769033d339a8410122",
+    "observations_with_checked_evidence_ids": 24,
+    "alignment_failures": 0,
+    "same_fixture_summary": true,
+    "wrong_key_injections_detected": 2,
+    "conflict_matcher_checks_passed": 2,
+    "conflict_checks_in_original_fixture": 0
   }
 }
