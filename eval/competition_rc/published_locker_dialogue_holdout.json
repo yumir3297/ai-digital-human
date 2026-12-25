@@ -1,0 +1,202 @@
+{
+  "entries": [
+    {
+      "id": 101,
+      "title": "雁栖湿地公园",
+      "subject_id": 101,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "从公交站走栈道可到南门。周一可以在南门游客中心寄存行李。",
+          "reviews": [
+            {
+              "day": "monday",
+              "quote": "周一可以在南门游客中心寄存行李。",
+              "value": "南门游客中心"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "title": "石湾陶艺街",
+      "subject_id": 102,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "沿旧窑路可步行到陶艺展馆。周三的行李寄存点设在东入口服务台。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "周三的行李寄存点设在东入口服务台。",
+              "value": "东入口服务台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "title": "白榆古城",
+      "subject_id": 103,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "白榆古城步行游览区从牌坊开始。游客服务安排见景区公示。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "title": "青萝溪步道",
+      "subject_id": 104,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "步道经过两处观景平台。周日请到西入口驿站寄存行李。",
+          "reviews": [
+            {
+              "day": "sunday",
+              "quote": "周日请到西入口驿站寄存行李。",
+              "value": "西入口驿站"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "title": "红叶谷景区",
+      "subject_id": 105,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "去溪边观景台可从石桥过。周二行李寄存办理处在石桥旁的便民亭。",
+          "reviews": [
+            {
+              "day": "tuesday",
+              "quote": "周二行李寄存办理处在石桥旁的便民亭。",
+              "value": "石桥旁的便民亭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "title": "听雨湖公园",
+      "subject_id": 106,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周二请在湖东游客中心寄存行李。周四的行李寄存点设在游船码头问讯处。",
+          "reviews": [
+            {
+              "day": "tuesday",
+              "quote": "周二请在湖东游客中心寄存行李。",
+              "value": "湖东游客中心"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "title": "鹿鸣山森林公园",
+      "subject_id": 107,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "森林公园的环山小径从北门起步。周六可到北门游客中心寄存行李。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "周六可到北门游客中心寄存行李。",
+              "value": "北门游客中心"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "title": "鹿鸣山植物园",
+      "subject_id": 108,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "植物园的温室靠近东门。周六在东门咨询台办理行李寄存。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "周六在东门咨询台办理行李寄存。",
+              "value": "东门咨询台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "title": "白榆古城游客服务公示",
+      "subject_id": 103,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "本公示适用于白榆古城步行游览区。周五，白榆古城的行李寄存点在城楼下的游客服务站。",
+          "reviews": [
+            {
+              "day": "friday",
+              "quote": "周五，白榆古城的行李寄存点在城楼下的游客服务站。",
+              "value": "城楼下的游客服务站"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "local_monday",
+      "query": "周一去雁栖湿地公园，行李能寄存在哪儿？",
+      "expected_quote": "周一可以在南门游客中心寄存行李。"
+    },
+    {
+      "id": "local_wednesday",
+      "query": "石湾陶艺街的行李寄存点，星期三设在哪儿啊？",
+      "expected_quote": "周三的行李寄存点设在东入口服务台。"
+    },
+    {
+      "id": "linked_friday",
+      "query": "想先把行李放下再逛，白榆古城周五去哪儿寄存？",
+      "expected_quote": "周五，白榆古城的行李寄存点在城楼下的游客服务站。"
+    },
+    {
+      "id": "local_sunday",
+      "query": "青萝溪步道在哪儿寄存行李？我打算礼拜天去。",
+      "expected_quote": "周日请到西入口驿站寄存行李。"
+    },
+    {
+      "id": "wrong_weekday",
+      "query": "红叶谷景区星期五的行李寄存点在哪儿？",
+      "expected_quote": null
+    },
+    {
+      "id": "unreviewed_sentence",
+      "query": "周四去听雨湖公园，我该到哪儿寄存行李？",
+      "expected_quote": null
+    },
+    {
+      "id": "extra_constraint",
+      "query": "星期天走青萝溪步道，在哪儿能寄存 28 寸的行李箱？",
+      "expected_quote": null
+    },
+    {
+      "id": "ambiguous_subject",
+      "query": "我周六想去鹿鸣山，到了以后行李去哪儿寄存？",
+      "expected_quote": null
+    }
+  ]
+}
