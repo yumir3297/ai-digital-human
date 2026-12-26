@@ -24,7 +24,7 @@
 | 多模态证据范围与行程确认 | 视觉候选经确认后才参与证据范围判断；行程由独立 worker 生成提案，确认才保存 | [视觉证据](backend/app/services/qa/vision_evidence.py)、[行程服务](backend/app/services/itinerary)、[工具任务](backend/app/services/tool_execution) |
 | 情境导览与降级 | 根据剩余时间等状态选择讲解方式；缺资料时提示核验；断网可访问已缓存的离线资源 | [情境策略](backend/app/services/guide_context/policy.py)、[游客界面](frontend/src/views/tourist)、[离线构建](frontend/scripts/offline-sw-plugin.mjs) |
 
-GuideLoop、GuideMatch 和检索策略预览是受控的研究功能。合成评测用于验证机制和边界；现有数据不能证明真实游客收益、实际图像识别准确率或检索优于 BM25。
+GuideLoop、GuideMatch 和检索策略预览（DynEvo）是受控的研究功能。参见[主线后端与实验结果对照](docs/acceptance-audit/mainline.md)，核对情境感知（CASS）、问答证据和反馈演化的代码入口、启用条件与复跑结果。合成评测用于验证机制和边界；现有数据不能证明真实游客收益、实际图像识别准确率或检索优于 BM25。
 
 ## 架构与运行入口
 
