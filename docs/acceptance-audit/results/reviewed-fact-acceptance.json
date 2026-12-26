@@ -1,0 +1,405 @@
+{
+  "run_code_commit": "39a2284636a677dd9b5b753ba5efd0f4be0d732b",
+  "runner": "eval/competition_rc/reviewed_fact_acceptance.py",
+  "pairs": 17,
+  "raw_sha256": "34e5a12b9a91842565a876adfdaa290acc2fb1129a86ad77126690012d29138e",
+  "expected_cases": {
+    "unchanged": 2,
+    "retain": 5,
+    "block": 3,
+    "clarify": 7
+  },
+  "cases_with_reduced_stage_counts": {
+    "sse_sources": 10,
+    "citation_markers": 10
+  },
+  "locker_replay": {
+    "pairs": 15,
+    "sha256": "bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9"
+  },
+  "environment": {
+    "platform": "macOS arm64",
+    "python": "3.13.16",
+    "db": "in-memory SQLite",
+    "retrieval": "repository-backed (stale vector-index fallback); simple-dev-embedder for FAQ initialization only",
+    "generation": "built-in stub; no third-party calls",
+    "browser": "not exercised"
+  },
+  "rows": [
+    {
+      "case_id": "unmanaged-activity-guide",
+      "expected": "unchanged",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "unmanaged-activity-guide",
+      "expected": "unchanged",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rain-explicit-negative",
+      "expected": "retain",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rain-explicit-negative",
+      "expected": "retain",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rain-explicit-positive",
+      "expected": "retain",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rain-explicit-positive",
+      "expected": "retain",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "clear-explicit-positive",
+      "expected": "retain",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "clear-explicit-positive",
+      "expected": "retain",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-unconditioned",
+      "expected": "retain",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-unconditioned",
+      "expected": "retain",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-dialog-selection",
+      "expected": "retain",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-dialog-selection",
+      "expected": "retain",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "clear-with-rain-only",
+      "expected": "block",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "clear-with-rain-only",
+      "expected": "block",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "bare-age-with-rain-only",
+      "expected": "block",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "bare-age-with-rain-only",
+      "expected": "block",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "age-unreviewed",
+      "expected": "block",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-unreviewed",
+      "expected": "block",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "weather-not-specified",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "weather-not-specified",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "weather-extra-condition",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "weather-extra-condition",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "age-extra-condition",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-extra-condition",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "age-activity-not-specified",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-activity-not-specified",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "rain-unparsed-paraphrase",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "rain-unparsed-paraphrase",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "age-unparsed-paraphrase",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "age-unparsed-paraphrase",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "two-attributes",
+      "expected": "clarify",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "two-attributes",
+      "expected": "clarify",
+      "arm": "reviewed",
+      "retrieved": 0,
+      "sse_sources": 0,
+      "generation_input_documents": 0,
+      "generation_calls": 0,
+      "final_citation_markers": 0,
+      "hit_level": "rag_insufficient"
+    },
+    {
+      "case_id": "unmanaged-attribute",
+      "expected": "unchanged",
+      "arm": "ordinary",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    },
+    {
+      "case_id": "unmanaged-attribute",
+      "expected": "unchanged",
+      "arm": "reviewed",
+      "retrieved": 1,
+      "sse_sources": 1,
+      "generation_input_documents": 1,
+      "generation_calls": 1,
+      "final_citation_markers": 1,
+      "hit_level": "rag_llm_fallback"
+    }
+  ],
+  "runner_sha256": "9e443fc2bd18ec5c1bcf15784f804e7e185efe82909ea8273886c73262605618"
+}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.services.rag.base import BaseRAGService, RetrievedDocument, RetrievalScope
@@ -18,6 +19,7 @@ async def retrieve_evidence(
     normalized_query: str,
     scope: RetrievalScope | None,
     top_k: int = 5,
+    filter_documents: Callable[[list[RetrievedDocument]], Awaitable[list[RetrievedDocument]]] | None = None,
 ) -> RetrievedEvidence:
     documents = await rag_service.retrieve(
         query,
@@ -25,6 +27,8 @@ async def retrieve_evidence(
         top_k=top_k,
         scope=scope,
     )
+    if filter_documents is not None:
+        documents = await filter_documents(documents)
     sources = [
         {
             "evidence_id": f"证据{index}",

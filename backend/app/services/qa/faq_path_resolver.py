@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.services.qa.answer_fast_paths import FAQPathDecision, resolve_faq_path
 from app.services.qa.faq_matcher import FAQMatcher
-from app.services.qa.guidematch_gate import structured_hard_rule, text_date_conflict
+from app.services.qa.guidematch_gate import answer_scope_conflict, structured_hard_rule, text_date_conflict
 from difflib import SequenceMatcher
 
 
@@ -42,7 +42,7 @@ def resolve_faq_path_for_request(
                 {"poi_id": left_entity, "target_id": left_intent},
                 {"poi_id": right_entity, "target_id": right_intent},
             )
-            if hard or text_date_conflict(normalized_query, candidate):
+            if hard or text_date_conflict(normalized_query, candidate) or answer_scope_conflict(normalized_query, candidate):
                 return None
             if guidematch_gate.decide(normalized_query, candidate) != "reuse":
                 return None

@@ -1,0 +1,233 @@
+{
+  "entries": [
+    {
+      "id": 611,
+      "title": "苔铃溪谷",
+      "subject_id": 611,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "游客可从溪边步道入园。周一的行李寄存点设在芦苇桥服务亭。",
+          "reviews": [
+            {
+              "day": "monday",
+              "quote": "周一的行李寄存点设在芦苇桥服务亭。",
+              "value": "芦苇桥服务亭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 612,
+      "title": "鹭影砂湾",
+      "subject_id": 612,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "临湾步道从南侧入口进入。周三的行李寄存点设在观潮廊问询台。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "周三的行李寄存点设在观潮廊问询台。",
+              "value": "观潮廊问询台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 613,
+      "title": "松盏石庭",
+      "subject_id": 613,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周五的行李寄存点设在叠石门值班台。行李寄存与自行车停放是两项独立服务，本页未公布自行车停放点的地点。",
+          "reviews": [
+            {
+              "day": "friday",
+              "quote": "周五的行李寄存点设在叠石门值班台。",
+              "value": "叠石门值班台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 614,
+      "title": "枫筏小洲",
+      "subject_id": 614,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "岛内步道适合徒步游览。周四的行李寄存点设在竹渡口接待室。",
+          "reviews": [
+            {
+              "day": "thursday",
+              "quote": "周四的行李寄存点设在竹渡口接待室。",
+              "value": "竹渡口接待室"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 615,
+      "title": "萤阶峡谷",
+      "subject_id": 615,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周六的行李寄存点设在青藤桥迎宾台。周日的行李寄存点设在望涧阁问询窗。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "周六的行李寄存点设在青藤桥迎宾台。",
+              "value": "青藤桥迎宾台"
+            },
+            {
+              "day": "sunday",
+              "quote": "周日的行李寄存点设在望涧阁问询窗。",
+              "value": "望涧阁问询窗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 616,
+      "title": "藤露坡园",
+      "subject_id": 616,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周二提供行李寄存服务，行李寄存点的具体地点尚未公布。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 617,
+      "title": "雁瓷渡口",
+      "subject_id": 617,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "本页只介绍沿岸步道和入园路线，不列出行李寄存点的地点。行李寄存点的位置以配套的便民安排公示为准。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 618,
+      "title": "便民安排公示",
+      "subject_id": 617,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "以下为本景点的便民服务安排。周三的行李寄存点设在白桨台服务窗。",
+          "reviews": [
+            {
+              "day": "wednesday",
+              "quote": "周三的行李寄存点设在白桨台服务窗。",
+              "value": "白桨台服务窗"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 619,
+      "title": "羽苇丘台",
+      "subject_id": 619,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "登台步道从东门起步。本景点尚未公布行李寄存点的地点。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 620,
+      "title": "棠砚水榭",
+      "subject_id": 620,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "水榭前设有休息区。本景点的行李寄存安排另行公示。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 621,
+      "title": "游客服务公示",
+      "subject_id": 620,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "本公示仅适用于棠砚水榭。周六的行李寄存点设在砚池门接待台。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "周六的行李寄存点设在砚池门接待台。",
+              "value": "砚池门接待台"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "published_01",
+      "query": "周一去苔铃溪谷，行李寄存点在哪里？",
+      "expected_quote": "周一的行李寄存点设在芦苇桥服务亭。",
+      "kind": "明确星期正例"
+    },
+    {
+      "id": "published_02",
+      "query": "鹭影砂湾周二的行李寄存点在哪里？",
+      "expected_quote": null,
+      "kind": "星期不符"
+    },
+    {
+      "id": "published_03",
+      "query": "周五骑车到松盏石庭，自行车停放点在哪儿？",
+      "expected_quote": null,
+      "kind": "同景点同星期但设施不同"
+    },
+    {
+      "id": "published_04",
+      "query": "星期四到枫筏小洲，我拖着旅行箱，去哪儿能把箱子先存一下？",
+      "expected_quote": "周四的行李寄存点设在竹渡口接待室。",
+      "kind": "自然换词正例"
+    },
+    {
+      "id": "published_05",
+      "query": "萤阶峡谷周日的行李寄存点在哪儿？",
+      "expected_quote": "周日的行李寄存点设在望涧阁问询窗。",
+      "kind": "同页多星期择取正例"
+    },
+    {
+      "id": "published_06",
+      "query": "藤露坡园周二要去哪里寄存行李？",
+      "expected_quote": null,
+      "kind": "同星期有服务但地点未公布"
+    },
+    {
+      "id": "published_07",
+      "query": "雁瓷渡口周三的行李寄存点在哪里？",
+      "expected_quote": "周三的行李寄存点设在白桨台服务窗。",
+      "kind": "仅关联公示有地点正例"
+    },
+    {
+      "id": "published_08",
+      "query": "羽苇丘台周六的行李寄存点在哪儿？",
+      "expected_quote": null,
+      "kind": "同星期同设施但公示不属于该景点"
+    }
+  ]
+}

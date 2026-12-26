@@ -1,0 +1,3 @@
+stage,scored_pairs,correct,should_not_reuse,false_reuse,correct_reuse,correct_retrieval_fallback,meaning
+archived_prediction,23,14,12,4,,,"historical local-model/guard archive, not a new forward"
+current_guard_replay,23,18,12,0,6,,current deterministic guards on archived predictions; downstream retrieval unobserved

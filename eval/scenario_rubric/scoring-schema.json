@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "status": "frozen_before_results",
+  "case_count": 21,
+  "scenario_count": 7,
+  "cases_per_scenario": 3,
+  "case_required": ["id", "scenario", "comparison_mode", "data_class", "input", "expected_label", "checks", "source_refs"],
+  "case_types": {
+    "id": "unique nonempty string",
+    "scenario": "one of retrieval, publication, vision, cass, guidematch, guideloop, dynevo",
+    "comparison_mode": "one of rag, ablation, workflow",
+    "data_class": "synthetic_fixture; execution is an actual local production-code path only when a runner executes it",
+    "input": "object: fixture_file relative to repository root, fixture_selector object, runner boundary description",
+    "expected_label": "nonempty task-specific string; not itself a scored answer",
+    "checks": "nonempty array of assertions {arm, path, op, value}; value omitted only for empty/nonempty",
+    "source_refs": "nonempty array of repository-relative paths of supporting code/fixture"
+  },
+  "assertion_required": ["arm", "path", "op"],
+  "assertion_types": {
+    "arm": "baseline or full; workflow has only full",
+    "path": "RFC 6901 JSON pointer into one arm's normalized result; missing path always fails, except when op is absent",
+    "op": "eq, contains, not_contains, set_eq, empty, nonempty, absent, array",
+    "value": "JSON scalar/array/object; required for eq, contains, not_contains, set_eq"
+  },
+  "normalization_contract": {
+    "rag": {"baseline": "same query, published corpus, qrels, context and top_k as full; offline full-corpus BM25; output each arm as {evidence_ids:[ordered fixture IDs]}", "full": "production_default vector retrieval; output same shape; no generation", "scoring": "do not require either arm to retrieve all qrels; score separately using frozen qrels and observed evidence_ids"},
+    "ablation": {"baseline": "same production FAQ matcher with absent GuideMatch gate", "full": "same FAQ matcher with UnavailableGate; no model accuracy claim", "output": "{hit_level:string|null}"},
+    "workflow": {"baseline": "none: rag cannot fairly perform state transitions, evidence admission or governance; independent expected assertions", "full": "real local route/service on isolated state with synthetic inputs; normalize only fields named in checks"}
+  },
+  "rag_metrics": {
+    "qrels": "frozen input.fixture_selector.relevant_ids; no-answer when []",
+    "k": 5,
+    "precision_at_5": "number of relevant evidence slots among first 5 / 5; duplicates occupy slots but only first occurrence earns credit",
+    "recall_at_5": "number of unique relevant IDs among first 5 / number of qrels; undefined for empty qrels",
+    "mrr_at_5": "reciprocal rank of first relevant ID in first 5, or 0; undefined for empty qrels",
+    "no_answer_any_evidence": "boolean(len(evidence_ids)>0), only for empty qrels; not an answer-refusal metric",
+    "comparison": "report both arms, paired difference per question only; no winner inferred from three selected cases"
+  },
+  "scoring": {
+    "assertion": "all checks compare typed JSON values exactly; eq requires exact type and value; contains accepts a string operand with string substring OR an array operand with exact scalar member; not_contains requires string operand and string substring; set_eq requires arrays with no duplicate elements and equal unordered scalar members; empty/nonempty require array or string; array requires array with unique string IDs (may be empty); absent only passes for nonexistent pointer",
+    "case": "pass iff every assertion for every required arm passes, no arm failed or threw, and normalized output is well-formed; otherwise fail and retain all checks/error records",
+    "denominator": "fixed 21 cases, 3 per scenario; never drop failures, timeouts or unavailable dependencies; mark blocked separately but count as not passed",
+    "summary": "report pass/21, pass/3 per scenario, baseline and full rag metrics separately, failures and blocked IDs; no cross-scenario aggregate performance/accuracy claims",
+    "mutation_policy": "never change expectations or denominator after inspecting results; publish a new schema_version and case-set hash with changelog for any future revision"
+  }
+}

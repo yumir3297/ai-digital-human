@@ -1,0 +1,16 @@
+[
+  {"id":"x01","query":"折雾汊东门听簧亭前要跨雾齿桥吗？","relevant":["z-east"],"subject":null,"kind":"answerable"},
+  {"id":"x02","query":"照苇坳借来的童车能在渡口交还吗？","relevant":["c-baby"],"subject":null,"kind":"answerable"},
+  {"id":"x03","query":"周六晚折雾汊收雾台19:46还能登上台面吗？","relevant":["z-lookout"],"subject":null,"kind":"answerable"},
+  {"id":"x04","query":"照苇坳在芦编廊走到收雾台这段全都有顶棚吗？","relevant":["c-rain"],"subject":null,"kind":"answerable"},
+  {"id":"x05","query":"我选的这里，8岁的孩子做树叶拓印，家长可以离开座位吗？","relevant":["z-workshop"],"subject":"折雾汊","kind":"answerable"},
+  {"id":"x06","query":"折雾汊东门的母婴室里有换尿布台吗？","relevant":["z-baby"],"subject":null,"kind":"answerable"},
+  {"id":"x07","query":"照苇坳北门的饮水柱供水是热的还是冷的？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"x08","query":"周五收雾台的苇幕投影遇暴雨会延期到几点？","relevant":[],"subject":"照苇坳","kind":"no-answer"},
+  {"id":"x09","query":"折雾汊灯汊小渡此刻还有多少张没卖的票？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"x10","query":"照苇坳拾纹小堂拓印能用学生证减多少钱？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"x11","query":"从折雾汊东门到收雾台步行需要几分钟？","relevant":[],"subject":null,"kind":"no-answer"},
+  {"id":"x12","query":"收雾台的活动什么时候结束？","relevant":["z-lookout","c-lookout"],"subject":null,"kind":"ambiguous"},
+  {"id":"x13","query":"拾纹小堂要给孩子报拓印，哪天去？","relevant":["z-workshop","c-workshop"],"subject":null,"kind":"ambiguous"},
+  {"id":"x14","query":"折雾汊和照苇坳的收雾台各有什么节目？","relevant":["z-lookout","c-lookout"],"subject":null,"kind":"answerable"}
+]

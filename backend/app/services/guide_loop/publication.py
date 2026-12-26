@@ -12,8 +12,10 @@ from sqlalchemy import update, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.guide_loop import GuideLoopCase, GuideLoopCheck, GuideLoopPointer, GuideLoopRevision
+from app.models.knowledge import KnowledgeEntry
 from app.schemas.guide_loop import DraftRequest
 from app.services.knowledge.visibility import VisibilityService
+from app.services.qa.guidematch_gate import answer_scope_conflict, text_date_conflict
 
 
 def _time(value: str) -> datetime:
@@ -310,6 +312,8 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
         if len(candidates) > 8:
             return {"decision": "pass"}
         for row, alias in candidates:
+            if text_date_conflict(query, alias) or answer_scope_conflict(query, alias):
+                continue
             try:
                 decision = await asyncio.to_thread(guidematch_gate.decide, query, alias)
             except Exception:
@@ -331,8 +335,19 @@ async def resolve_visitor_answer(session: AsyncSession, *, entry_id: int, query:
         GuideLoopCheck.revision_id == revision.revision_id,
         GuideLoopCheck.operator_passed.is_(True),
     ).limit(1))
-    if not (valid and current and revision.status == "published" and revision.source_reviewed
-            and case is not None and case.status == "closed" and confirmed and revision.answer):
+    reviewed = (valid and revision.status == "published" and revision.source_reviewed
+                and case is not None and case.status == "closed" and confirmed and revision.answer)
+    if reviewed and not current:
+        # An otherwise valid old alias can defer to a newer publication; a
+        # reopened, unreviewed or withdrawn alias must still fail closed.
+        published_revision_id = await session.scalar(
+            select(KnowledgeEntry.published_revision_id).where(
+                KnowledgeEntry.id == entry_id, KnowledgeEntry.withdrawn_at.is_(None),
+            )
+        )
+        if published_revision_id is not None and published_revision_id != revision.knowledge_revision_id:
+            return {"decision": "pass"}
+    if not reviewed or not current:
         return {"decision": "unavailable", "answer": "该资料尚无法确认当前有效，请以景区公告或现场咨询为准。", "sources": []}
     return {"decision": "answer", "answer": revision.answer, "revision_id": revision.revision_id,
             "sources": [{"evidence_id": revision.evidence_id, "title": "已审核景区资料",

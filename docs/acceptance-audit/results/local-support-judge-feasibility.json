@@ -1,0 +1,67 @@
+{
+  "commit": "abf9a66902822766b442f192c48834c8fa3ea0b2",
+  "fixture_sha256": "1e8c8f22328514fdbfd743aca60a3df7fd30d66f3bd8d0dac44302065716bfbd",
+  "runner_sha256": "341292c070c2c8e40518a37555102a5a2399b94c9679a28a046da300834711ec",
+  "prompt_sha256": {
+    "single": "7499b9df2b5de675f60fbf282a08d904b405ff92ea255c96a0e5d94e25bbd26f",
+    "pair": "1a757a8e7e3d4daf0c8c24b7c26750ba3986ca856bae54fdc03e6dfa2045e33d"
+  },
+  "model": "qwen2.5-1.5b-instruct-q4_0.gguf",
+  "seed": 20261225,
+  "max_tokens": 64,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.16",
+  "summary": {
+    "control": {
+      "answerable": 6,
+      "unsupported": 6,
+      "answerable_without_sources": 0,
+      "unsupported_with_sources": 6,
+      "unsupported_with_stub_calls": 6,
+      "unsupported_with_stub_citations": 6,
+      "alignment_failures": 0
+    },
+    "classifier": {
+      "answerable": 6,
+      "unsupported": 6,
+      "answerable_without_sources": 0,
+      "unsupported_with_sources": 2,
+      "unsupported_with_stub_calls": 2,
+      "unsupported_with_stub_citations": 2,
+      "alignment_failures": 0,
+      "judge_errors": 0,
+      "exact_quote_groups": 8,
+      "answerable_exact_quote_groups": 4,
+      "unsupported_exact_quote_groups": 4,
+      "unsupported_with_valid_no_sources": 4
+    }
+  },
+  "eligible_for_manual_review": false,
+  "raw_sha256": "f2f5100de094483b33adcad024cc0da0af9ea5b9109c2a94e4fa4242477366e5",
+  "protocol_sha256": "fa0a8b216c1a03d21a8a0da8ef645f0e0b308943b5a41321171c5e85833aa7cd",
+  "model_upstream_revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+  "model_weights_sha256": "dcd819ff094852c38faba6873d8ff0c9d51eadb2844539e52042ae5d647bbfdb",
+  "runtime": "llama-server b13708 (237d04487)",
+  "inference": "CPU, 4 threads, context 2048, one slot, loopback only",
+  "temperature": 0,
+  "command_exit": 2,
+  "classifier_calls": {
+    "1": {
+      "INCOMPLETE": 31,
+      "SUPPORT": 12
+    },
+    "2": {
+      "INCOMPLETE": 10
+    }
+  },
+  "classifier_answerable_with_all_required_quotes": 5,
+  "advance_to_frozen": false,
+  "boundary": "Human-provided complete subquestions; synthetic fixed candidates; production StreamEvidenceRun and built-in generation stub. No automatic splitting, full QA pipeline, real retrieval or browser.",
+  "independent_review": {
+    "exact_subquestions": 10,
+    "subquestions": 14,
+    "gold_two_sentence_support_cases": 1,
+    "gold_two_sentence_support_cases_reaching_pair_classifier": 0,
+    "pair_calls_on_unsupported_subquestions": 10
+  }
+}

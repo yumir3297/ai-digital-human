@@ -1,0 +1,62 @@
+{
+  "commit": "7e71e86a4292b352591d3bd09a93be3ee41404cb",
+  "fixture_sha256": "2b90a561b77646bb3f12198472e31c8398fc9137763cd51b8bb89d401dd40d86",
+  "runner_sha256": "1299b71ae8f5f9aaa1fa578639610e1e0a9558f363a875dff0e0edd0be2fbecd",
+  "protocol_sha256": "be0e3ce0f99cce1778d9987f251387117964c9deaf6987e698cc3dadafb4d3a8",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.16",
+  "summary": {
+    "ordinary": {
+      "answerable_exact": 0,
+      "answerable_total": 4,
+      "unsupported_suppressed": 1,
+      "unsupported_total": 4,
+      "complete_parse": 0,
+      "alignment_failures": 0,
+      "answerable_quote_covered_in_aligned_source": 1,
+      "answerable_without_sources": 2,
+      "unsupported_with_sources": 3,
+      "parse_decisions": {
+        "unmanaged": 8
+      }
+    },
+    "reviewed": {
+      "answerable_exact": 1,
+      "answerable_total": 4,
+      "unsupported_suppressed": 4,
+      "unsupported_total": 4,
+      "complete_parse": 4,
+      "alignment_failures": 0,
+      "answerable_quote_covered_in_aligned_source": 1,
+      "answerable_without_sources": 3,
+      "unsupported_with_sources": 0,
+      "parse_decisions": {
+        "clarify": 2,
+        "complete": 4,
+        "unmanaged": 2
+      }
+    }
+  },
+  "production_sample_passed": false,
+  "raw_sha256": "7aef2fc9347cfdb7bf42235ddca6df542bbecb187eb8c28512388b7dd802af53",
+  "command_exit": 2,
+  "network": "deny network*",
+  "publications": 13,
+  "initial_visible_reviews": 8,
+  "observations": 18,
+  "version_binding_checks": {
+    "review_visibility_correct": true,
+    "stale_turn_blocked": true,
+    "renewed_turn_exact": false
+  },
+  "advance_to_frozen": false,
+  "interpretation": {
+    "shared_pre_retrieval_clarification": {
+      "answerable": 2,
+      "unsupported": 1
+    },
+    "related_notice_negative_path": "Complete subject/attribute/day; exact-entry scope excluded the linked notice before reviewed excerpts. Fresh linked approval was visible to the storage helper but unavailable to chat.",
+    "stale_turn_causal_limit": "No stale citation, but the original linked publication was also never retrieved."
+  },
+  "boundary": "In-process production chat HTTP and SSE, production publication worker and repository fallback; isolated SQLite, SimpleEmbedder, vector-write double, synthetic review receipts and built-in generation stub. No paid model, live deployment, vector retrieval or browser."
+}

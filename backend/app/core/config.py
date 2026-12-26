@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -219,6 +220,12 @@ class Settings(BaseSettings):
     admin_password: str = Field(default="admin123")
     admin_token_secret: str = Field(default="a5-scenic-admin-secret-key")
     admin_token_ttl_seconds: int = Field(default=8 * 60 * 60, ge=60, le=24 * 60 * 60)
+    # No reviewer is enabled by default. Configure only through a private environment variable.
+    claim_review_reviewer_key_sha256_json: str = Field(default="{}", repr=False)
+    reviewed_locker_location_entry_ids: tuple[int, ...] = ()
+    reviewed_activity_fact_entry_ids: dict[
+        Literal["outdoor_activity_availability", "activity_minimum_age"], tuple[int, ...]
+    ] = Field(default_factory=dict)
 
     model_config = SettingsConfigDict(
         env_file=".env",

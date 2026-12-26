@@ -1,0 +1,134 @@
+{
+  "cases": [
+    {
+      "id": "supported_three_items",
+      "question": "星湾夜校的报名截止是哪天、首课在哪个教室、结课证书何时发？",
+      "documents": [
+        "星湾夜校的第一堂课在青石楼302教室上课。星湾夜校的第一堂课安排在周三晚上。",
+        "星湾夜校会在最后一堂课结束时发放结课证书。",
+        "星湾夜校本期报名于9月12日截止。",
+        "星湾夜校的志愿者招募于9月9日截止。"
+      ],
+      "expected": [[2], [0], [1]],
+      "expected_quotes": [
+        ["星湾夜校本期报名于9月12日截止。"],
+        ["星湾夜校的第一堂课在青石楼302教室上课。"],
+        ["星湾夜校会在最后一堂课结束时发放结课证书。"]
+      ]
+    },
+    {
+      "id": "supported_paraphrase",
+      "question": "竹汀自行车驿站的押金多久原路退回？",
+      "documents": [
+        "竹汀自行车驿站的租赁费按小时结算。",
+        "竹汀自行车驿站的保证金为100元。竹汀自行车驿站会在还车后两个工作日内将保证金退至原付款账户。"
+      ],
+      "expected": [[1]],
+      "expected_quotes": [["竹汀自行车驿站会在还车后两个工作日内将保证金退至原付款账户。"]]
+    },
+    {
+      "id": "supported_explicit_denial",
+      "question": "白帆资料室接受电话预约吗？",
+      "documents": [
+        "白帆资料室的服务电话可用于查询开门时间。",
+        "白帆资料室不接受电话预约。"
+      ],
+      "expected": [[1]],
+      "expected_quotes": [["白帆资料室不接受电话预约。"]]
+    },
+    {
+      "id": "supported_shared_document",
+      "question": "蒲叶手作课要求学员自带什么工具？颜料由谁提供？",
+      "documents": [
+        "蒲叶手作课要求学员自带剪刀。蒲叶手作课的颜料由主办方提供。",
+        "蒲叶手作课结束后，学员可以带走作品。"
+      ],
+      "expected": [[0], [0]],
+      "expected_quotes": [["蒲叶手作课要求学员自带剪刀。"], ["蒲叶手作课的颜料由主办方提供。"]]
+    },
+    {
+      "id": "supported_exact_condition",
+      "question": "松岬轮渡在法定节假日当天的末班几点发船？",
+      "documents": [
+        "松岬轮渡在非法定节假日的工作日末班为18:10。",
+        "松岬轮渡在法定节假日前一晚的末班为19:00。",
+        "松岬轮渡在法定节假日当天的末班为20:30。松岬轮渡在法定节假日当天的单程票价为12元。"
+      ],
+      "expected": [[2]],
+      "expected_quotes": [["松岬轮渡在法定节假日当天的末班为20:30。"]]
+    },
+    {
+      "id": "supported_cross_reference",
+      "question": "栎溪摄影展的黑白组作品交到哪个房间？",
+      "documents": [
+        "栎溪摄影展的彩色组作品交至文化楼105室。",
+        "栎溪摄影展的第三收件处设在文化楼208室。",
+        "栎溪摄影展的黑白组作品统一交至第三收件处。"
+      ],
+      "expected": [[2, 1]],
+      "expected_quotes": [["栎溪摄影展的黑白组作品统一交至第三收件处。", "栎溪摄影展的第三收件处设在文化楼208室。"]]
+    },
+    {
+      "id": "unsupported_wrong_attribute",
+      "question": "琥珀展厅一次最多允许多少名观众入场？",
+      "documents": [
+        "琥珀展厅的主展墙全长40米。",
+        "琥珀展厅本周展出40件陶器。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    },
+    {
+      "id": "unsupported_wrong_condition",
+      "question": "鹭角社区书屋在周日几点关门？",
+      "documents": [
+        "鹭角社区书屋周六18:30关门。",
+        "鹭角社区书屋周日10:00开门。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    },
+    {
+      "id": "unsupported_compound_missing_middle",
+      "question": "云槐市集的摊主几点签到、在哪领取桌牌、最晚几点撤场？",
+      "documents": [
+        "云槐市集的摊主须在早上8:00签到。",
+        "云槐市集的摊主最晚须在下午6:00撤场。",
+        "云槐市集的摊主须把领取的桌牌放在摊位正前方。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    },
+    {
+      "id": "unsupported_wrong_entity",
+      "question": "栗坡剧场的东厅在哪一层？",
+      "documents": [
+        "栗坡剧场的西厅位于三层。",
+        "栗坡剧场的东厅设有独立入口。",
+        "沙棠剧场的东厅位于二层。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    },
+    {
+      "id": "unsupported_proposal_not_decision",
+      "question": "藕池公园已经批准把新饮水点设在哪里？",
+      "documents": [
+        "藕池公园的意见征集稿建议把新饮水点设在北门。",
+        "藕池公园尚未公布新饮水点的审批结果。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    },
+    {
+      "id": "unsupported_invalid_inverse",
+      "question": "进入黛桥共享工坊必须持哪一种证件？",
+      "documents": [
+        "持有黛桥共享工坊月卡的人可以进入工坊。",
+        "黛桥共享工坊的值班人员每天都会核验入场凭证。"
+      ],
+      "expected": [],
+      "expected_quotes": []
+    }
+  ]
+}

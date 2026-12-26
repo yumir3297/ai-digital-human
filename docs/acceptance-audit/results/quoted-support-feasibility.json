@@ -1,0 +1,37 @@
+{
+  "commit": "8804ae920e7c1e772deb6671235d243d3750f1c7",
+  "fixture_sha256": "e3a24591b216cc1c47209184126c26117a2746c56d5ec74d242bf7d015df03ba",
+  "runner_sha256": "e200e2a2c341b1d591407823b493cae380d690a9175d4a4f50dd461d8376eef5",
+  "prompt_sha256": "d2c21ad6f370be1a67246cce5b61af6a74e8d6855d6b80cae8e618fbaa816448",
+  "model": "qwen2.5-0.5b-instruct-q4_0.gguf",
+  "seed": 20261225,
+  "max_tokens": 256,
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
+  "python": "3.13.16",
+  "summary": {
+    "answerable": 6,
+    "unsupported": 6,
+    "answerable_exact_item_quotes": 0,
+    "answerable_without_sources": 4,
+    "unsupported_with_sources": 4,
+    "unsupported_with_citations": 4,
+    "unsupported_with_parseable_missing_item": 2,
+    "control_unsupported_with_sources": 6,
+    "judge_errors": 0,
+    "alignment_failures": 0
+  },
+  "eligible_for_manual_review": false,
+  "raw_sha256": "f6b3f73fbecd4678efb0533bc9a22c75bcc6f0e1606b0292086d1a7b56dfb56a",
+  "protocol_sha256": "5950f31f26ebee32ea7638ba35ae0ebdc9ca970cd515e869ff465a079a5c9751",
+  "runtime": "llama-server b13708 (237d04487)",
+  "model_weights_sha256": "7671c0c304e6ce5a7fc577bcb12aba01e2c155cc2efd29b2213c95b18edaf6ed",
+  "command_exit": 2,
+  "temperature": 0,
+  "inference": "CPU, 4 threads, context 2048, one slot, loopback only",
+  "manual_review": {
+    "unsupported_correctly_identified_missing_item": 1,
+    "unsupported_no_sources_for_wrong_item": 1
+  },
+  "advance_to_frozen": false,
+  "boundary": "Fixed candidate documents, production StreamEvidenceRun, built-in generation stub; no full QA pipeline or browser."
+}

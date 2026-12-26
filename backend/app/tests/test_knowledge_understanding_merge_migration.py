@@ -23,7 +23,9 @@ E91_HEAD = "e91b4f7a23cd"
 COMMON_ANCESTOR = "d12a77c0e40e"
 MERGE_REVISION = "d4f1a8c2b7e9"
 PRIOR_HEAD = "a806c1e7031a"
-CURRENT_HEAD = "3ae56d2b790c"
+OPERATIONS_HEAD = "3ae56d2b790c"
+CLAIM_HEAD = "b4e6c819d250"
+CURRENT_HEAD = "82fd17bc9ae3"
 UNDERSTANDING_TABLES = {
     "knowledge_document_blocks",
     "knowledge_understanding_runs",
@@ -636,7 +638,9 @@ class _PostgresStyleInspector:
 def test_revision_graph_keeps_historical_e91_and_merges_master_head() -> None:
     script = ScriptDirectory.from_config(_config())
     assert script.get_heads() == [CURRENT_HEAD]
-    assert script.get_revision(CURRENT_HEAD).down_revision == PRIOR_HEAD
+    assert set(script.get_revision(CURRENT_HEAD).down_revision) == {OPERATIONS_HEAD, CLAIM_HEAD}
+    assert script.get_revision(OPERATIONS_HEAD).down_revision == PRIOR_HEAD
+    assert script.get_revision(CLAIM_HEAD).down_revision == "f8a1b2c3d4e5"
     assert script.get_revision(PRIOR_HEAD).down_revision == "f8a1b2c3d4e5"
     assert script.get_revision("f8a1b2c3d4e5").down_revision == "e7d4a8b1c2f3"
     assert script.get_revision("e7d4a8b1c2f3").down_revision == "f3e9a712bd40"
@@ -774,6 +778,23 @@ def test_understanding_models_match_migration_structure_and_server_defaults(tmp_
             assert stored_run.prompt_version == "knowledge-card-v1"
             assert stored_block.created_at is not None
             assert stored_run.created_at is not None
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize("previous", [OPERATIONS_HEAD, CLAIM_HEAD])
+def test_submission_upgrade_from_either_history(tmp_path, monkeypatch, previous) -> None:
+    database_url = f"sqlite:///{tmp_path / 'prior.db'}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    _upgrade(database_url, previous)
+    _upgrade(database_url, "head")
+    assert _versions(database_url) == {CURRENT_HEAD}
+    engine = create_engine(database_url)
+    try:
+        inspector = inspect(engine)
+        assert "knowledge_claim_reviews" in inspector.get_table_names()
+        assert "verification_log_id" in {c["name"] for c in inspector.get_columns("knowledge_blind_spots")}
+        assert "ix_chat_logs_created_at" in {i["name"] for i in inspector.get_indexes("chat_logs")}
     finally:
         engine.dispose()
 

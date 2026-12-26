@@ -41,6 +41,81 @@ test('server terminal incomplete status preserves result without claiming comple
   assert.match(store.errorMessage, /中断|未完成/);
 });
 
+test('sources sent before a stale-knowledge error are not presented as valid references', async () => {
+  globalThis.fetch = async () => response(
+    'event: sources\ndata: {"docs":[{"evidence_id":"证据1","title":"旧版资料"}]}\n\n' +
+    'event: text_chunk\ndata: {"token":"尚未完成[证据1]"}\n\n' +
+    'event: error\ndata: {"message":"知识内容已更新，已停止继续输出。"}\n\n'
+  );
+  const store = useChatStore();
+  await store.sendMessage('请介绍景点');
+  assert.equal(store.messages.at(-1).completion, 'incomplete');
+  assert.equal(store.messages.at(-1).content, '尚未完成[证据1]');
+  assert.deepEqual(store.messages.at(-1).sources, []);
+  assert.deepEqual(store.sources, []);
+});
+
+test('incomplete terminal after source emission does not retain sources', async () => {
+  globalThis.fetch = async () => response(
+    'event: sources\ndata: {"docs":[{"evidence_id":"证据1","title":"未完成资料"}]}\n\n' +
+    'event: text_chunk\ndata: {"token":"部分讲解"}\n\n' +
+    'event: done\ndata: {"completion":"incomplete"}\n\n'
+  );
+  const store = useChatStore();
+  await store.sendMessage('请介绍景点');
+  assert.equal(store.messages.at(-1).completion, 'incomplete');
+  assert.deepEqual(store.messages.at(-1).sources, []);
+  assert.deepEqual(store.sources, []);
+});
+
+test('candidate sources remain hidden while streaming and appear only after successful completion', async () => {
+  let stream;
+  globalThis.fetch = async () => new Response(new ReadableStream({ start(controller) { stream = controller; } }));
+  const store = useChatStore();
+  const pending = store.sendMessage('请介绍景点');
+  await Promise.resolve();
+  stream.enqueue(new TextEncoder().encode(
+    'event: sources\ndata: {"docs":[{"evidence_id":"证据1","title":"已发布资料"}]}\n\n' +
+    'event: text_chunk\ndata: {"token":"部分讲解"}\n\n'
+  ));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(store.streaming, true);
+  assert.deepEqual(store.messages.at(-1).sources, []);
+  assert.deepEqual(store.sources, []);
+  stream.enqueue(new TextEncoder().encode('event: done\ndata: {"completion":"complete"}\n\n'));
+  stream.close();
+  await pending;
+  assert.equal(store.messages.at(-1).completion, 'complete');
+  assert.equal(store.messages.at(-1).sources[0].title, '已发布资料');
+  assert.equal(store.sources[0].title, '已发布资料');
+});
+
+test('stopping a partial answer discards provisional sources', async () => {
+  let stream;
+  globalThis.fetch = async (_path, options) => new Response(new ReadableStream({
+    start(controller) {
+      stream = controller;
+      options.signal.addEventListener('abort', () => { try { controller.error(options.signal.reason); } catch {} }, { once: true });
+    },
+  }));
+  const store = useChatStore();
+  const pending = store.sendMessage('请介绍景点');
+  await Promise.resolve();
+  stream.enqueue(new TextEncoder().encode(
+    'event: sources\ndata: {"docs":[{"evidence_id":"证据1","title":"未完成资料"}]}\n\n' +
+    'event: text_chunk\ndata: {"token":"部分讲解"}\n\n'
+  ));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(store.messages.at(-1).sources, []);
+  assert.deepEqual(store.sources, []);
+  store.stopOutput();
+  await pending;
+  assert.equal(store.messages.at(-1).completion, 'stopped');
+  assert.equal(store.messages.at(-1).content, '部分讲解');
+  assert.deepEqual(store.messages.at(-1).sources, []);
+  assert.deepEqual(store.sources, []);
+});
+
 test('an old failed request cannot change the new request state', async () => {
   let failOld;
   let finishNew;

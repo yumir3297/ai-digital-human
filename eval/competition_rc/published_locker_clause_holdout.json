@@ -1,0 +1,142 @@
+{
+  "entries": [
+    {
+      "id": 86101,
+      "title": "鹭湾芦洲公园",
+      "subject_id": 86101,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "入园服务提示：星期一的行李寄存点设在北门检票口旁的木屋。芦苇栈道从北门内侧起步。",
+          "reviews": [
+            {
+              "day": "monday",
+              "quote": "星期一的行李寄存点设在北门检票口旁的木屋。",
+              "value": "北门检票口旁的木屋"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 86102,
+      "title": "岚桥石刻园",
+      "subject_id": 86102,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "游客服务指南：行李寄存请在周四前往石桥西端的便民亭。石刻展区入口有自取导览图。",
+          "reviews": [
+            {
+              "day": "thursday",
+              "quote": "行李寄存请在周四前往石桥西端的便民亭。",
+              "value": "石桥西端的便民亭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 86103,
+      "title": "陶屿窑火馆",
+      "subject_id": 86103,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "场馆导览：入馆后沿地面的青砖标线前往展厅。游客寄存服务变更见本馆周末公示。",
+          "reviews": []
+        }
+      ]
+    },
+    {
+      "id": 86104,
+      "title": "陶屿窑火馆周末公示",
+      "subject_id": 86103,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "周末服务安排：礼拜六，行李寄存统一在旧窑房外的蓝顶岗亭办理。参观路线不变。",
+          "reviews": [
+            {
+              "day": "saturday",
+              "quote": "礼拜六，行李寄存统一在旧窑房外的蓝顶岗亭办理。",
+              "value": "旧窑房外的蓝顶岗亭"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 86105,
+      "title": "榆坡星象馆",
+      "subject_id": 86105,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "入馆须知：圆厅东侧的服务柜台办理星期日的行李寄存。圆厅外有休息座椅。",
+          "reviews": [
+            {
+              "day": "sunday",
+              "quote": "圆厅东侧的服务柜台办理星期日的行李寄存。",
+              "value": "圆厅东侧的服务柜台"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 86106,
+      "title": "枫涧石泉谷",
+      "subject_id": 86106,
+      "revisions": [
+        {
+          "id": "v1",
+          "text": "溪谷游览提示：周五可在护林站旁的服务窗寄存行李。临溪步道入口在护栏尽头。",
+          "reviews": []
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "monday-park-location",
+      "query": "我周一去鹭湾芦洲公园，行李能寄存在哪儿？",
+      "expected_quote": "星期一的行李寄存点设在北门检票口旁的木屋。"
+    },
+    {
+      "id": "thursday-garden-location",
+      "query": "岚桥石刻园的行李寄存点周四在哪儿啊？",
+      "expected_quote": "行李寄存请在周四前往石桥西端的便民亭。"
+    },
+    {
+      "id": "saturday-notice-location",
+      "query": "请问礼拜六在陶屿窑火馆寄存行李，要去哪里？",
+      "expected_quote": "礼拜六，行李寄存统一在旧窑房外的蓝顶岗亭办理。"
+    },
+    {
+      "id": "sunday-hall-location",
+      "query": "想在榆坡星象馆寄存行李，星期日该去哪儿办？",
+      "expected_quote": "圆厅东侧的服务柜台办理星期日的行李寄存。"
+    },
+    {
+      "id": "wednesday-wrong-day",
+      "query": "周三去岚桥石刻园的话，我要到哪儿寄存行李？",
+      "expected_quote": null
+    },
+    {
+      "id": "friday-unreviewed-text",
+      "query": "枫涧石泉谷周五在哪里寄存行李？",
+      "expected_quote": null
+    },
+    {
+      "id": "sunday-extra-condition",
+      "query": "星期日去榆坡星象馆，哪里能寄存行李又不用扫码？",
+      "expected_quote": null
+    },
+    {
+      "id": "monday-two-subjects",
+      "query": "星期一鹭湾芦洲公园和陶屿窑火馆都想去，这俩地方各在哪儿寄存行李？",
+      "expected_quote": null
+    }
+  ]
+}

@@ -33,6 +33,24 @@ section.tourist-page.courtyard-stage {
 }
 
 section.tourist-page {
+  /* ========================================================================
+     4px 基准间距体系（由外到内层层递减，全局所有页边距/组距/内距均严格取自此表）
+     - 页边距 --sp-page (24px)  > 卡片与组间距 --sp-group (16px)
+     > 同组标题与说明 --sp-item (8px) > 文字与图标 --sp-inline (4px)
+     ======================================================================== */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-inline: var(--sp-1); /* 4px：图标与文字之间 */
+  --sp-item: var(--sp-2);   /* 8px：标题与说明文字、同组关联元素之间 */
+  --sp-card-pad: var(--sp-4); /* 16px：卡片内边距 */
+  --sp-group: var(--sp-4);  /* 16px：卡片与卡片、不同功能组之间 */
+  --sp-page: var(--sp-6);   /* 24px：页面与抽屉统一外页边距 */
+
   --cn-jade-glass: rgba(15, 31, 25, 0.72);
   --cn-jade-glass-deep: rgba(12, 26, 21, 0.84);
   --cn-jade-veil: rgba(14, 28, 23, 0.36);
@@ -117,14 +135,14 @@ section.tourist-page [data-pointer-card].is-pointer-active::before {
 }
 
 /* ==========================================================================
-   一、页面上半区：全幅无边界柔和顶影 + 零底框光学悬浮顶控 + 纯净「宁灵」题名
+   一、页面上半区：严格 24px 左右页边基准线 + 合并真实视觉间距（零叠加内边距）
    ========================================================================== */
 /* 顶沿单层自然天光暗角（z-index:0 仅轻压实景照片顶沿，绝不压暗人物，无任何方框边缘） */
 section.tourist-page.courtyard-stage::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 210px;
+  height: 200px;
   background: linear-gradient(
     to bottom,
     rgba(6, 15, 11, 0.56) 0%,
@@ -140,23 +158,24 @@ section.tourist-page.courtyard-stage .guide-layout {
   z-index: 1;
 }
 
+/* padding-bottom 置 0：将顶栏与「宁灵」题名之间的间距完全归口到 .scene-heading，杜绝双重留白 */
 section.tourist-page.courtyard-stage .guide-header {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 10px !important;
-  padding: max(12px, env(safe-area-inset-top)) 16px 10px !important;
+  gap: var(--sp-4) !important;
+  padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-page) 0 !important;
   background: transparent !important;
   pointer-events: auto !important;
 }
 
-/* 左上角：纯无框清雅题额，绝不加黑糊背景块 */
+/* 左上角：图标与文字严格 4px（--sp-inline），左侧紧贴 24px 页边基准线 */
 section.tourist-page.courtyard-stage .guide-brand {
   flex: 0 0 auto !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 7px !important;
-  min-height: 40px !important;
+  gap: var(--sp-inline) !important;
+  min-height: 36px !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -172,27 +191,27 @@ section.tourist-page.courtyard-stage .guide-brand::before {
 }
 
 section.tourist-page.courtyard-stage .guide-brand > .guide-icon {
-  width: 17px !important;
-  height: 17px !important;
+  width: 16px !important;
+  height: 16px !important;
   color: var(--cn-gold);
 }
 
 section.tourist-page.courtyard-stage .guide-brand strong {
   font-family: var(--font-editorial) !important;
-  font-size: clamp(19px, 4.7vw, 23px) !important;
+  font-size: clamp(19px, 4.7vw, 22px) !important;
   font-weight: 400 !important;
   letter-spacing: 0.12em !important;
   white-space: nowrap !important;
   word-break: keep-all !important;
 }
 
-/* 右上角全局轻控：两枚轻薄半透墨玉微签（拉宽与标题留白，零挤压） */
+/* 右上角全局轻控：两项独立功能之间严格 16px（--sp-group），右缘零额外内边距紧贴 24px 页边线 */
 section.tourist-page.courtyard-stage .header-actions {
   flex: 0 0 auto !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 8px !important;
-  min-height: 40px !important;
+  gap: var(--sp-group) !important;
+  min-height: 36px !important;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -211,18 +230,18 @@ section.tourist-page.courtyard-stage .garden-control {
   order: 0 !important;
 }
 
-/* 右上角全局轻控：真正零底框纯粹悬浮（绝不糊灰绿方片），悬停轻现清透晶雾 */
+/* 无边框零底框悬浮：图标与文字严格 4px（--sp-inline），padding-inline 置 0 确保右侧齐平 24px 页边线 */
 section.tourist-page.courtyard-stage .garden-toggle,
 section.tourist-page.courtyard-stage .service-menu summary {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 5px !important;
+  gap: var(--sp-inline) !important;
   min-width: auto !important;
   min-height: 36px !important;
-  padding: 0 9px !important;
+  padding: 0 !important;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 4px !important;
   background: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -239,12 +258,16 @@ section.tourist-page.courtyard-stage .service-menu summary {
 
 section.tourist-page.courtyard-stage .garden-toggle:hover,
 section.tourist-page.courtyard-stage .service-menu summary:hover {
+  padding-inline: var(--sp-2) !important;
+  margin-inline: calc(var(--sp-2) * -1) !important;
   background: rgba(255, 255, 255, 0.14) !important;
   backdrop-filter: blur(12px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
 }
 
 section.tourist-page.courtyard-stage .garden-toggle[aria-pressed="true"] {
+  padding-inline: var(--sp-2) !important;
+  margin-inline: calc(var(--sp-2) * -1) !important;
   background: rgba(255, 255, 255, 0.16) !important;
   backdrop-filter: blur(12px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
@@ -261,20 +284,20 @@ section.tourist-page.courtyard-stage .service-menu summary span {
 }
 
 section.tourist-page.courtyard-stage .service-menu summary .guide-icon {
-  width: 14px !important;
-  height: 14px !important;
+  width: 16px !important;
+  height: 16px !important;
   color: var(--cn-gold);
 }
 
-/* 景区服务弹出层：固定悬浮 + 中式回纹雕花包角 */
+/* 景区服务弹出层：对齐 24px 页边线，卡片内距 16px */
 section.tourist-page.courtyard-stage .service-popover {
   position: fixed !important;
-  top: calc(max(12px, env(safe-area-inset-top)) + 48px) !important;
-  right: 16px !important;
+  top: calc(max(var(--sp-4), env(safe-area-inset-top)) + 44px) !important;
+  right: var(--sp-page) !important;
   left: auto !important;
   z-index: 40 !important;
-  width: min(290px, calc(100vw - 32px)) !important;
-  padding: 14px 16px !important;
+  width: min(288px, calc(100vw - var(--sp-page) * 2)) !important;
+  padding: var(--sp-card-pad) !important;
   border: 1px solid var(--cn-gold-dim) !important;
   border-radius: 2px !important;
   background:
@@ -301,18 +324,18 @@ section.tourist-page.courtyard-stage .service-popover small {
   color: var(--cn-ivory-soft) !important;
 }
 
-/* ---------- 上半区纯净题名：左无框大号「宁灵」vs 右纯粹悬浮「在线伴游」 ---------- */
+/* ---------- 上半区纯净题名：顶栏下方单一归口 16px（合并顶栏行高约 24px 真实视觉呼吸） ---------- */
 section.tourist-page.courtyard-stage .scene-heading {
   position: absolute !important;
-  top: 26px !important;
-  left: 16px !important;
-  right: 16px !important;
+  top: var(--sp-group) !important;
+  left: var(--sp-page) !important;
+  right: var(--sp-page) !important;
   z-index: 4 !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
+  gap: var(--sp-4) !important;
   padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
@@ -330,12 +353,12 @@ section.tourist-page.courtyard-stage .scene-identity {
   border-left: 0 !important;
 }
 
-/* 左侧只留纯净大号「宁灵」，彻底移除所有暗框与底部小字 */
+/* 左侧只留纯净大号「宁灵」，左侧金线与 24px 页边线严格重合 */
 section.tourist-page.courtyard-stage .scene-name-row {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 0 0 0 12px;
+  padding: 0 0 0 var(--sp-3);
   border-left: 2px solid rgba(232, 198, 134, 0.88);
   background: transparent !important;
   flex: 0 0 auto;
@@ -356,7 +379,7 @@ section.tourist-page.courtyard-stage .scene-name-row::before {
 section.tourist-page.courtyard-stage .scene-heading h1 {
   margin: 0 !important;
   font-family: var(--font-editorial) !important;
-  font-size: clamp(38px, 10vw, 48px) !important;
+  font-size: clamp(36px, 10vw, 44px) !important;
   font-weight: 400 !important;
   line-height: 1 !important;
   letter-spacing: 0.2em !important;
@@ -366,7 +389,7 @@ section.tourist-page.courtyard-stage .scene-heading h1 {
     0 0 26px rgba(5, 14, 10, 0.36) !important;
 }
 
-/* 右侧在场状态：纯粹无框清透文字 + 呼吸绿点，绝无灰块贴纸感 */
+/* 右侧在场状态：光点与文字严格 4px（--sp-inline），右缘 0 padding 齐平 24px 页边基准线 */
 section.tourist-page.courtyard-stage .guide-presence {
   position: static !important;
   flex: 0 0 auto !important;
@@ -377,8 +400,8 @@ section.tourist-page.courtyard-stage .guide-presence {
   margin-top: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  padding: 4px 2px !important;
+  gap: var(--sp-inline) !important;
+  padding: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -430,11 +453,11 @@ section.tourist-page.courtyard-stage .scene-weather-chip {
 }
 
 /* ==========================================================================
-   二、底栏新结构：可折叠三卡抽屉 + 动态高透悬浮模块 + 一体化苏式雕花屏风主控台
+   二、底栏 4px 层级间距：外页边距 24px > 模块组距 16px > 同组亲密 8px > 图标文字 4px
    ========================================================================== */
 section.tourist-page.courtyard-stage .guide-dock {
-  gap: 8px !important;
-  padding: 0 12px max(12px, env(safe-area-inset-bottom)) !important;
+  gap: var(--sp-group) !important;
+  padding: 0 var(--sp-page) max(var(--sp-page), env(safe-area-inset-bottom)) !important;
 }
 
 /* 取消挡在透明玻璃背后的浑浊暗遮罩，让真实实景与裙摆鲜亮透射过琉璃！ */
@@ -452,13 +475,14 @@ section.tourist-page.courtyard-stage .guide-dock::before {
   -webkit-mask-image: none !important;
 }
 
-/* ---------- 2A. 折叠区：「可以问 / 讲解辅助 / 文字记录」三卡默认收起，点下方悬浮模块即展开 ---------- */
+/* ---------- 2A. 折叠区：与下方悬浮条属同一轻辅助组，合并后视觉间距严格 8px（亲密原则） ---------- */
 section.tourist-page.courtyard-stage .quick-fold-drawer {
   width: min(100%, 640px);
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  margin-bottom: -8px;
+  /* 折叠态抵消父级 16px gap；展开态抵消 8px，使同组间距为严格 8px 而非 16px */
+  margin-bottom: calc(var(--sp-group) * -1);
   pointer-events: none;
   transition:
     grid-template-rows 0.42s var(--cn-ease),
@@ -469,32 +493,33 @@ section.tourist-page.courtyard-stage .quick-fold-drawer {
 section.tourist-page.courtyard-stage .quick-fold-drawer.open {
   grid-template-rows: 1fr;
   opacity: 1;
-  margin-bottom: 0;
+  margin-bottom: calc(var(--sp-item) * -1);
   pointer-events: auto;
 }
 
+/* 内部零额外上下 padding，所有组内间距严格单一归口为 8px */
 section.tourist-page.courtyard-stage .quick-fold-inner {
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  padding: 2px 0 2px;
+  gap: var(--sp-item);
+  padding: 0;
 }
 
-/* ---------- 2B. 光学液态晶透琉璃悬浮模块（Liquid Crystal Glass：零浑浊暗泥、高饱和折射、顶部镜面高光） ---------- */
+/* ---------- 2B. 光学液态晶透琉璃悬浮模块（与下方主屏风间隔 16px，清晰分组） ---------- */
 section.tourist-page.courtyard-stage .quick-float-pill {
   position: relative;
   overflow: hidden;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 9px !important;
+  gap: var(--sp-item) !important;
   width: min(100%, 640px) !important;
   min-height: 40px !important;
-  padding: 6px 13px 6px 14px !important;
+  padding: var(--sp-2) var(--sp-3) !important;
   border: 1px solid rgba(255, 255, 255, 0.36) !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.20) 0%,
@@ -556,7 +581,7 @@ section.tourist-page.courtyard-stage .quick-float-beacon {
   animation: cn-beacon-ring 2.8s ease-in-out infinite;
 }
 
-/* 轮播文案淡入 */
+/* 轮播文案：标签与问题之间严格 8px（--sp-item） */
 section.tourist-page.courtyard-stage .quick-float-ticker {
   position: relative;
   z-index: 2;
@@ -564,7 +589,7 @@ section.tourist-page.courtyard-stage .quick-float-ticker {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sp-item);
   text-align: left;
   animation: cn-ticker-fade 0.55s var(--cn-ease);
 }
@@ -592,8 +617,8 @@ section.tourist-page.courtyard-stage .quick-float-cue {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-left: 9px;
+  gap: var(--sp-inline);
+  padding-left: var(--sp-3);
   border-left: 1px solid rgba(255, 255, 255, 0.34);
   font-family: var(--font-editorial);
   font-size: 12px;
@@ -603,8 +628,8 @@ section.tourist-page.courtyard-stage .quick-float-cue {
 }
 
 section.tourist-page.courtyard-stage .quick-float-chevron {
-  width: 13px !important;
-  height: 13px !important;
+  width: 12px !important;
+  height: 12px !important;
   color: var(--cn-gold);
   transform: rotate(180deg);
   transition: transform 0.34s var(--cn-ease);
@@ -634,19 +659,19 @@ section.tourist-page.courtyard-stage .quick-float-pill.open .quick-float-chevron
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* 折叠区内的三张轻辅助卡：与下方悬浮条统一的光学晶透玻璃材质 */
+/* 折叠区内的三张轻辅助卡：同组间距严格 8px，文字图标严格 4px，高度 40px */
 section.tourist-page.courtyard-stage .first-question {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 8px !important;
+  gap: var(--sp-item) !important;
   width: 100% !important;
   max-width: 100% !important;
   margin-inline: auto !important;
-  min-height: 38px !important;
-  padding: 5px 15px !important;
+  min-height: 40px !important;
+  padding: var(--sp-2) var(--sp-4) !important;
   border: 1px solid rgba(255, 255, 255, 0.30) !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   clip-path: none !important;
   background: linear-gradient(
     180deg,
@@ -676,8 +701,8 @@ section.tourist-page.courtyard-stage .first-question-text {
 
 section.tourist-page.courtyard-stage .first-question .guide-icon {
   color: #ffe3a8 !important;
-  width: 13px !important;
-  height: 13px !important;
+  width: 12px !important;
+  height: 12px !important;
 }
 
 section.tourist-page.courtyard-stage .first-question:hover:not(:disabled) {
@@ -694,15 +719,16 @@ section.tourist-page.courtyard-stage .assist-actions {
   width: 100%;
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 8px !important;
+  gap: var(--sp-item) !important;
 }
 
 section.tourist-page.courtyard-stage .assist-toggle {
   width: 100% !important;
-  min-height: 38px !important;
-  padding: 0 12px !important;
+  min-height: 40px !important;
+  padding: 0 var(--sp-3) !important;
+  gap: var(--sp-inline) !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.16) 0%,
@@ -732,7 +758,7 @@ section.tourist-page.courtyard-stage .assist-toggle[aria-expanded="true"] {
   color: #fffdf6 !important;
 }
 
-/* 原位手风琴容器 */
+/* 原位手风琴容器：展开时与下方触发按钮严格 8px 亲密间距 */
 section.tourist-page .assist-accordion {
   order: -1;
   width: 100%;
@@ -749,7 +775,7 @@ section.tourist-page .assist-accordion {
 section.tourist-page .assist-accordion.open {
   grid-template-rows: 1fr;
   opacity: 1;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-item);
 }
 
 section.tourist-page .assist-accordion-inner {
@@ -757,19 +783,19 @@ section.tourist-page .assist-accordion-inner {
 }
 
 /* ==========================================================================
-   2C. 一体化苏式雕花屏风主控台（博古架连框窗棂：4 大主卡 + 语音核心熔铸为整块艺术器物）
+   2C. 一体化苏式雕花屏风主控台（内距 12/16px，标题与说明严格 8px，图标与文字严格 4px）
    ========================================================================== */
 section.tourist-page.courtyard-stage .dock-pavilion-console {
   position: relative;
   width: min(100%, 640px);
   border: 1px solid rgba(224, 186, 122, 0.48);
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   background:
-    var(--svg-corner-tl) top 3px left 3px / 17px 17px no-repeat,
-    var(--svg-corner-tr) top 3px right 3px / 17px 17px no-repeat,
-    var(--svg-corner-bl) bottom 2px left 2px / 13px 13px no-repeat,
-    var(--svg-corner-br) bottom 2px right 2px / 13px 13px no-repeat,
+    var(--svg-corner-tl) top 4px left 4px / 16px 16px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 16px 16px no-repeat,
+    var(--svg-corner-bl) bottom 4px left 4px / 12px 12px no-repeat,
+    var(--svg-corner-br) bottom 4px right 4px / 12px 12px no-repeat,
     var(--svg-lattice) center / 48px 48px repeat,
     linear-gradient(170deg, rgba(14, 34, 27, 0.56) 0%, rgba(9, 23, 18, 0.72) 100%) !important;
   backdrop-filter: blur(26px) saturate(185%) contrast(1.05) !important;
@@ -780,7 +806,7 @@ section.tourist-page.courtyard-stage .dock-pavilion-console {
     inset 0 -1px 0 rgba(207, 165, 98, 0.16) !important;
 }
 
-/* 内部四格 7:5 / 5:7 博古架窗棂：零缝隙拼接，仅以 1px 香槟金细窗棂隔断，连贯通透！ */
+/* 内部四格 7:5 / 5:7 博古架窗棂：零缝隙拼接，仅以 1px 香槟金细窗棂隔断 */
 section.tourist-page.courtyard-stage .dock-pavilion-console .tool-dock.tool-dock--bento {
   width: 100% !important;
   border-block: 0 !important;
@@ -790,14 +816,16 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-dock.tool-dock
   padding: 0 !important;
 }
 
+/* 统一层级节奏：标题与说明之间严格 8px（--sp-item），内边距 12px 16px */
 section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile {
   position: relative;
   display: flex !important;
   flex-direction: column !important;
   align-items: flex-start !important;
-  justify-content: space-between !important;
-  min-height: 66px !important;
-  padding: 12px 15px !important;
+  justify-content: center !important;
+  gap: var(--sp-item) !important;
+  min-height: 68px !important;
+  padding: var(--sp-3) var(--sp-4) !important;
   border: 0 !important;
   border-radius: 0 !important;
   clip-path: none !important;
@@ -810,20 +838,21 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile {
   box-shadow: none !important;
 }
 
+/* 所有主卡图标与标题严格统一 4px（--sp-inline） */
 section.tourist-page.courtyard-stage .tool-tile-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-inline);
   width: 100%;
   position: relative;
   z-index: 2;
 }
 
-/* 图标托于四瓣海棠花窗框中 */
+/* 图标托于四瓣海棠花窗框中（28px 适配 24px 宽页边距手机视口） */
 section.tourist-page.courtyard-stage .tool-tile .guide-icon {
-  width: 30px !important;
-  height: 30px !important;
-  padding: 7px;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 6px;
   background: var(--svg-begonia-frame) center / contain no-repeat;
   color: var(--cn-gold) !important;
   flex: 0 0 auto;
@@ -831,10 +860,10 @@ section.tourist-page.courtyard-stage .tool-tile .guide-icon {
 
 section.tourist-page.courtyard-stage .tool-dock-title {
   font-family: var(--font-editorial) !important;
-  font-size: 15.5px !important;
+  font-size: 15px !important;
   font-weight: 400 !important;
   line-height: 1.2 !important;
-  letter-spacing: 0.1em !important;
+  letter-spacing: 0.08em !important;
   color: #fffaf0 !important;
   white-space: nowrap !important;
 }
@@ -843,7 +872,7 @@ section.tourist-page.courtyard-stage .tool-dock-hint {
   position: relative;
   z-index: 2;
   font-size: 11px;
-  color: rgba(246, 241, 228, 0.72);
+  color: rgba(246, 241, 228, 0.76);
   letter-spacing: 0.08em;
   line-height: 1.2;
 }
@@ -868,7 +897,7 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile--map {
 
 section.tourist-page.courtyard-stage .tool-tile--map .tool-tile-head {
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-inline);
 }
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile--route {
@@ -883,21 +912,29 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile--route {
 
 section.tourist-page.courtyard-stage .tool-tile--route .tool-tile-head {
   justify-content: center;
-  gap: 5px;
+  gap: var(--sp-inline);
 }
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile--quiz {
   grid-column: span 7;
   flex-direction: row !important;
   align-items: center !important;
+  justify-content: space-between !important;
+  gap: var(--sp-item) !important;
+  padding-inline: var(--sp-3) !important;
   background: linear-gradient(315deg, rgba(255, 250, 236, 0.03) 0%, transparent 100%) !important;
+}
+
+section.tourist-page.courtyard-stage .tool-tile--quiz .tool-tile-head {
+  width: auto;
 }
 
 section.tourist-page.courtyard-stage .tool-tile--quiz .tool-dock-hint {
   flex: 0 0 auto;
-  padding: 2px 6px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid rgba(207, 165, 98, 0.42);
   color: var(--cn-gold);
+  white-space: nowrap;
 }
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile:hover:not(:disabled) {
@@ -908,7 +945,7 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile.active {
   background: linear-gradient(145deg, rgba(35, 76, 61, 0.72) 0%, rgba(18, 42, 33, 0.78) 100%) !important;
 }
 
-/* ---------- 屏风底座集成：窗槛金线 + 嵌玉主按钮 + 两侧同框副控 ---------- */
+/* ---------- 屏风底座集成：窗槛金线 + 8px 均称内嵌玉金主控 + 4px 图标文字 ---------- */
 section.tourist-page.courtyard-stage .dock-pavilion-console .composer {
   position: relative;
   width: 100% !important;
@@ -940,15 +977,16 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .composer-actions {
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .voice-primary {
   flex: 1 1 auto !important;
-  margin: 6px 8px !important;
-  min-height: 46px !important;
+  margin: var(--sp-2) !important;
+  min-height: 44px !important;
+  gap: var(--sp-inline) !important;
   border: 1px solid rgba(235, 204, 145, 0.72) !important;
   border-radius: 2px !important;
   background:
-    var(--svg-corner-tl) top 3px left 3px / 13px 13px no-repeat,
-    var(--svg-corner-tr) top 3px right 3px / 13px 13px no-repeat,
-    var(--svg-corner-bl) bottom 3px left 3px / 13px 13px no-repeat,
-    var(--svg-corner-br) bottom 3px right 3px / 13px 13px no-repeat,
+    var(--svg-corner-tl) top 4px left 4px / 12px 12px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 12px 12px no-repeat,
+    var(--svg-corner-bl) bottom 4px left 4px / 12px 12px no-repeat,
+    var(--svg-corner-br) bottom 4px right 4px / 12px 12px no-repeat,
     linear-gradient(180deg, #eee6d3 0%, #d9ccb2 100%) !important;
   color: #152b23 !important;
   font-family: var(--font-editorial) !important;
@@ -970,9 +1008,9 @@ section.tourist-page.courtyard-stage .stop-primary {
 }
 
 section.tourist-page.courtyard-stage .dock-pavilion-console :is(.image-btn, .keyboard-btn) {
-  min-width: 84px !important;
-  min-height: 58px !important;
-  padding: 5px 12px 10px !important;
+  min-width: 76px !important;
+  min-height: 60px !important;
+  padding: var(--sp-2) var(--sp-2) var(--sp-3) !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
@@ -980,7 +1018,7 @@ section.tourist-page.courtyard-stage .dock-pavilion-console :is(.image-btn, .key
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   font-size: 11.5px !important;
-  gap: 2px !important;
+  gap: var(--sp-inline) !important;
   text-shadow: none !important;
 }
 
@@ -1002,7 +1040,7 @@ section.tourist-page.courtyard-stage .dock-pavilion-console :is(.image-btn, .key
 }
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .query-form {
-  margin: 8px 10px 2px !important;
+  margin: var(--sp-2) var(--sp-2) 0 !important;
   border-radius: 2px !important;
   background: rgba(246, 243, 235, 0.96) !important;
   border: 1px solid var(--cn-gold-dim) !important;
@@ -1014,23 +1052,23 @@ section.tourist-page.courtyard-stage .send-btn {
   color: var(--cn-ivory) !important;
 }
 
-/* 离线提示条：置入顶栏与宁灵题跋之间的窄空隙（零遮挡），桌面端落于宁灵介绍下方 */
+/* 离线提示条：对齐 24px 页边线，位于「宁灵」下方 16px 空隙（不遮名字也不遮头顶） */
 section.tourist-page .offline-entry-prompt {
-  top: calc(max(12px, env(safe-area-inset-top)) + 44px) !important;
+  top: calc(max(var(--sp-4), env(safe-area-inset-top)) + 108px) !important;
   bottom: auto !important;
-  left: 16px !important;
-  right: 16px !important;
+  left: var(--sp-page) !important;
+  right: var(--sp-page) !important;
   transform: none !important;
   width: auto !important;
-  max-width: 358px;
+  max-width: 342px;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 4px 10px !important;
-  gap: 8px !important;
+  padding: var(--sp-1) var(--sp-3) !important;
+  gap: var(--sp-2) !important;
   flex-wrap: nowrap !important;
   border: 0 !important;
-  border-left: 2.5px solid var(--cn-cinnabar) !important;
+  border-left: 2px solid var(--cn-cinnabar) !important;
   border-radius: 2px !important;
   background: rgba(13, 27, 22, 0.72) !important;
   color: var(--cn-ivory) !important;
@@ -1067,12 +1105,12 @@ section.tourist-page .offline-entry-prompt .offline-entry-copy span {
 
 @media (min-width: 900px) {
   section.tourist-page .offline-entry-prompt {
-    top: 158px !important;
-    left: 28px !important;
+    top: 144px !important;
+    left: var(--sp-8) !important;
     right: auto !important;
-    width: 340px !important;
-    max-width: 340px !important;
-    padding: 10px 14px !important;
+    width: 336px !important;
+    max-width: 336px !important;
+    padding: var(--sp-3) var(--sp-4) !important;
     flex-wrap: wrap !important;
   }
 }
@@ -1082,14 +1120,14 @@ section.tourist-page .offline-entry-prompt .offline-entry-actions {
   align-items: center !important;
   width: auto !important;
   justify-content: flex-end !important;
-  gap: 5px !important;
+  gap: var(--sp-1) !important;
   flex: 0 0 auto !important;
 }
 
 section.tourist-page .offline-entry-prompt .offline-entry-primary,
 section.tourist-page .offline-entry-prompt .offline-entry-secondary {
   min-height: 28px !important;
-  padding: 2px 9px !important;
+  padding: var(--sp-1) var(--sp-2) !important;
   border: 1px solid var(--cn-gold-dim) !important;
   border-radius: 2px !important;
   background: rgba(207, 165, 98, 0.16) !important;
@@ -1100,7 +1138,7 @@ section.tourist-page .offline-entry-prompt .offline-entry-secondary {
 
 section.tourist-page .offline-entry-prompt .offline-entry-dismiss {
   min-height: 28px !important;
-  padding: 2px 6px !important;
+  padding: var(--sp-1) var(--sp-2) !important;
   border: 0 !important;
   background: transparent !important;
   color: var(--cn-ivory-soft) !important;
@@ -1109,13 +1147,15 @@ section.tourist-page .offline-entry-prompt .offline-entry-dismiss {
 }
 
 /* ==========================================================================
-   三、底部抽屉与雕花宣纸卡片系统（半透松烟窗棂封头 × 温润生宣回纹雕花卡）
+   三、底部抽屉与宣纸雕花卡片系统：页边 24px / 卡间 16px / 标题说明 8px / 图标文字 4px
    ========================================================================== */
+/* 抓手 8px 上距 + 4px 厚度 + 封头 12px 上内距 = 合并后严格 24px 视觉顶边距！ */
 section.tourist-page .sheet-grabber {
   display: block;
-  width: 44px;
-  height: 2px;
-  margin: 7px auto 5px;
+  width: 40px;
+  height: 4px;
+  margin: var(--sp-2) auto 0;
+  border-radius: 2px;
   background: rgba(207, 165, 98, 0.56);
   flex: 0 0 auto;
 }
@@ -1126,7 +1166,7 @@ section.tourist-page.courtyard-stage :is(.conversation-panel[open], .tool-sheet[
   background: linear-gradient(to bottom, #163026 0, #163026 24px, var(--cn-paper) 24px) !important;
   color: var(--cn-ink) !important;
   border: 1px solid rgba(207, 165, 98, 0.45) !important;
-  border-radius: 2px !important;
+  border-radius: 4px !important;
   box-shadow: 0 -14px 42px rgba(6, 16, 12, 0.34), 0 18px 48px rgba(6, 16, 12, 0.28) !important;
   color-scheme: light;
 }
@@ -1136,7 +1176,7 @@ section.tourist-page.courtyard-stage .vision-modal {
   background: var(--cn-paper) !important;
   color: var(--cn-ink) !important;
   border: 1px solid rgba(207, 165, 98, 0.45) !important;
-  border-radius: 2px !important;
+  border-radius: 4px !important;
   box-shadow: 0 18px 48px rgba(6, 16, 12, 0.28) !important;
   color-scheme: light;
 }
@@ -1176,7 +1216,7 @@ section.tourist-page.courtyard-stage :is(.conversation-panel, .tool-sheet, .visi
 
 @media (min-width: 721px) {
   section.tourist-page .tool-sheet[open] {
-    width: min(800px, calc(100vw - 40px)) !important;
+    width: min(800px, calc(100vw - var(--sp-8) * 2)) !important;
   }
 
   section.tourist-page .sheet-grabber {
@@ -1184,23 +1224,39 @@ section.tourist-page.courtyard-stage :is(.conversation-panel, .tool-sheet, .visi
   }
 }
 
-/* 抽屉顶沿连续背景（松烟雕花封头自带菱花窗暗纹 + 镂空回纹角花） */
-section.tourist-page :is(.tool-sheet-header, .conversation-header, .assist-panel-header),
-section.tourist-page.courtyard-stage :is(.tool-sheet-header, .conversation-header, .assist-panel-header) {
+/* 抽屉封头：左右严格 24px 页边距（与正文内容垂线齐平），下 16px，标题与副标题之间严格 8px */
+section.tourist-page :is(.tool-sheet-header, .conversation-header),
+section.tourist-page.courtyard-stage :is(.tool-sheet-header, .conversation-header) {
   background:
-    var(--svg-corner-tl) top 4px left 6px / 18px 18px no-repeat,
-    var(--svg-corner-tr) top 4px right 6px / 18px 18px no-repeat,
+    var(--svg-corner-tl) top 4px left 4px / 16px 16px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 16px 16px no-repeat,
     var(--svg-lattice) center / 44px 44px repeat,
     linear-gradient(180deg, #163026 0%, #1d3d31 100%) !important;
   color: var(--cn-ivory) !important;
   border-bottom: 1.5px solid var(--cn-gold) !important;
-  padding: 11px 18px 14px !important;
+  padding: var(--sp-3) var(--sp-page) var(--sp-4) !important;
+  gap: var(--sp-4) !important;
 }
 
-section.tourist-page .tool-sheet-heading {
+/* 讲解辅助属卡片级容器：封头左右与内部区块统一对齐 16px 卡片内边距 */
+section.tourist-page .assist-panel-header,
+section.tourist-page.courtyard-stage .assist-panel-header {
+  background:
+    var(--svg-corner-tl) top 4px left 4px / 16px 16px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 16px 16px no-repeat,
+    var(--svg-lattice) center / 44px 44px repeat,
+    linear-gradient(180deg, #163026 0%, #1d3d31 100%) !important;
+  color: var(--cn-ivory) !important;
+  border-bottom: 1.5px solid var(--cn-gold) !important;
+  padding: var(--sp-3) var(--sp-card-pad) !important;
+  gap: var(--sp-4) !important;
+}
+
+section.tourist-page .tool-sheet-heading,
+section.tourist-page .conversation-header > div {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--sp-item) !important;
   min-width: 0;
 }
 
@@ -1212,23 +1268,27 @@ section.tourist-page .assist-panel-header h3 {
   letter-spacing: 0.12em !important;
   color: var(--cn-ivory) !important;
   margin: 0 !important;
+  line-height: 1.2 !important;
 }
 
 section.tourist-page .tool-sheet-header h3 {
+  display: inline-flex;
+  align-items: center;
   font-size: 20px !important;
-  gap: 8px;
+  gap: var(--sp-inline) !important;
 }
 
 section.tourist-page .tool-sheet-header h3 .guide-icon {
   color: var(--cn-gold);
-  width: 19px;
-  height: 19px;
+  width: 20px;
+  height: 20px;
 }
 
 section.tourist-page .tool-sheet-purpose,
 section.tourist-page .conversation-header p {
   margin: 0 !important;
   font-size: 12px !important;
+  line-height: 1.4 !important;
   color: var(--cn-ivory-soft) !important;
 }
 
@@ -1239,26 +1299,30 @@ section.tourist-page.courtyard-stage :is(.tool-sheet-header, .conversation-heade
   border-radius: 2px !important;
   background: rgba(255, 250, 236, 0.06) !important;
   min-height: 36px !important;
-  padding: 0 11px !important;
+  padding: 0 var(--sp-3) !important;
+  gap: var(--sp-inline) !important;
   font-family: var(--font-editorial);
   font-size: 12.5px !important;
 }
 
-/* 讲解辅助：半透深松琉璃雕花折页（与主控台严格同宽对齐！） */
+/* 讲解辅助：统一 flex column 16px 区块间距（彻底消除 margin + padding 双重叠加！） */
 section.tourist-page #assist-panel.assist-panel,
 section.tourist-page.courtyard-stage #assist-panel.assist-panel {
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
-  padding: 0 0 14px !important;
-  max-height: min(50dvh, 392px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--sp-group) !important;
+  padding: 0 0 var(--sp-card-pad) !important;
+  max-height: min(52dvh, 416px) !important;
   overflow-y: auto;
   border: 1px solid rgba(207, 165, 98, 0.48) !important;
-  border-radius: 2px !important;
+  border-radius: 4px !important;
   box-shadow: 0 18px 44px rgba(4, 12, 9, 0.48) !important;
   background:
-    var(--svg-corner-bl) bottom 4px left 4px / 18px 18px no-repeat,
-    var(--svg-corner-br) bottom 4px right 4px / 18px 18px no-repeat,
+    var(--svg-corner-bl) bottom 4px left 4px / 16px 16px no-repeat,
+    var(--svg-corner-br) bottom 4px right 4px / 16px 16px no-repeat,
     linear-gradient(180deg, rgba(14, 29, 23, 0.91) 0%, rgba(10, 22, 18, 0.95) 100%) !important;
   backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
@@ -1272,10 +1336,11 @@ section.tourist-page .assist-panel > * + * {
 
 section.tourist-page .assist-panel .cass-toggle,
 section.tourist-page.courtyard-stage .assist-panel .cass-toggle {
-  width: calc(100% - 28px);
-  margin: 12px 14px 0;
+  width: calc(100% - var(--sp-card-pad) * 2);
+  margin: 0 var(--sp-card-pad) !important;
   min-height: 40px !important;
-  padding: 8px 12px !important;
+  padding: var(--sp-2) var(--sp-3) !important;
+  gap: var(--sp-inline) !important;
   border: 1px solid var(--cn-gold-faint) !important;
   border-radius: 2px !important;
   background: rgba(255, 250, 236, 0.05) !important;
@@ -1284,36 +1349,45 @@ section.tourist-page.courtyard-stage .assist-panel .cass-toggle {
 
 section.tourist-page .assist-panel .narration-note,
 section.tourist-page.courtyard-stage .assist-panel .narration-note {
-  margin: 10px 14px 0;
-  padding: 10px 12px;
+  margin: 0 var(--sp-card-pad) !important;
+  padding: var(--sp-3) var(--sp-4) !important;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-item);
   border: 1px solid var(--cn-gold-faint) !important;
   background: rgba(255, 250, 236, 0.04) !important;
 }
 
 section.tourist-page .assist-panel .narration-note h3 {
+  margin: 0 !important;
   color: var(--cn-gold) !important;
 }
 
 section.tourist-page .assist-panel .narration-note p,
 section.tourist-page .assist-panel .narration-note .narration-empty {
+  margin: 0 !important;
   color: var(--cn-ivory-soft) !important;
 }
 
 section.tourist-page .assist-panel .rail-discovery,
 section.tourist-page.courtyard-stage .assist-panel .rail-discovery {
-  margin: 10px 18px 8px;
-  padding-top: 10px;
+  margin: 0 var(--sp-card-pad) !important;
+  padding-top: var(--sp-4) !important;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-item);
   border-top: 1px solid var(--cn-line-dark) !important;
 }
 
 section.tourist-page .assist-panel .rail-discovery h3 {
+  margin: 0 !important;
   color: var(--cn-gold) !important;
 }
 
 section.tourist-page .assist-panel .rail-discovery > button,
 section.tourist-page.courtyard-stage .assist-panel .rail-discovery > button {
   min-height: 40px !important;
-  padding-inline: 4px !important;
+  padding: var(--sp-2) var(--sp-1) !important;
   border-bottom: 1px solid var(--cn-line-dark) !important;
   color: var(--cn-ivory) !important;
 }
@@ -1327,7 +1401,7 @@ section.tourist-page .assist-panel .rail-discovery .guide-icon {
 }
 
 /* ==========================================================================
-   四、抽屉内三大模块：中式宣纸窗棂雕花卡片 + 手风琴 + 游标追光
+   四、抽屉内三大模块：页边距 24px > 卡间/组间 16px > 组内标题说明 8px > 图文 4px
    ========================================================================== */
 section.tourist-page .tool-sheet-body {
   padding: 0 !important;
@@ -1335,25 +1409,28 @@ section.tourist-page .tool-sheet-body {
 }
 
 section.tourist-page .guide-tool-content {
-  padding: 14px 16px max(26px, env(safe-area-inset-bottom)) !important;
+  padding: var(--sp-4) var(--sp-page) max(var(--sp-page), env(safe-area-inset-bottom)) !important;
   color: var(--cn-ink);
 }
 
+/* 说明文案与下方控件组统一 16px 间距，零上边距叠加 */
 section.tourist-page .tool-description {
-  margin: 0 0 12px !important;
+  margin: 0 0 var(--sp-group) !important;
   font-size: 12.5px !important;
+  line-height: 1.5 !important;
   color: var(--cn-ink-soft) !important;
 }
 
+/* 筛选组内搜索框与下拉选框亲密 8px；筛选组与下方卡片列表间隔 16px */
 section.tourist-page .tool-filters {
-  gap: 8px !important;
-  margin-bottom: 14px !important;
+  gap: var(--sp-item) !important;
+  margin: 0 0 var(--sp-group) !important;
 }
 
 section.tourist-page .tool-filters input,
 section.tourist-page .tool-filters select {
-  min-height: 42px !important;
-  padding: 8px 12px !important;
+  min-height: 40px !important;
+  padding: var(--sp-2) var(--sp-3) !important;
   border: 1px solid rgba(34, 75, 61, 0.24) !important;
   border-radius: 2px !important;
   background: var(--cn-paper-card) !important;
@@ -1361,15 +1438,25 @@ section.tourist-page .tool-filters select {
   box-shadow: none !important;
 }
 
-/* 单行横滑中式书签条（带优雅右缘淡隐） */
+/* 分类标签与所属书签条严格 8px 亲密关联，彻底清除浏览器默认 <p> 14px 上下边距！ */
+section.tourist-page .tool-section-label {
+  margin: 0 0 var(--sp-item) !important;
+  font-family: var(--font-editorial);
+  font-size: 13px !important;
+  line-height: 1.3 !important;
+  letter-spacing: 0.06em;
+  color: var(--cn-pine-deep) !important;
+}
+
+/* 书签条组内 8px，组与下一组之间严格 16px，左右与 24px 页边线精准平齐 */
 section.tourist-page .tool-chips {
   display: flex !important;
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   scrollbar-width: none;
-  gap: 8px !important;
-  margin: 0 -16px 10px !important;
-  padding: 0 28px 2px 16px !important;
+  gap: var(--sp-item) !important;
+  margin: 0 calc(var(--sp-page) * -1) var(--sp-group) !important;
+  padding: 0 var(--sp-page) !important;
   mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
 }
@@ -1380,14 +1467,14 @@ section.tourist-page .tool-chips::-webkit-scrollbar {
 
 section.tourist-page .tool-chips button {
   flex: 0 0 auto !important;
-  min-height: 38px !important;
-  padding: 6px 14px !important;
+  min-height: 36px !important;
+  padding: var(--sp-2) var(--sp-3) !important;
   border: 1px solid rgba(34, 75, 61, 0.24) !important;
   border-radius: 2px !important;
   background: var(--cn-paper-card) !important;
   color: var(--cn-ink-soft) !important;
   font-family: var(--font-editorial);
-  font-size: 13.5px !important;
+  font-size: 13px !important;
   letter-spacing: 0.06em;
   white-space: nowrap !important;
   box-shadow: none !important;
@@ -1399,11 +1486,11 @@ section.tourist-page .tool-chips button.active {
   color: var(--cn-ivory) !important;
 }
 
-/* ---------- 4A. 景点探索：雕花宣纸折扇手风琴画卷 ---------- */
+/* ---------- 4A. 景点探索：卡片间距 16px / 卡内距 16px / 标题与说明 8px / 图文 4px ---------- */
 section.tourist-page .spot-accordion-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 11px !important;
+  gap: var(--sp-group) !important;
 }
 
 section.tourist-page .spot-accordion-item {
@@ -1413,7 +1500,7 @@ section.tourist-page .spot-accordion-item {
   border: 1px solid rgba(34, 75, 61, 0.22) !important;
   border-radius: 2px !important;
   clip-path: none !important;
-  margin-inline: 0 !important;
+  margin: 0 !important;
   background:
     var(--svg-paper-tl) top 4px left 4px / 14px 14px no-repeat,
     var(--svg-paper-br) bottom 4px right 4px / 14px 14px no-repeat,
@@ -1446,19 +1533,21 @@ section.tourist-page .spot-accordion-item.expanded {
 section.tourist-page .spot-accordion-trigger {
   width: 100%;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 30px;
+  grid-template-columns: 64px minmax(0, 1fr) 28px;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: var(--sp-3);
+  padding: var(--sp-card-pad);
   border: 0;
   background: transparent;
   color: inherit;
   text-align: left;
 }
 
+/* 展开态合并标题底部与画卷顶部间距：归口为单一 8px（绝不双重 16+8=24px！） */
 section.tourist-page .spot-accordion-item.expanded .spot-accordion-trigger {
-  grid-template-columns: 0 minmax(0, 1fr) 30px;
-  gap: 0 10px;
+  grid-template-columns: 0 minmax(0, 1fr) 28px;
+  gap: 0 var(--sp-2);
+  padding: var(--sp-card-pad) var(--sp-card-pad) var(--sp-item);
 }
 
 section.tourist-page .spot-accordion-trigger .spot-image {
@@ -1476,23 +1565,26 @@ section.tourist-page .spot-accordion-item.expanded .spot-accordion-trigger .spot
   opacity: 0;
 }
 
+/* 标题与说明文字严格 8px（--sp-item） */
 section.tourist-page .spot-head-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--sp-item);
   min-width: 0;
 }
 
 section.tourist-page .spot-head-copy strong {
   font-family: var(--font-editorial) !important;
-  font-size: 17.5px !important;
+  font-size: 17px !important;
   font-weight: 400 !important;
+  line-height: 1.2 !important;
   letter-spacing: 0.08em !important;
   color: var(--cn-pine-deep) !important;
 }
 
 section.tourist-page .spot-brief {
   font-size: 12px;
+  line-height: 1.3;
   color: var(--cn-ink-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -1533,14 +1625,14 @@ section.tourist-page .spot-accordion-item.expanded .spot-accordion-drawer {
 
 section.tourist-page .spot-accordion-inner {
   overflow: hidden;
-  padding: 0 14px;
+  padding: 0 var(--sp-card-pad);
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(-4px);
   transition: opacity 0.34s var(--cn-ease), transform 0.38s var(--cn-ease), padding 0.38s var(--cn-ease);
 }
 
 section.tourist-page .spot-accordion-item.expanded .spot-accordion-inner {
-  padding: 2px 14px 16px;
+  padding: 0 var(--sp-card-pad) var(--sp-card-pad);
   opacity: 1;
   transform: translateY(0);
 }
@@ -1550,7 +1642,7 @@ section.tourist-page .spot-stage-photo {
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border: 1px solid rgba(142, 103, 40, 0.35);
-  margin-bottom: 10px;
+  margin-bottom: var(--sp-item);
 }
 
 section.tourist-page .spot-stage-photo img {
@@ -1561,10 +1653,10 @@ section.tourist-page .spot-stage-photo img {
 }
 
 section.tourist-page .spot-full-desc {
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp-group);
   font-size: 13px;
   color: var(--cn-ink-soft);
-  line-height: 1.72;
+  line-height: 1.65;
 }
 
 section.tourist-page .spot-drawer-actions {
@@ -1575,9 +1667,9 @@ section.tourist-page .spot-drawer-actions {
 section.tourist-page .spot-ask-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-inline);
   min-height: 40px;
-  padding: 0 18px;
+  padding: 0 var(--sp-4);
   border: 1px solid var(--cn-pine-deep);
   border-radius: 2px;
   background: var(--cn-pine-deep);
@@ -1587,10 +1679,10 @@ section.tourist-page .spot-ask-btn {
   letter-spacing: 0.1em;
 }
 
-/* ---------- 4B. 智能路线：雕花如意行旅折页手风琴 ---------- */
+/* ---------- 4B. 智能路线：组间 16px / 卡内 16px / 标题与标签 8px ---------- */
 section.tourist-page .tour-session-panel {
-  margin: 8px 0 12px !important;
-  padding: 12px 14px !important;
+  margin: 0 0 var(--sp-group) !important;
+  padding: var(--sp-card-pad) !important;
   border: 1px solid rgba(34, 75, 61, 0.2) !important;
   border-radius: 2px !important;
   background: var(--cn-paper-soft) !important;
@@ -1598,6 +1690,7 @@ section.tourist-page .tour-session-panel {
 
 section.tourist-page .tour-session-primary {
   min-height: 40px !important;
+  margin: var(--sp-2) 0 !important;
   border-radius: 2px !important;
   background: var(--cn-pine-deep) !important;
   color: var(--cn-ivory) !important;
@@ -1614,8 +1707,8 @@ section.tourist-page .tour-session-secondary {
 }
 
 section.tourist-page .tool-data-note {
-  margin: 6px 0 10px !important;
-  padding: 6px 10px !important;
+  margin: 0 0 var(--sp-group) !important;
+  padding: var(--sp-2) var(--sp-3) !important;
   border: 1px solid var(--cn-line-light) !important;
   border-radius: 2px !important;
   background: transparent !important;
@@ -1626,12 +1719,12 @@ section.tourist-page .tool-data-note {
 section.tourist-page .route-accordion-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 12px !important;
+  gap: var(--sp-group) !important;
 }
 
 section.tourist-page .route-accordion-card {
   padding: 0 !important;
-  margin-inline: 0 !important;
+  margin: 0 !important;
   border: 1px solid rgba(34, 75, 61, 0.22) !important;
   border-radius: 2px !important;
   background:
@@ -1657,12 +1750,16 @@ section.tourist-page .route-accordion-head {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 15px 16px 14px;
+  gap: var(--sp-item);
+  padding: var(--sp-card-pad);
   border: 0;
   background: transparent;
   color: var(--cn-ink);
   text-align: left;
+}
+
+section.tourist-page .route-accordion-card.expanded .route-accordion-head {
+  padding-bottom: var(--sp-item);
 }
 
 section.tourist-page .route-choice-top {
@@ -1670,38 +1767,44 @@ section.tourist-page .route-choice-top {
   flex-direction: row !important;
   align-items: baseline !important;
   justify-content: space-between !important;
-  gap: 10px !important;
+  gap: var(--sp-2) !important;
 }
 
 section.tourist-page .route-choice-top strong {
   font-family: var(--font-editorial) !important;
-  font-size: 17.5px !important;
+  font-size: 17px !important;
   font-weight: 400 !important;
+  line-height: 1.25 !important;
   letter-spacing: 0.06em;
   color: var(--cn-pine-deep) !important;
 }
 
 section.tourist-page .route-choice-top > span {
-  padding: 2px 9px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid rgba(142, 103, 40, 0.45);
   background: rgba(207, 165, 98, 0.12);
   color: var(--cn-gold-ink) !important;
   font-size: 11.5px !important;
+  white-space: nowrap;
+}
+
+section.tourist-page .route-tags {
+  gap: var(--sp-item) !important;
 }
 
 section.tourist-page .route-tags small {
-  padding: 2px 7px;
+  padding: var(--sp-1) var(--sp-2);
   border: 1px solid var(--cn-line-light);
   border-radius: 2px !important;
   background: var(--cn-paper-soft) !important;
   color: var(--cn-ink-soft) !important;
 }
 
-/* 如意云纹分隔饰线替代普通虚线！ */
+/* 如意云纹分隔饰线替代普通虚线 */
 section.tourist-page .route-preview {
-  padding-top: 14px;
+  padding-top: var(--sp-4);
   border-top: 0 !important;
-  background: var(--svg-ruyi-divider) top center / 130px 10px no-repeat;
+  background: var(--svg-ruyi-divider) top center / 120px 10px no-repeat;
   color: var(--cn-ink-soft) !important;
   font-size: 12.5px !important;
 }
@@ -1718,19 +1821,19 @@ section.tourist-page .route-accordion-card.expanded .route-accordion-drawer {
 
 section.tourist-page .route-accordion-inner {
   overflow: hidden;
-  padding: 0 16px;
+  padding: 0 var(--sp-card-pad);
   opacity: 0;
   transition: opacity 0.3s var(--cn-ease), padding 0.34s var(--cn-ease);
 }
 
 section.tourist-page .route-accordion-card.expanded .route-accordion-inner {
-  padding: 0 16px 16px;
+  padding: 0 var(--sp-card-pad) var(--sp-card-pad);
   opacity: 1;
 }
 
 section.tourist-page .route-mini-stops {
-  margin: 0 0 12px;
-  padding: 8px 0 8px 20px;
+  margin: 0 0 var(--sp-group);
+  padding: var(--sp-2) 0 0 var(--sp-5);
   border-top: 1px solid var(--cn-line-light);
   font-size: 12.5px;
   color: var(--cn-ink-soft);
@@ -1739,12 +1842,12 @@ section.tourist-page .route-mini-stops {
 
 section.tourist-page .route-drawer-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-item);
 }
 
 section.tourist-page .route-detail-btn {
   flex: 1;
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid rgba(34, 75, 61, 0.28);
   border-radius: 2px;
   background: var(--cn-paper);
@@ -1754,7 +1857,7 @@ section.tourist-page .route-detail-btn {
 
 section.tourist-page .route-go-btn {
   flex: 1.25;
-  min-height: 38px;
+  min-height: 40px;
   border: 1px solid var(--cn-pine-deep);
   border-radius: 2px;
   background: var(--cn-pine-deep);
@@ -1764,11 +1867,11 @@ section.tourist-page .route-go-btn {
   letter-spacing: 0.08em;
 }
 
-/* ---------- 4C. 文化故事：非对称中式雕花藏经签阵（含海棠窗印与冰裂暗纹） ---------- */
+/* ---------- 4C. 文化故事：卡间 16px / 卡内 16px / 标题说明严格 8px ---------- */
 section.tourist-page .question-asymmetric-grid {
   display: grid !important;
   grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-  gap: 10px !important;
+  gap: var(--sp-group) !important;
 }
 
 section.tourist-page .question-card {
@@ -1776,9 +1879,9 @@ section.tourist-page .question-card {
   flex-direction: column !important;
   align-items: flex-start !important;
   justify-content: space-between !important;
-  gap: 10px !important;
-  min-height: 92px !important;
-  padding: 14px 15px !important;
+  gap: var(--sp-3) !important;
+  min-height: 96px !important;
+  padding: var(--sp-card-pad) !important;
   border: 1px solid rgba(34, 75, 61, 0.22) !important;
   border-radius: 2px !important;
   clip-path: none !important;
@@ -1793,8 +1896,8 @@ section.tourist-page .question-card.q-rhythm-0 {
   flex-direction: row !important;
   align-items: center !important;
   background:
-    var(--svg-paper-tl) top 4px left 4px / 15px 15px no-repeat,
-    var(--svg-paper-br) bottom 4px right 4px / 15px 15px no-repeat,
+    var(--svg-paper-tl) top 4px left 4px / 14px 14px no-repeat,
+    var(--svg-paper-br) bottom 4px right 4px / 14px 14px no-repeat,
     var(--svg-lattice) right center / 44px 44px repeat,
     var(--cn-paper-card) !important;
 }
@@ -1817,13 +1920,14 @@ section.tourist-page .question-card.q-rhythm-2 {
 section.tourist-page .q-card-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-item);
 }
 
 section.tourist-page .question-card strong {
   font-family: var(--font-editorial) !important;
-  font-size: 16.5px !important;
+  font-size: 16px !important;
   font-weight: 400 !important;
+  line-height: 1.25 !important;
   letter-spacing: 0.06em !important;
   color: var(--cn-pine-deep) !important;
 }
@@ -1831,7 +1935,7 @@ section.tourist-page .question-card strong {
 section.tourist-page .question-card small {
   font-size: 12px !important;
   color: var(--cn-ink-soft) !important;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 /* 箭标托于中式四瓣海棠花窗纹中 */
@@ -1856,25 +1960,25 @@ section.tourist-page .question-card:hover {
   border-color: var(--cn-gold) !important;
 }
 
-/* ---------- 4D. 文字记录 & 拍照识景 ---------- */
+/* ---------- 4D. 文字记录 & 拍照识景（严格 24px 左右页边线 + 16/8/4 内部递减） ---------- */
 section.tourist-page .conversation-settings {
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 10px 16px !important;
+  gap: var(--sp-group);
+  padding: var(--sp-3) var(--sp-page) !important;
   background: var(--cn-paper-soft);
   border-bottom: 1px solid var(--cn-line-light);
 }
 
 section.tourist-page .compact-explanation-select {
   padding: 0 !important;
-  gap: 6px;
+  gap: var(--sp-inline);
   color: var(--cn-ink);
 }
 
 section.tourist-page .compact-explanation-select select,
 section.tourist-page.courtyard-stage .compact-explanation-select select {
-  min-height: 38px !important;
+  min-height: 36px !important;
   border: 1px solid rgba(34, 75, 61, 0.24) !important;
   border-radius: 2px !important;
   background: var(--cn-paper-card) !important;
@@ -1884,7 +1988,7 @@ section.tourist-page.courtyard-stage .compact-explanation-select select {
 section.tourist-page .side-card-head {
   background: var(--cn-paper);
   border-bottom: 1px solid var(--cn-line-light) !important;
-  padding-inline: 16px !important;
+  padding-inline: var(--sp-page) !important;
 }
 
 section.tourist-page .side-card-tab {
@@ -1909,7 +2013,11 @@ section.tourist-page.courtyard-stage .side-card-tab.active::after {
 
 section.tourist-page .side-card-body {
   background: var(--cn-paper);
-  padding: 16px !important;
+  padding: var(--sp-4) var(--sp-page) !important;
+}
+
+section.tourist-page .starter-questions {
+  gap: var(--sp-item) !important;
 }
 
 section.tourist-page .starter-questions button,
@@ -1917,12 +2025,12 @@ section.tourist-page.courtyard-stage .starter-questions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 46px !important;
-  padding: 10px 14px !important;
+  min-height: 44px !important;
+  padding: var(--sp-3) var(--sp-4) !important;
   border: 1px solid rgba(34, 75, 61, 0.22) !important;
   border-radius: 2px !important;
   background:
-    var(--svg-paper-tl) top 3px left 3px / 12px 12px no-repeat,
+    var(--svg-paper-tl) top 4px left 4px / 12px 12px no-repeat,
     var(--cn-paper-card) !important;
   color: var(--cn-ink) !important;
 }
@@ -1932,14 +2040,14 @@ section.tourist-page .starter-questions button span {
 }
 
 section.tourist-page .vision-modal-content {
-  padding: 0 18px 20px;
+  padding: 0 var(--sp-page) var(--sp-page);
 }
 
 section.tourist-page .vision-modal h3 {
-  margin: 0 -18px 14px;
-  padding: 14px 68px 14px 18px;
+  margin: 0 calc(var(--sp-page) * -1) var(--sp-group);
+  padding: var(--sp-4) 72px var(--sp-4) var(--sp-page);
   background:
-    var(--svg-corner-tl) top 4px left 6px / 18px 18px no-repeat,
+    var(--svg-corner-tl) top 4px left 4px / 16px 16px no-repeat,
     var(--svg-lattice) center / 44px 44px repeat,
     linear-gradient(180deg, #163026 0%, #1d3d31 100%);
   color: var(--cn-ivory);
@@ -1950,27 +2058,31 @@ section.tourist-page .vision-modal h3 {
 }
 
 section.tourist-page .vision-modal .panel-dismiss {
-  top: 10px;
-  right: 12px;
+  top: var(--sp-3);
+  right: var(--sp-4);
   border: 1px solid var(--cn-gold-dim) !important;
   border-radius: 2px !important;
   color: var(--cn-ivory) !important;
 }
 
-/* 桌面端宽屏兼容 */
+/* 桌面端宽屏兼容：页边距放大至 32px（--sp-8，严格 4px 倍数） */
 @media (min-width: 1000px) {
   section.tourist-page.courtyard-stage .guide-header {
-    padding: 14px 28px !important;
+    padding: var(--sp-4) var(--sp-8) 0 !important;
   }
 
   section.tourist-page.courtyard-stage .scene-heading {
-    top: 32px !important;
-    left: 28px !important;
-    right: 28px !important;
+    top: var(--sp-6) !important;
+    left: var(--sp-8) !important;
+    right: var(--sp-8) !important;
+  }
+
+  section.tourist-page.courtyard-stage .guide-dock {
+    padding: 0 var(--sp-8) var(--sp-6) !important;
   }
 
   section.tourist-page.courtyard-stage .guide-dock > * {
-    width: min(100%, 580px) !important;
+    width: min(100%, 576px) !important;
   }
 }
 

@@ -140,7 +140,11 @@ export const useChatStore = defineStore("chat", {
       }
       if (this.streaming) {
         const currentMessage = this.messages.at(-1);
-        if (currentMessage?.role === "assistant") currentMessage.completion = "stopped";
+        if (currentMessage?.role === "assistant") {
+          currentMessage.completion = "stopped";
+          currentMessage.sources = [];
+          this.sources = [];
+        }
       }
       activeStreamToken += 1;
       if (activeStreamController) {
@@ -194,7 +198,11 @@ export const useChatStore = defineStore("chat", {
         // Losing audio support must preserve the text stream and retry state.
         if (reason === "unavailable" || reason === "stream-error") return;
         flushPendingText();
-        if (this.streaming) assistantMessage.completion = "stopped";
+        if (this.streaming) {
+          assistantMessage.completion = "stopped";
+          assistantMessage.sources = [];
+          this.sources = [];
+        }
         activeStreamToken += 1;
         streamController.abort();
         if (activeStreamController === streamController) activeStreamController = null;
@@ -206,6 +214,7 @@ export const useChatStore = defineStore("chat", {
       activePlaybackSession = playbackSession;
       let pcmStarted = false;
       let receivedDone = false;
+      let pendingSources = [];
 
       this.messages.push({ role: "user", content: options.displayQuery || query });
       this.messages.push({ role: "assistant", content: "", completion: "streaming", sources: [] });
@@ -273,8 +282,9 @@ export const useChatStore = defineStore("chat", {
               if (!isCurrentRequest()) {
                 return;
               }
-              assistantMessage.sources = Array.isArray(docs) ? JSON.parse(JSON.stringify(docs)) : [];
-              this.sources = assistantMessage.sources;
+              // SSE sources are retrieval candidates, not final page citations.
+              // Only expose them once this answer completes successfully.
+              pendingSources = Array.isArray(docs) ? JSON.parse(JSON.stringify(docs)) : [];
             },
             text_chunk: ({ token }) => {
               if (!isCurrentRequest()) {
@@ -476,6 +486,8 @@ export const useChatStore = defineStore("chat", {
               }
               receivedDone = true;
               assistantMessage.completion = "complete";
+              assistantMessage.sources = pendingSources;
+              this.sources = pendingSources;
               // 结束 PCM 流（如果在用流式模式），最终由音频源 ended 事件收尾。
               if (audioPlayer.isPCMStreaming.value) {
                 audioPlayer.endPCMStream(playbackSession.id);
@@ -512,6 +524,10 @@ export const useChatStore = defineStore("chat", {
           options.onAudioEnded?.();
         }
         assistantMessage.completion = "incomplete";
+        // A previously emitted SSE source is not a completed citation when
+        // the knowledge epoch changes or generation ends without a valid done.
+        assistantMessage.sources = [];
+        this.sources = [];
         if (!assistantMessage.content) assistantMessage.content = GENERIC_ERROR_TEXT;
         this.streaming = false;
         this.statusText = INCOMPLETE_STATUS_TEXT;

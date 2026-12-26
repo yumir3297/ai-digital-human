@@ -1,0 +1,4 @@
+arm,answerable_n,unanswerable_n,before_p_at_5,after_p_at_5,before_r_at_5,after_r_at_5,before_mrr_at_5,after_mrr_at_5,before_no_answer_evidence_cases,after_no_answer_evidence_cases
+default_vector,21,6,0.229,0.229,1.0,1.0,0.913,0.913,6,6
+full_corpus_bm25,21,6,0.229,0.229,1.0,1.0,0.913,0.913,6,6
+scoped_combination,21,6,0.133,0.2,0.524,0.857,0.524,0.833,4,6

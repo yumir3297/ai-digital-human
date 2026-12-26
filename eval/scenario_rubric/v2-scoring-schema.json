@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "status": "frozen_before_v2_run_after_v1_run",
+  "case_count": 21,
+  "categories": ["knowledge_dynamic", "contextual_safety", "personalization", "multimodal_subject_conflict", "wrong_reuse", "missing_knowledge", "feedback_evolution"],
+  "cases_per_category": 3,
+  "case_fields": {
+    "required": ["id", "category", "comparison_mode", "input_provenance", "fixture", "expected_label", "checks", "source_refs"],
+    "comparison_mode": ["rag", "ablation", "workflow"],
+    "input_provenance": "synthetic_existing or synthetic_new; never actual user input",
+    "fixture": "object with file (repository-relative), selector, execution_boundary, and optional supplemental_input",
+    "checks": "nonempty array of objects {arm, path, op, value?}; value required iff op in eq, contains, not_contains, set_eq",
+    "source_refs": "nonempty list of repository-relative evidence paths"
+  },
+  "assertions": {
+    "arms": ["full", "baseline"],
+    "path": "RFC 6901 JSON pointer within normalized arm result; nonexistent path fails except for absent",
+    "ops": ["eq", "contains", "not_contains", "set_eq", "empty", "nonempty", "array", "absent"],
+    "eq": "typed JSON equality, distinguishing null, false and 0",
+    "contains": "substring in string or exact scalar element in array",
+    "not_contains": "substring absent from string only",
+    "set_eq": "both arrays contain distinct scalars; order independent; exact typed membership",
+    "empty_nonempty": "string or array only",
+    "array": "array of unique strings, including empty array",
+    "absent": "property does not exist"
+  },
+  "modes": {
+    "rag": "When used, use identical synthetic published corpus, query/context, qrels and top_k=5 across production vector and full-corpus BM25; score P@5, R@5 and MRR@5 separately, no-answer evidence rate separately; never equate retrieval with refusal or final answer.",
+    "ablation": "Actual production rule/route vs explicitly specified guard-off or unavailable-gate control on same text and metadata. Baseline is a diagnostic, not an older production deployment or a fair complete RAG baseline; do not preassign baseline failure unless frozen check says so.",
+    "workflow": "Isolated production route/service on synthetic inputs and state with no fake RAG answer baseline for publication, image confirmation, safety, personalization or governance. Explicitly verify prerequisites, audit state and action; never score a mocked component as an actually working upstream model."
+  },
+  "score": {
+    "per_check": "evaluate every predefined assertion; missing/ill-typed data or runner error fails; do not use expected_label or fixture qrels as runtime inputs",
+    "per_case": "passes only if all required arm checks pass, all phase prerequisites succeed, actual local execution is evidenced, and no unexpected exception; blocked is not passed",
+    "denominators": "exactly 21 and three per task category, always retain failed, blocked and timed-out cases; report pass/3 per category and pass/21 structural-action checks only, not a common accuracy metric",
+    "ablation_comparison": "only compare observed arms when both execute and pass their own checks; do not silently classify a failed arm as an improvement",
+    "no_answer": "retrieval returning no documents is not a correct refusal; missing-knowledge cases force empty evidence at the handler boundary and score refusal/no source ONLY at that boundary, not automatic discovery of knowledge gaps",
+    "freeze": "Never edit v2 after looking at v2 outcomes. Future corrections require v3 and preserve v1/v2 raw bytes, checks, results and SHA-256."
+  }
+}
