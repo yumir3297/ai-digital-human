@@ -53,7 +53,7 @@
             <span v-for="(word, index) in activeSubtitle.words" :key="`${word.begin_time}-${index}`" class="subtitle-word" :class="{ spoken: activeSubtitle.activeIndex >= 0 && index < activeSubtitle.activeIndex, active: index === activeSubtitle.activeIndex }">{{ word.text }}</span>
           </div>
         </div>
-        <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map' }">
+        <div class="guide-dock" :class="{ 'safety-active': guideSafety.hold, 'map-active': activeTool === 'map', 'composer-expanded': composerExpanded, 'bento-compact': bentoCompact }">
           <!-- 可折叠快捷三卡区（可以问 / 讲解辅助 / 文字记录），默认折叠，在动态悬浮模块上方展开 -->
           <div class="quick-fold-drawer" :class="{ open: quickTrayExpanded || assistExpanded || guideSafety.hold }">
             <div class="quick-fold-inner">
@@ -85,29 +85,32 @@
             </div>
           </div>
 
-          <!-- 动态高透明度悬浮模块（位于折叠三卡下方，实时轮播提示并一键展开/收起快捷功能） -->
-          <button
-            v-if="useCourtyardStage"
-            id="quick-float-toggle"
-            type="button"
-            class="quick-float-pill"
-            :class="{ open: quickTrayExpanded || assistExpanded || guideSafety.hold }"
-            :aria-expanded="quickTrayExpanded || assistExpanded || guideSafety.hold"
-            aria-label="展开或收起可以问、讲解辅助与文字记录"
-            :disabled="guideSafety.hold"
-            @click="toggleQuickTray"
-          >
-            <span class="quick-float-shimmer" aria-hidden="true"></span>
-            <span class="quick-float-beacon" aria-hidden="true"></span>
-            <span class="quick-float-ticker" :key="floatingPromptIndex">
-              <em class="quick-float-tag">问问宁灵</em>
-              <span class="quick-float-copy">{{ activeFloatingPrompt }}</span>
-            </span>
-            <span class="quick-float-cue">
-              <span>{{ (quickTrayExpanded || assistExpanded) ? '收起' : '展开' }}</span>
-              <GuideIcon name="chevron" class="quick-float-chevron" />
-            </span>
-          </button>
+          <!-- 动态高透明度悬浮模块（键盘输入或语音确认展开时平滑折叠，避免多层叠加遮挡数字人） -->
+          <div v-if="useCourtyardStage" class="quick-pill-fold" :class="{ collapsed: composerExpanded }">
+            <div class="quick-pill-fold-inner">
+              <button
+                id="quick-float-toggle"
+                type="button"
+                class="quick-float-pill"
+                :class="{ open: quickTrayExpanded || assistExpanded || guideSafety.hold }"
+                :aria-expanded="quickTrayExpanded || assistExpanded || guideSafety.hold"
+                aria-label="展开或收起可以问、讲解辅助与文字记录"
+                :disabled="guideSafety.hold"
+                @click="toggleQuickTray"
+              >
+                <span class="quick-float-shimmer" aria-hidden="true"></span>
+                <span class="quick-float-beacon" aria-hidden="true"></span>
+                <span class="quick-float-ticker" :key="floatingPromptIndex">
+                  <em class="quick-float-tag">问问宁灵</em>
+                  <span class="quick-float-copy">{{ activeFloatingPrompt }}</span>
+                </span>
+                <span class="quick-float-cue">
+                  <span>{{ (quickTrayExpanded || assistExpanded) ? '收起' : '展开' }}</span>
+                  <GuideIcon name="chevron" class="quick-float-chevron" />
+                </span>
+              </button>
+            </div>
+          </div>
 
           <!-- 一体化苏式雕花屏风主控台（四大功能格 + 底层语音主控统一收束于整框之内） -->
           <div class="dock-pavilion-console">
@@ -1667,6 +1670,22 @@ const floatingPrompts = computed(() => {
 const activeFloatingPrompt = computed(
   () => floatingPrompts.value[floatingPromptIndex.value % floatingPrompts.value.length] || "有哪些值得看的景点？",
 );
+
+const composerExpanded = computed(() => Boolean(
+  textInputExpanded.value
+  || showConfirmBar.value
+  || speechListening.value
+  || isRecording.value
+  || transcribing.value
+  || voiceErrorMessage.value
+));
+
+const bentoCompact = computed(() => Boolean(
+  composerExpanded.value
+  || quickTrayExpanded.value
+  || assistExpanded.value
+  || guideSafety.hold
+));
 
 function toggleQuickTray() {
   if (guideSafety.hold) return;
