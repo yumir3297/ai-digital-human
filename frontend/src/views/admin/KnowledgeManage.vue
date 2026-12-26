@@ -973,19 +973,21 @@ watch(handoffQuery, (query) => {
 <style scoped>
 .knowledge-layout {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
 
 .knowledge-hero {
   position: relative;
   display: flex;
   justify-content: space-between;
-  gap: 28px;
+  gap: 24px;
   overflow: hidden;
-  padding: 20px 24px;
-  background: linear-gradient(155deg, #241d16 0%, #2e2620 50%, #3a3028 100%);
-  border: 1px solid #342d26;
-  color: #fff7eb;
+  padding: 24px;
+  background: linear-gradient(145deg, #132a22 0%, #1c3d31 58%, #254f40 100%);
+  border: 1px solid #2b5546;
+  border-top: 2px solid #cfa562;
+  border-radius: 4px;
+  color: #f8f4ea;
 }
 
 .knowledge-hero > * {
@@ -994,52 +996,55 @@ watch(handoffQuery, (query) => {
 }
 
 .hero-copy h2 {
-  margin: 10px 0 8px;
-  font-size: clamp(22px, 3vw, 30px);
-  font-weight: 600;
+  margin: 8px 0;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", serif;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
 }
 
 .hero-copy p {
   max-width: 720px;
   margin: 0;
-  color: rgba(255, 247, 235, 0.56);
-  line-height: 1.7;
+  color: rgba(248, 244, 234, 0.76);
+  line-height: 1.65;
 }
 
 .hero-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .hero-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
   font-size: 13px;
   white-space: nowrap;
 }
 
 .hero-pill.muted {
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(248, 244, 234, 0.8);
 }
 
 .hero-side {
   display: grid;
   align-content: end;
-  gap: 14px;
+  gap: 12px;
   min-width: 320px;
 }
 
 .hero-status {
-  padding: 16px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(8px);
 }
@@ -1047,21 +1052,22 @@ watch(handoffQuery, (query) => {
 .hero-status-label {
   display: inline-block;
   margin-bottom: 8px;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgba(248, 244, 234, 0.72);
   font-size: 12px;
 }
 
 .hero-status strong {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   font-size: 22px;
+  line-height: 1.2;
 }
 
 .hero-status p {
   margin: 0;
-  color: rgba(255, 247, 235, 0.56);
+  color: rgba(248, 244, 234, 0.72);
   font-size: 13px;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .hero-actions {
@@ -1081,10 +1087,10 @@ watch(handoffQuery, (query) => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #d4c8b8;
-  border-radius: 0;
-  background: #fffaf2;
+  padding: 16px;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #fcfaf4;
   box-shadow: none;
   overflow: hidden;
 }
@@ -1101,7 +1107,7 @@ watch(handoffQuery, (query) => {
   width: 36px;
   height: 36px;
   place-items: center;
-  border-radius: 2px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent);
   font-size: 17px;
@@ -1112,40 +1118,42 @@ watch(handoffQuery, (query) => {
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 
 .stat-value {
-  color: #241d16;
-  font-size: 17px;
+  color: #163329;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-label {
-  color: #675a4e;
+  color: #5d6c64;
   font-size: 12px;
 }
 
 .stat-note {
   margin: 0;
-  color: #675a4e;
-  font-size: 11px;
+  color: #5d6c64;
+  font-size: 12px;
   line-height: 1.5;
 }
 
 .knowledge-main {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
-  gap: 12px;
+  gap: 16px;
   align-items: start;
 }
 
 .knowledge-table-card,
 .side-card {
-  padding: 18px;
-  border: 1px solid #d4c8b8;
-  background: #fffaf2;
+  padding: 24px;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #fcfaf4;
 }
 
 .card-heading,
@@ -1158,16 +1166,17 @@ watch(handoffQuery, (query) => {
 
 .card-heading h3,
 .side-heading h3 {
-  margin: 5px 0 4px;
-  color: #241d16;
-  font-size: 17px;
-  font-weight: 600;
+  margin: 4px 0 8px;
+  color: #163329;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", serif;
+  font-size: 18px;
+  font-weight: 400;
 }
 
 .card-heading p,
 .side-heading p {
   margin: 0;
-  color: #675a4e;
+  color: #5d6c64;
   font-size: 12px;
   line-height: 1.55;
 }
@@ -1175,8 +1184,8 @@ watch(handoffQuery, (query) => {
 .heading-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #675a4e;
+  gap: 8px;
+  color: #5d6c64;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -1184,11 +1193,11 @@ watch(handoffQuery, (query) => {
 .filter-toolbar {
   display: flex;
   gap: 12px;
-  margin: 18px 0 16px;
-  padding: 14px;
-  border: 1px solid #d4c8b8;
-  border-radius: 0;
-  background: #fffaf2;
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #f4f0e6;
 }
 
 .workspace-toolbar {
@@ -1196,11 +1205,12 @@ watch(handoffQuery, (query) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 14px;
-  padding: 10px 14px;
-  border: 1px solid #d4c8b8;
-  background: #f7f0e5;
-  color: #675a4e;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #f4f0e6;
+  color: #4f6158;
   font-size: 13px;
 }
 
@@ -1215,45 +1225,45 @@ watch(handoffQuery, (query) => {
 
 .table-shell {
   overflow: hidden;
-  border: 1px solid #d4c8b8;
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #ffffff;
 }
 
 .source-text {
-  color: #241d16;
+  color: #17231e;
   font-size: 13px;
 }
 
 .title-cell strong {
   display: block;
-  color: #241d16;
+  color: #163329;
 }
 
 .title-cell p {
   display: block;
-  margin: 5px 0 0;
-  color: #675a4e;
+  margin: 4px 0 0;
+  color: #5d6c64;
   font-size: 12px;
   line-height: 1.55;
 }
 
 .category-tag {
-  border-color: rgba(184, 137, 79, 0.18);
-  color: #8a5d22;
-  background: rgba(248, 236, 216, 0.72);
+  border-color: rgba(181, 141, 77, 0.28);
+  color: #8c6529;
+  background: rgba(246, 236, 214, 0.72);
 }
 
 .alias-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
 }
 
 .alias-more,
 .muted-text {
-  color: #675a4e;
+  color: #5d6c64;
   font-size: 12px;
 }
 
@@ -1267,17 +1277,17 @@ watch(handoffQuery, (query) => {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .pagination-note {
-  color: #675a4e;
+  color: #5d6c64;
   font-size: 12px;
 }
 
 .action-list {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   margin-top: 16px;
 }
 
@@ -1285,26 +1295,26 @@ watch(handoffQuery, (query) => {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid #d4c8b8;
-  border-radius: 0;
-  background: #fffaf2;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #fcfaf4;
 }
 
 .action-copy strong {
   display: block;
-  color: #241d16;
+  color: #163329;
   font-size: 14px;
 }
 
 .action-copy p {
-  margin: 6px 0 0;
-  color: #675a4e;
+  margin: 8px 0 0;
+  color: #5d6c64;
   font-size: 12px;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .action-item.compact {
-  background: rgba(247, 240, 230, 0.82);
+  background: #f4f0e6;
 }
 
 .status-list {
@@ -1318,51 +1328,56 @@ watch(handoffQuery, (query) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 14px;
-  border-radius: 0;
-  background: #f0e9dc;
-  color: #675a4e;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: #f4f0e6;
+  color: #4f6158;
   font-size: 13px;
 }
 
 .status-row strong {
   text-align: right;
+  color: #163329;
 }
 
 .tone-ready {
-  color: #8a5d22;
+  color: #1e6b43;
 }
 
 .tone-busy {
-  color: #c47c4a;
+  color: #b46a2c;
 }
 
 .tone-waiting {
-  color: #675a4e;
+  color: #5d6c64;
 }
 
 .guidance-card ul {
   margin: 16px 0 0;
-  padding-left: 18px;
-  color: #675a4e;
+  padding-left: 16px;
+  color: #5d6c64;
 }
 
 .guidance-card li {
   margin-bottom: 8px;
-  line-height: 1.65;
+  line-height: 1.6;
+}
+
+.guidance-card li:last-child {
+  margin-bottom: 0;
 }
 
 .dialog-intro {
-  margin-bottom: 14px;
-  padding: 14px 16px;
-  border: 1px solid #d4c8b8;
-  border-radius: 0;
-  background: #fffaf2;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #f4f0e6;
 }
 
 .dialog-intro p {
-  margin: 6px 0 0;
-  color: #675a4e;
+  margin: 8px 0 0;
+  color: #5d6c64;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -1371,12 +1386,12 @@ watch(handoffQuery, (query) => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 :deep(.knowledge-table .el-table__header th) {
-  background: #f0e9dc;
-  color: #241d16;
+  background: #f4f0e6;
+  color: #163329;
   font-weight: 700;
 }
 
@@ -1385,76 +1400,76 @@ watch(handoffQuery, (query) => {
 }
 
 :deep(.knowledge-table .el-table__row:hover td) {
-  background: #fcfaf5 !important;
+  background: #faf6ec !important;
 }
 
 :deep(.knowledge-table .el-table--striped .el-table__body tr.el-table__row--striped td) {
-  background: #f5f0e8;
+  background: #f6f2e8;
 }
 
 :deep(.knowledge-dialog .el-dialog__header) {
-  padding-bottom: 8px;
-  border-bottom: 1px solid #d4c8b8;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ddd5c3;
 }
 
 :deep(.knowledge-dialog .el-dialog__title) {
-  color: #241d16;
-  font-family: inherit;
+  color: #163329;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", serif;
   font-size: 20px;
 }
 
 :deep(.knowledge-hero .el-button) {
-  --el-button-bg-color: rgba(255, 247, 235, 0.08);
-  --el-button-border-color: rgba(255, 247, 235, 0.15);
-  --el-button-text-color: #fff7eb;
-  --el-button-hover-bg-color: rgba(255, 247, 235, 0.15);
-  --el-button-hover-border-color: rgba(255, 247, 235, 0.25);
-  --el-button-hover-text-color: #fff7eb;
+  --el-button-bg-color: rgba(248, 244, 234, 0.08);
+  --el-button-border-color: rgba(248, 244, 234, 0.2);
+  --el-button-text-color: #f8f4ea;
+  --el-button-hover-bg-color: rgba(248, 244, 234, 0.16);
+  --el-button-hover-border-color: rgba(248, 244, 234, 0.3);
+  --el-button-hover-text-color: #f8f4ea;
 }
 
 :deep(.knowledge-table-card .el-pagination.is-background .el-pager li:not(.is-disabled).is-active) {
-  --el-pagination-bg-color: #241d16;
-  --el-pagination-text-color: #fff7eb;
+  --el-pagination-bg-color: #163329;
+  --el-pagination-text-color: #f8f4ea;
 }
 
 :deep(.table-actions .el-button--primary) {
-  --el-button-bg-color: #241d16;
-  --el-button-border-color: #241d16;
-  --el-button-text-color: #fff7eb;
-  --el-button-hover-bg-color: #3a3028;
-  --el-button-hover-border-color: #3a3028;
-  --el-button-hover-text-color: #fff7eb;
+  --el-button-bg-color: #163329;
+  --el-button-border-color: #163329;
+  --el-button-text-color: #f8f4ea;
+  --el-button-hover-bg-color: #214739;
+  --el-button-hover-border-color: #214739;
+  --el-button-hover-text-color: #f8f4ea;
 }
 
 :deep(.table-actions .el-button--danger) {
-  --el-button-text-color: #c93c3c;
+  --el-button-text-color: #b43c32;
 }
 
 :deep(.knowledge-hero .el-button--primary) {
-  --el-button-bg-color: #8a5d22;
-  --el-button-border-color: #8a5d22;
-  --el-button-text-color: #fff7eb;
-  --el-button-hover-bg-color: #a06c28;
-  --el-button-hover-border-color: #a06c28;
-  --el-button-hover-text-color: #fff7eb;
+  --el-button-bg-color: #b58d4d;
+  --el-button-border-color: #b58d4d;
+  --el-button-text-color: #132a22;
+  --el-button-hover-bg-color: #c89f5d;
+  --el-button-hover-border-color: #c89f5d;
+  --el-button-hover-text-color: #132a22;
 }
 
 :deep(.side-card .el-tag--success) {
-  --el-tag-bg-color: rgba(138, 93, 34, 0.08);
-  --el-tag-border-color: rgba(138, 93, 34, 0.18);
-  --el-tag-text-color: #8a5d22;
+  --el-tag-bg-color: rgba(22, 51, 41, 0.08);
+  --el-tag-border-color: rgba(22, 51, 41, 0.18);
+  --el-tag-text-color: #163329;
 }
 
 :deep(.action-item .el-button) {
-  --el-button-bg-color: #fffaf2;
-  --el-button-border-color: #d4c8b8;
-  --el-button-text-color: #241d16;
-  --el-button-hover-bg-color: #f0e9dc;
-  --el-button-hover-border-color: #b8a890;
-  --el-button-hover-text-color: #241d16;
-  --el-button-active-bg-color: #e8dfd2;
-  --el-button-active-border-color: #b8a890;
-  --el-button-active-text-color: #241d16;
+  --el-button-bg-color: #fcfaf4;
+  --el-button-border-color: #d4cab6;
+  --el-button-text-color: #163329;
+  --el-button-hover-bg-color: #f4f0e6;
+  --el-button-hover-border-color: #b58d4d;
+  --el-button-hover-text-color: #163329;
+  --el-button-active-bg-color: #ece6d8;
+  --el-button-active-border-color: #b58d4d;
+  --el-button-active-text-color: #163329;
   box-shadow: none;
   outline: none;
 }
@@ -1464,38 +1479,38 @@ watch(handoffQuery, (query) => {
 }
 
 :deep(.action-item .el-button.is-loading .el-icon) {
-  color: #675a4e;
+  color: #5d6c64;
 }
 
 :deep(.action-item .el-button:focus-visible) {
-  outline: 2px solid #8a5d22;
-  outline-offset: 1px;
+  outline: 2px solid #163329;
+  outline-offset: 2px;
 }
 
 :deep(.action-item .el-button--primary) {
-  --el-button-bg-color: #241d16;
-  --el-button-border-color: #241d16;
-  --el-button-text-color: #fff7eb;
-  --el-button-hover-bg-color: #3a3028;
-  --el-button-hover-border-color: #3a3028;
-  --el-button-hover-text-color: #fff7eb;
-  --el-button-active-bg-color: #1a1510;
-  --el-button-active-border-color: #1a1510;
-  --el-button-active-text-color: #fff7eb;
+  --el-button-bg-color: #163329;
+  --el-button-border-color: #163329;
+  --el-button-text-color: #f8f4ea;
+  --el-button-hover-bg-color: #214739;
+  --el-button-hover-border-color: #214739;
+  --el-button-hover-text-color: #f8f4ea;
+  --el-button-active-bg-color: #10241d;
+  --el-button-active-border-color: #10241d;
+  --el-button-active-text-color: #f8f4ea;
   box-shadow: none;
   outline: none;
 }
 
 :deep(.action-item .el-button--primary.is-plain) {
-  --el-button-bg-color: rgba(36, 29, 22, 0.06);
-  --el-button-border-color: #241d16;
-  --el-button-text-color: #241d16;
-  --el-button-hover-bg-color: #241d16;
-  --el-button-hover-border-color: #241d16;
-  --el-button-hover-text-color: #fff7eb;
-  --el-button-active-bg-color: #1a1510;
-  --el-button-active-border-color: #1a1510;
-  --el-button-active-text-color: #fff7eb;
+  --el-button-bg-color: rgba(22, 51, 41, 0.06);
+  --el-button-border-color: #163329;
+  --el-button-text-color: #163329;
+  --el-button-hover-bg-color: #163329;
+  --el-button-hover-border-color: #163329;
+  --el-button-hover-text-color: #f8f4ea;
+  --el-button-active-bg-color: #10241d;
+  --el-button-active-border-color: #10241d;
+  --el-button-active-text-color: #f8f4ea;
   box-shadow: none;
   outline: none;
 }

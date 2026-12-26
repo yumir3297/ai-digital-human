@@ -96,58 +96,58 @@
       </button>
     </nav>
 
-    <!-- Museum Exhibition Placard Card (Matte Xuanzhi Paper + Fine 1px Sumi Ink Rules) -->
-    <transition name="card-fade">
-      <aside
-        v-if="activeEntry && mode !== 'entering'"
-        class="focus-brief"
-        aria-live="polite"
-      >
-        <div class="placard-meta">
-          <div class="placard-meta-left">
-            <span class="placard-index">{{ activeIndexLabel }}</span>
-            <span class="placard-category">{{ activeEntry.title }}</span>
-            <span class="placard-dot" aria-hidden="true">·</span>
-            <span class="placard-sub">{{ activeEntry.landmarkSub }}</span>
+    <!-- Architectural Floorplan Index Dock (Unified 24px/32px Rail + Exact 16px Gap to Focus Brief) -->
+    <footer class="portal-dock-wrap" :class="{ 'has-focus-brief': Boolean(activeEntry && mode !== 'entering') }">
+      <!-- Museum Exhibition Placard Card (Matte Xuanzhi Paper + Carved Corners, Exact 16px above Dock) -->
+      <transition name="card-fade">
+        <aside
+          v-if="activeEntry && mode !== 'entering'"
+          class="focus-brief"
+          aria-live="polite"
+        >
+          <div class="placard-meta">
+            <div class="placard-meta-left">
+              <span class="placard-index">{{ activeIndexLabel }}</span>
+              <span class="placard-category">{{ activeEntry.title }}</span>
+              <span class="placard-dot" aria-hidden="true">·</span>
+              <span class="placard-sub">{{ activeEntry.landmarkSub }}</span>
+            </div>
+            <button
+              type="button"
+              class="placard-close"
+              aria-label="关闭地标简介"
+              @click="$emit('focus', '')"
+            >
+              <GuideIcon name="close" class="close-icon" />
+            </button>
           </div>
+
+          <div class="placard-body">
+            <h2 class="placard-title">{{ activeEntry.landmarkName }}</h2>
+            <p class="placard-desc">{{ activeEntry.description }}</p>
+          </div>
+
           <button
             type="button"
-            class="placard-close"
-            aria-label="关闭地标简介"
-            @click="$emit('focus', '')"
+            class="placard-action"
+            @click="$emit('enter', activeEntry.id)"
           >
-            <GuideIcon name="close" class="close-icon" />
+            <span>{{ activeEntry.actionLabel }}</span>
+            <span class="placard-arrow" aria-hidden="true">⟶</span>
           </button>
-        </div>
+        </aside>
+      </transition>
 
-        <div class="placard-body">
-          <h2 class="placard-title">{{ activeEntry.landmarkName }}</h2>
-          <p class="placard-desc">{{ activeEntry.description }}</p>
-        </div>
-
-        <button
-          type="button"
-          class="placard-action"
-          @click="$emit('enter', activeEntry.id)"
-        >
-          <span>{{ activeEntry.actionLabel }}</span>
-          <span class="placard-arrow" aria-hidden="true">⟶</span>
-        </button>
-      </aside>
-    </transition>
-
-    <!-- Architectural Floorplan Index Dock (Matte Paper + Deep Sumi-Pine Focal Block) -->
-    <footer class="portal-dock-wrap" :class="{ 'has-focus-brief': Boolean(activeEntry) }">
-      <p class="scene-cue" aria-hidden="true">
-        <span class="cue-desktop">拖拽环视山水 · 点击地标或下方导览索引进入 · 艺术示意非测绘地图</span>
+      <p v-if="!(activeEntry && mode !== 'entering')" class="scene-cue" aria-hidden="true">
+        <span class="cue-desktop">拖拽环视山水 · 点选地标或下方导览索引开启体验</span>
         <span class="cue-mobile">滑动环视山水 · 点选地标开启导览</span>
       </p>
 
       <div class="portal-dock" role="navigation" aria-label="核心功能入口">
-        <!-- Secondary Editorial Index Columns (Zero nested boxes, clean hairline grid) -->
+        <!-- Secondary Editorial Index Columns (Unified icon-first hairline grid) -->
         <div class="dock-tools">
           <button
-            v-for="(tool, idx) in toolEntries"
+            v-for="tool in toolEntries"
             :key="tool.id"
             type="button"
             class="dock-tool-btn"
@@ -157,7 +157,6 @@
             @focus="$emit('focus', tool.id)"
             @click="$emit('dock-tool-click', tool.id)"
           >
-            <span class="tool-index" aria-hidden="true">0{{ idx + 1 }}</span>
             <GuideIcon :name="tool.icon" class="dock-icon" />
             <span class="dock-tool-copy">
               <strong>{{ tool.title }}</strong>
@@ -247,20 +246,51 @@ const renderedPins = computed(() => {
 </script>
 
 <style scoped>
+@font-face {
+  font-family: "Folio XiaoWei";
+  src: url("../../assets/fonts/ZCOOLXiaoWei-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 .portal-overlay {
-  --font-serif: "Guide Name Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  /* 4px 基准间距体系：外页边 24/32px > 组/卡间 16px > 组内标题与说明 8px > 图文 4px */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-page: var(--sp-8);
+
+  --font-serif: "Folio XiaoWei", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
-  --paper: #f7f4ec;
-  --paper-soft: rgba(247, 244, 236, 0.94);
+  --paper: #f6f3eb;
+  --paper-card: #fcfaf4;
   --paper-hover: #efeae0;
-  --ink: #18231e;
-  --ink-secondary: #4e5d55;
-  --ink-muted: #76847d;
-  --pine: #1b362d;
-  --pine-hover: #142a22;
-  --vermilion: #9f392c;
-  --rule: rgba(24, 35, 30, 0.13);
-  --rule-strong: rgba(24, 35, 30, 0.24);
+  --ink: #1a2a23;
+  --ink-secondary: #4e5f56;
+  --ink-muted: #74847b;
+  --pine: #163329;
+  --pine-hover: #1e4437;
+  --gold: #cfa562;
+  --gold-dim: rgba(207, 165, 98, 0.44);
+  --ivory: #fffdf6;
+  --ivory-soft: rgba(246, 241, 228, 0.78);
+  --vermilion: #a64032;
+  --rule: rgba(26, 42, 35, 0.14);
+  --rule-gold: rgba(207, 165, 98, 0.28);
+  --cn-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --svg-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22' fill='none'%3E%3Cpath d='M1 21V1h20M5 17V5h12M5 11h6V5' stroke='%23cfa562' stroke-width='1.1' stroke-opacity='0.82'/%3E%3Ccircle cx='8' cy='8' r='1.1' fill='%23cfa562' fill-opacity='0.75'/%3E%3C/svg%3E");
+  --svg-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22' fill='none'%3E%3Cpath d='M21 21V1H1M17 17V5H5M17 11h-6V5' stroke='%23cfa562' stroke-width='1.1' stroke-opacity='0.82'/%3E%3Ccircle cx='14' cy='8' r='1.1' fill='%23cfa562' fill-opacity='0.75'/%3E%3C/svg%3E");
+  --svg-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22' fill='none'%3E%3Cpath d='M1 1v20h20M5 5v12h12M5 11h6v6' stroke='%23cfa562' stroke-width='1.1' stroke-opacity='0.82'/%3E%3Ccircle cx='8' cy='14' r='1.1' fill='%23cfa562' fill-opacity='0.75'/%3E%3C/svg%3E");
+  --svg-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22' fill='none'%3E%3Cpath d='M21 1v20H1M17 5v12H5M17 11h-6v6' stroke='%23cfa562' stroke-width='1.1' stroke-opacity='0.82'/%3E%3Ccircle cx='14' cy='14' r='1.1' fill='%23cfa562' fill-opacity='0.75'/%3E%3C/svg%3E");
+  --svg-lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44' fill='none'%3E%3Cpath d='M22 2L42 22L22 42L2 22Z M22 10L34 22L22 34L10 22Z' stroke='%23cfa562' stroke-width='0.65' stroke-opacity='0.14'/%3E%3C/svg%3E");
+  --svg-paper-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none'%3E%3Cpath d='M1 17V1h16M4.5 13.5V4.5h9M4.5 9H9V4.5' stroke='%23224b3d' stroke-width='1' stroke-opacity='0.48'/%3E%3C/svg%3E");
+  --svg-paper-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18' fill='none'%3E%3Cpath d='M17 1v16H1M13.5 4.5v9h-9M13.5 9H9v4.5' stroke='%23224b3d' stroke-width='1' stroke-opacity='0.48'/%3E%3C/svg%3E");
+
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -273,116 +303,150 @@ const renderedPins = computed(() => {
   transition: opacity 400ms ease;
 }
 
+/* 顶沿单层自然天光暗角（无硬框边缘，与 /tourist 上半区一脉相承） */
+.portal-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 160px;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 15, 11, 0.52) 0%,
+    rgba(6, 15, 11, 0.18) 56%,
+    transparent 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
 .portal-overlay.is-entering {
   opacity: 0;
 }
 
-/* ==================== Top Editorial Bar ==================== */
+/* ==================== Top Editorial Bar（32px 桌面 / 24px 手机页边线） ==================== */
 .portal-topbar {
   position: relative;
   z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: max(22px, env(safe-area-inset-top)) clamp(20px, 3vw, 40px) 0;
+  gap: var(--sp-4);
+  padding: max(var(--sp-6), env(safe-area-inset-top)) var(--sp-page) 0;
 }
 
-/* Pure Architectural Print-Editorial Title */
 .hero-masthead {
   position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
+  padding-left: var(--sp-3);
+  border-left: 2px solid rgba(232, 198, 134, 0.88);
   pointer-events: auto;
 }
 
 .hero-masthead::before {
   content: "";
   position: absolute;
-  inset: -40px -120px -56px -52px;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse 70% 66% at 24% 42%,
-    rgba(16, 28, 23, 0.54) 0%,
-    rgba(16, 28, 23, 0.2) 48%,
-    transparent 74%
-  );
+  top: -3px;
+  left: -4px;
+  width: 6px;
+  height: 6px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px rgba(207, 165, 98, 0.65);
   pointer-events: none;
 }
 
 .masthead-title {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(24px, 2.5vw, 36px);
-  font-weight: 600;
+  font-size: clamp(22px, 2.3vw, 32px);
+  font-weight: 400;
+  font-synthesis: none;
   line-height: 1.15;
-  letter-spacing: 0.11em;
-  color: #fbf9f3;
-  text-shadow: 0 2px 14px rgba(10, 20, 15, 0.62), 0 1px 2px rgba(10, 20, 15, 0.78);
+  letter-spacing: 0.12em;
+  color: var(--ivory);
+  white-space: nowrap;
+  text-shadow: 0 2px 14px rgba(6, 15, 11, 0.72), 0 0 24px rgba(6, 15, 11, 0.34);
 }
 
-/* Crisp Matte Paper Segmented Utility Toolbar */
+/* 光学液态晶透顶控条（与 /tourist 同源液态晶透玻璃，零厚重白条） */
 .portal-header-actions {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  height: 42px;
-  background: var(--paper-soft);
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  box-shadow: 0 8px 24px rgba(14, 24, 20, 0.12);
-  color: var(--ink);
+  height: 40px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(255, 252, 245, 0.12) 100%
+  );
+  backdrop-filter: blur(20px) saturate(200%) brightness(0.76) contrast(1.06);
+  -webkit-backdrop-filter: blur(20px) saturate(200%) brightness(0.76) contrast(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 4px;
+  box-shadow:
+    0 8px 24px rgba(4, 12, 9, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.56);
+  color: var(--ivory);
   overflow: hidden;
   flex-shrink: 0;
 }
 
+/* 图标与文字严格 4px（--sp-1），按钮内边距严格 12px（--sp-3） */
 .util-btn {
   appearance: none;
   border: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--ivory);
   height: 100%;
-  padding: 0 15px;
+  padding: 0 var(--sp-3);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sp-1);
+  font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
   cursor: pointer;
   white-space: nowrap;
-  transition: background 150ms ease, color 150ms ease;
+  transition: background 160ms var(--cn-ease), color 160ms var(--cn-ease);
 }
 
 .util-btn:hover {
-  background: var(--paper-hover);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.music-toggle svg {
+  color: #ffe3a8;
 }
 
 .music-toggle.is-active {
-  color: var(--pine);
+  color: #ffebc0;
 }
 
 .util-divider {
   width: 1px;
-  height: 18px;
-  background: var(--rule);
+  height: 16px;
+  background: rgba(255, 255, 255, 0.24);
   flex: 0 0 auto;
 }
 
 .header-weather {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 13px;
-  font-size: 13px;
-  color: var(--ink-secondary);
+  gap: var(--sp-1);
+  padding: 0 var(--sp-3);
+  font-size: 12.5px;
+  color: rgba(255, 253, 246, 0.92);
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
   white-space: nowrap;
 }
 
 .weather-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   flex: 0 0 auto;
 }
@@ -419,68 +483,71 @@ const renderedPins = computed(() => {
 }
 
 .spatial-pin.is-dimmed {
-  opacity: 0.42;
+  opacity: 0.84;
 }
 
 .pin-card {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 15px;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   border-radius: 4px;
-  background: rgba(247, 244, 236, 0.95);
-  border: 1px solid rgba(24, 35, 30, 0.16);
-  color: var(--ink);
-  box-shadow: 0 8px 22px rgba(14, 24, 20, 0.16);
+  background: rgba(16, 38, 30, 0.82);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(207, 165, 98, 0.42);
+  color: var(--ivory);
+  box-shadow: 0 8px 20px rgba(6, 15, 11, 0.28);
   white-space: nowrap;
-  transition: transform 180ms ease, background 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: transform 180ms var(--cn-ease), background 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 
 .spatial-pin.is-primary .pin-card {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: var(--paper);
-  padding: 9px 18px;
+  background: linear-gradient(160deg, rgba(22, 51, 41, 0.94), rgba(14, 34, 27, 0.97));
+  border-color: rgba(207, 165, 98, 0.65);
+  color: var(--ivory);
+  padding: var(--sp-2) var(--sp-4);
 }
 
 .pin-seal-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #d56552;
+  background: #e06a56;
   flex: 0 0 auto;
 }
 
 .pin-landmark {
-  font-family: var(--font-serif);
-  font-size: 15px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.04em;
 }
 
 .spatial-pin.is-primary .pin-landmark {
-  font-size: 16px;
+  font-size: 14.5px;
 }
 
 .pin-sep {
-  opacity: 0.34;
+  opacity: 0.45;
+  color: var(--gold);
   font-size: 12px;
 }
 
 .pin-module {
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  color: var(--ink-secondary);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: rgba(255, 235, 192, 0.88);
 }
 
 .spatial-pin.is-primary .pin-module {
-  color: rgba(247, 244, 236, 0.82);
+  color: #ffebc0;
 }
 
 .pin-stem {
   width: 1px;
   height: 24px;
-  background: rgba(247, 244, 236, 0.88);
+  background: rgba(255, 253, 246, 0.88);
   box-shadow: 0 0 2px rgba(16, 28, 23, 0.45);
   transition: height 180ms ease;
 }
@@ -490,43 +557,47 @@ const renderedPins = computed(() => {
 }
 
 .pin-anchor {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--paper-card);
   border: 1.5px solid var(--pine);
   box-shadow: 0 1px 4px rgba(14, 24, 20, 0.35);
 }
 
 .spatial-pin:hover .pin-card,
 .spatial-pin.is-focused .pin-card {
-  transform: translateY(-3px);
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  transform: translateY(-4px);
+  background: var(--pine);
+  border-color: var(--gold);
+  color: var(--ivory);
 }
 
 .spatial-pin:hover .pin-module,
 .spatial-pin.is-focused .pin-module {
-  color: rgba(247, 244, 236, 0.78);
+  color: #ffebc0;
 }
 
 .spatial-pin:hover .pin-stem,
 .spatial-pin.is-focused .pin-stem {
-  height: 29px;
+  height: 28px;
 }
 
-/* ==================== Museum Exhibition Placard Card ==================== */
+/* ==================== Museum Exhibition Placard Card（与底栏共享 32px/24px 页边线，严格 16px 垂直间距） ==================== */
 .focus-brief {
-  position: absolute;
-  left: clamp(20px, 3vw, 40px);
-  bottom: 144px;
+  position: relative;
   z-index: 28;
-  width: min(428px, calc(100vw - 40px));
-  border-radius: 6px;
-  background: var(--paper-soft);
-  border: 1px solid var(--rule);
-  box-shadow: 0 20px 48px rgba(14, 24, 20, 0.2);
+  align-self: flex-start;
+  width: min(448px, 100%);
+  border-radius: 4px;
+  background:
+    var(--svg-paper-tl) top 4px left 4px / 14px 14px no-repeat,
+    var(--svg-paper-br) bottom 4px right 4px / 14px 14px no-repeat,
+    rgba(252, 250, 244, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(181, 141, 77, 0.48);
+  box-shadow: 0 20px 48px rgba(10, 20, 16, 0.24);
   pointer-events: auto;
   overflow: hidden;
 }
@@ -535,16 +606,16 @@ const renderedPins = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 18px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   border-bottom: 1px solid var(--rule);
 }
 
 .placard-meta-left {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
+  gap: var(--sp-2);
+  font-size: 12px;
   letter-spacing: 0.08em;
   color: var(--ink-muted);
   min-width: 0;
@@ -562,7 +633,7 @@ const renderedPins = computed(() => {
 }
 
 .placard-category {
-  color: var(--ink);
+  color: var(--pine);
   font-weight: 600;
 }
 
@@ -592,29 +663,34 @@ const renderedPins = computed(() => {
 }
 
 .close-icon {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 .placard-body {
-  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
 }
 
 .placard-title {
-  margin: 0 0 9px;
+  margin: 0;
   font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 400;
+  font-synthesis: none;
   letter-spacing: 0.08em;
-  color: var(--ink);
+  color: var(--pine);
   line-height: 1.25;
 }
 
 .placard-desc {
   margin: 0;
-  font-size: 14.5px;
-  line-height: 1.72;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--ink-secondary);
+  text-wrap: pretty;
 }
 
 .placard-action {
@@ -623,21 +699,23 @@ const renderedPins = computed(() => {
   border-top: 1px solid var(--rule);
   background: transparent;
   width: 100%;
-  padding: 14px 20px;
+  padding: var(--sp-3) var(--sp-4);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14.5px;
+  gap: var(--sp-2);
+  font-family: var(--font-sans);
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--pine);
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition: background 160ms var(--cn-ease), color 160ms var(--cn-ease);
 }
 
 .placard-action:hover {
   background: var(--pine);
-  color: var(--paper);
+  color: var(--ivory);
 }
 
 .placard-arrow {
@@ -646,7 +724,7 @@ const renderedPins = computed(() => {
 }
 
 .placard-action:hover .placard-arrow {
-  transform: translateX(3px);
+  transform: translateX(4px);
 }
 
 .card-fade-enter-active,
@@ -657,36 +735,48 @@ const renderedPins = computed(() => {
 .card-fade-enter-from,
 .card-fade-leave-to {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(8px);
 }
 
-/* ==================== Architectural Matte-Paper Bottom Index Bar ==================== */
+/* ==================== 一体化苏式熏翠雕花屏风底栏（与 /tourist 同源材质与 24/16/8/4 体系，桌面严格对齐 32px 轨） ==================== */
 .portal-dock-wrap {
   position: relative;
   isolation: isolate;
   z-index: 30;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 12px clamp(16px, 2.2vw, 32px) max(22px, env(safe-area-inset-bottom));
+  align-items: stretch;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 0 var(--sp-page) max(var(--sp-6), env(safe-area-inset-bottom));
+  box-sizing: border-box;
 }
 
 .portal-dock-wrap::before {
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -28px 0 0;
-  background: linear-gradient(to bottom, transparent 0%, rgba(12, 22, 18, 0.34) 68%, rgba(12, 22, 18, 0.52) 100%);
+  inset: auto 0 0;
+  height: 136px;
+  background: linear-gradient(to bottom, transparent 0%, rgba(6, 15, 11, 0.40) 100%);
   pointer-events: none;
 }
 
 .scene-cue {
+  align-self: center;
   margin: 0;
-  font-size: 12.5px;
-  letter-spacing: 0.1em;
-  color: rgba(247, 244, 236, 0.9);
-  text-shadow: 0 1px 6px rgba(10, 18, 14, 0.72);
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: 4px;
+  background: rgba(12, 28, 22, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  color: rgba(255, 253, 246, 0.94);
+  text-shadow: 0 1px 4px rgba(6, 15, 11, 0.72);
   transition: opacity 160ms ease;
 }
 
@@ -699,39 +789,57 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: row-reverse;
   align-items: stretch;
-  background: var(--paper-soft);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  box-shadow: 0 20px 48px rgba(12, 22, 18, 0.24);
+  background:
+    var(--svg-corner-tl) top 4px left 4px / 16px 16px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 16px 16px no-repeat,
+    var(--svg-corner-bl) bottom 4px left 4px / 14px 14px no-repeat,
+    var(--svg-corner-br) bottom 4px right 4px / 14px 14px no-repeat,
+    var(--svg-lattice) center / 48px 48px repeat,
+    linear-gradient(170deg, rgba(14, 34, 27, 0.58) 0%, rgba(9, 23, 18, 0.76) 100%);
+  backdrop-filter: blur(26px) saturate(185%) contrast(1.05);
+  -webkit-backdrop-filter: blur(26px) saturate(185%) contrast(1.05);
+  border: 1px solid rgba(224, 186, 122, 0.48);
+  border-radius: 4px;
+  box-shadow:
+    0 18px 44px rgba(4, 11, 8, 0.38),
+    inset 0 1px 0 rgba(255, 252, 244, 0.32);
   overflow: hidden;
-  width: min(1240px, calc(100vw - 40px));
+  width: 100%;
 }
 
-/* Primary Matte Deep Pine Focal Action */
+/* 嵌玉式主入口按钮（与 /tourist「语音提问」统一暖玉金材质） */
 .dock-primary {
   appearance: none;
-  border: 0;
-  background: var(--pine);
-  color: var(--paper);
-  padding: 16px 26px;
+  border: 1px solid rgba(235, 204, 145, 0.72);
+  border-radius: 2px;
+  margin: var(--sp-2);
+  background:
+    var(--svg-corner-tl) top 4px left 4px / 12px 12px no-repeat,
+    var(--svg-corner-tr) top 4px right 4px / 12px 12px no-repeat,
+    var(--svg-corner-bl) bottom 4px left 4px / 12px 12px no-repeat,
+    var(--svg-corner-br) bottom 4px right 4px / 12px 12px no-repeat,
+    linear-gradient(180deg, #eee6d3 0%, #d9ccb2 100%);
+  color: #152b23;
+  padding: var(--sp-3) var(--sp-6);
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--sp-3);
   cursor: pointer;
   flex: 0 0 auto;
-  min-width: 268px;
-  transition: background 160ms ease;
+  min-width: 264px;
+  box-shadow: 0 4px 16px rgba(4, 12, 9, 0.30), inset 0 1px 0 rgba(255, 253, 246, 0.78);
+  transition: filter 160ms var(--cn-ease), transform 160ms var(--cn-ease);
 }
 
 .dock-primary:hover,
 .dock-primary.is-focused {
-  background: var(--pine-hover);
+  filter: brightness(1.04);
 }
 
 .primary-icon {
   width: 24px;
   height: 24px;
-  color: rgba(247, 244, 236, 0.88);
+  color: #1c4335;
   flex: 0 0 auto;
 }
 
@@ -739,37 +847,38 @@ const renderedPins = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  line-height: 1.24;
+  gap: var(--sp-1);
+  line-height: 1.2;
 }
 
 .dock-primary-text strong {
   font-family: var(--font-serif);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 400;
+  font-synthesis: none;
   letter-spacing: 0.08em;
-  color: var(--paper);
+  color: #152b23;
 }
 
 .dock-primary-text small {
-  font-size: 12.5px;
-  color: rgba(247, 244, 236, 0.72);
+  font-size: 12px;
+  color: #465b51;
   letter-spacing: 0.04em;
 }
 
 .dock-go-arrow {
-  font-size: 17px;
-  color: rgba(247, 244, 236, 0.86);
+  font-size: 16px;
+  color: #1c4335;
   margin-left: auto;
-  padding-left: 8px;
+  padding-left: var(--sp-2);
   transition: transform 180ms ease;
 }
 
 .dock-primary:hover .dock-go-arrow {
-  transform: translateX(3px);
+  transform: translateX(4px);
 }
 
-/* Clean Hairline Architectural Module Strip */
+/* 共享 1px 金线窗棂隔断的五格功能索引 */
 .dock-tools {
   flex: 1;
   min-width: 0;
@@ -782,14 +891,14 @@ const renderedPins = computed(() => {
   position: relative;
   appearance: none;
   border: 0;
-  border-left: 1px solid var(--rule);
+  border-left: 1px solid var(--rule-gold);
   background: transparent;
-  color: var(--ink);
-  padding: 15px 18px;
+  color: var(--ivory);
+  padding: var(--sp-4);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 11px;
+  gap: var(--sp-2);
   cursor: pointer;
   white-space: nowrap;
   transition: background 150ms ease, color 150ms ease;
@@ -801,20 +910,16 @@ const renderedPins = computed(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 2.5px;
-  background: var(--pine);
+  height: 2px;
+  background: var(--gold);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 200ms ease;
-}
-
-.dock-tool-btn.is-offline::after {
-  background: var(--vermilion);
+  transition: transform 200ms var(--cn-ease);
 }
 
 .dock-tool-btn:hover,
 .dock-tool-btn.is-focused {
-  background: var(--paper-hover);
+  background: rgba(207, 165, 98, 0.14);
 }
 
 .dock-tool-btn:hover::after,
@@ -822,63 +927,53 @@ const renderedPins = computed(() => {
   transform: scaleX(1);
 }
 
-.tool-index {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: var(--ink-muted);
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.dock-tool-btn.is-focused .tool-index {
-  color: var(--vermilion);
-}
-
 .dock-icon {
-  width: 21px;
-  height: 21px;
-  color: var(--pine);
+  width: 20px;
+  height: 20px;
+  color: var(--gold);
   flex: 0 0 auto;
 }
 
-.dock-tool-btn.is-offline .dock-icon {
-  color: var(--vermilion);
+.dock-tool-btn:hover .dock-icon,
+.dock-tool-btn.is-focused .dock-icon {
+  color: #ffebc0;
 }
 
 .dock-tool-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  line-height: 1.24;
+  gap: var(--sp-1);
+  line-height: 1.2;
 }
 
 .dock-tool-copy strong {
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--ink);
+  color: var(--ivory);
 }
 
 .dock-tool-copy small {
-  font-size: 12.5px;
-  color: var(--ink-muted);
+  font-size: 11.5px;
+  color: var(--ivory-soft);
 }
 
 /* ==================== Tablet & Compact Desktop ==================== */
 @media (max-width: 1180px) {
-  .portal-dock {
-    width: calc(100vw - 32px);
+  .portal-overlay {
+    --sp-page: var(--sp-6);
   }
 
   .dock-primary {
     min-width: 224px;
-    padding: 14px 18px;
+    padding: var(--sp-3) var(--sp-4);
   }
 
   .dock-tool-btn {
-    padding: 13px 10px;
-    gap: 8px;
+    padding: var(--sp-3) var(--sp-2);
+    gap: var(--sp-1);
   }
 
   .tool-index {
@@ -892,15 +987,20 @@ const renderedPins = computed(() => {
   }
 }
 
-/* ==================== Mobile Portrait Layout (390x844 / 430x932) ==================== */
+/* ==================== Mobile Portrait Layout（严格对齐 24px 页边线，与 /tourist 统一） ==================== */
 @media (max-width: 767px) {
+  .portal-overlay {
+    --sp-page: var(--sp-6);
+  }
+
   .portal-topbar {
-    padding: max(14px, env(safe-area-inset-top)) 12px 0;
-    gap: 8px;
+    padding: max(var(--sp-4), env(safe-area-inset-top)) var(--sp-page) 0;
+    gap: var(--sp-2);
   }
 
   .hero-masthead {
-    max-width: calc(100vw - 122px);
+    max-width: calc(100vw - 172px);
+    padding-left: var(--sp-2);
   }
 
   .header-weather,
@@ -911,27 +1011,29 @@ const renderedPins = computed(() => {
   }
 
   .masthead-title {
-    font-size: 19px;
-    letter-spacing: 0.06em;
+    font-size: clamp(14.5px, 4vw, 17px);
+    letter-spacing: 0.04em;
+    line-height: 1.25;
+    white-space: nowrap;
   }
 
   .portal-header-actions {
-    height: 36px;
+    height: 40px;
   }
 
   .util-btn {
-    padding: 0 10px;
-    font-size: 12px;
+    padding: 0 var(--sp-3);
+    font-size: 12.5px;
   }
 
-  /* Readable spatial pins on narrow viewports */
+  /* 空间地标签：严格 4px 间距与 4px/8px 内距 */
   .pin-card {
-    padding: 5px 10px;
-    gap: 5px;
+    padding: var(--sp-1) var(--sp-2);
+    gap: var(--sp-1);
   }
 
   .spatial-pin.is-primary .pin-card {
-    padding: 6px 12px;
+    padding: var(--sp-2) var(--sp-3);
   }
 
   .pin-landmark {
@@ -939,7 +1041,7 @@ const renderedPins = computed(() => {
   }
 
   .spatial-pin.is-primary .pin-landmark {
-    font-size: 13.5px;
+    font-size: 14px;
   }
 
   .pin-sep,
@@ -963,38 +1065,31 @@ const renderedPins = computed(() => {
     height: 20px;
   }
 
-  /* Spacious Xuanzhi museum placard above bottom dock */
+  /* 展签卡片：处于底栏容器内正常流，严格对齐 24px 页边线、距底栏精确 16px */
   .focus-brief {
-    left: 12px;
-    right: 12px;
-    width: auto;
-    bottom: 162px;
+    width: 100%;
   }
 
   .placard-meta {
-    padding: 9px 14px;
-  }
-
-  .placard-meta-left {
-    font-size: 11.5px;
+    padding: var(--sp-3) var(--sp-4);
   }
 
   .placard-body {
-    padding: 13px 14px 14px;
+    padding: var(--sp-3) var(--sp-4);
+    gap: var(--sp-2);
   }
 
   .placard-title {
-    font-size: 19px;
-    margin-bottom: 5px;
+    font-size: 20px;
   }
 
   .placard-desc {
-    font-size: 13.5px;
-    line-height: 1.62;
+    font-size: 13px;
+    line-height: 1.5;
   }
 
   .placard-action {
-    padding: 12px 14px;
+    padding: var(--sp-3) var(--sp-4);
     font-size: 13.5px;
   }
 
@@ -1003,20 +1098,15 @@ const renderedPins = computed(() => {
   }
 
   .portal-dock-wrap {
-    padding: 6px 12px max(12px, env(safe-area-inset-bottom));
-    gap: 6px;
-  }
-
-  .portal-dock-wrap.has-focus-brief .scene-cue {
-    opacity: 0;
-    pointer-events: none;
+    padding: 0 var(--sp-page) max(var(--sp-6), env(safe-area-inset-bottom));
+    gap: var(--sp-4);
   }
 
   .portal-dock {
     width: 100%;
     max-width: 100%;
     flex-direction: column;
-    border-radius: 6px;
+    border-radius: 4px;
   }
 
   .dock-tools {
@@ -1027,13 +1117,13 @@ const renderedPins = computed(() => {
 
   .dock-tool-btn {
     border-left: 0;
-    border-right: 1px solid var(--rule);
+    border-right: 1px solid var(--rule-gold);
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    gap: 5px;
-    padding: 10px 2px 9px;
-    min-height: 62px;
+    gap: var(--sp-1);
+    padding: var(--sp-3) var(--sp-1);
+    min-height: 60px;
   }
 
   .dock-tool-btn:last-child {
@@ -1059,8 +1149,10 @@ const renderedPins = computed(() => {
   }
 
   .dock-tool-copy strong {
+    font-family: var(--font-sans);
     font-size: 12px;
-    letter-spacing: 0;
+    font-weight: 500;
+    letter-spacing: 0.02em;
   }
 
   .dock-tool-copy small {
@@ -1068,16 +1160,18 @@ const renderedPins = computed(() => {
   }
 
   .dock-primary {
-    width: 100%;
+    width: calc(100% - var(--sp-4));
     min-width: 0;
-    border-top: 1px solid rgba(24, 35, 30, 0.14);
-    padding: 13px 16px;
-    min-height: 56px;
+    margin: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    min-height: 52px;
+    gap: var(--sp-2);
   }
 
   .dock-primary-text {
     flex: 1;
     min-width: 0;
+    gap: var(--sp-1);
   }
 
   .dock-primary-text strong {
@@ -1085,7 +1179,7 @@ const renderedPins = computed(() => {
   }
 
   .dock-primary-text small {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .dock-go-arrow {
@@ -1101,15 +1195,15 @@ const renderedPins = computed(() => {
   }
 
   .portal-topbar {
-    padding: 8px 16px 0;
+    padding: var(--sp-2) var(--sp-4) 0;
   }
 
   .portal-dock-wrap {
-    padding: 6px 14px 8px;
+    padding: 0 var(--sp-4) var(--sp-2);
   }
 
   .dock-primary {
-    padding: 8px 14px;
+    padding: var(--sp-2) var(--sp-4);
     min-width: 0;
   }
 

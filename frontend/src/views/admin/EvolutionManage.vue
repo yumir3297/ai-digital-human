@@ -144,22 +144,156 @@ onMounted(load);
 </script>
 
 <style scoped>
-.evolution-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1360px; margin: 0 auto; color: var(--admin-ink); }
-.hero, .panel, .metric-card { border: 1px solid #d4c8b8; border-radius: 2px; background: #fffaf2; box-shadow: 0 1px 3px rgba(23, 18, 14, .07); }
-.hero { display: flex; justify-content: space-between; align-items: center; gap: 24px; padding: 22px; background: linear-gradient(130deg, #241d16, #3a3028); color: #fff7eb; }
-.hero h1 { margin: 6px 0; font: 700 32px "STKaiti", "KaiTi", serif; }
-.hero p { margin: 0; color: rgba(255, 247, 235, .72); font-size: 13px; line-height: 1.6; }
-.eyebrow { margin: 0; color: #d9a441 !important; font-size: 10px !important; letter-spacing: .2em; }
-.eyebrow.dark { color: #a16b24 !important; }
-.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.metric-card { padding: 16px; display: grid; gap: 7px; }
-.metric-card span, .metric-card small, .policy-panel p, .section-heading p { color: #675a4e; font-size: 12px; }
-.metric-card strong { font-size: 30px; }
-.panel { min-width: 0; padding: 18px; overflow-wrap: anywhere; }
-.policy-panel, .section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; }
-.policy-panel h2, .section-heading h2 { margin: 4px 0; font-size: 20px; }
-.policy-panel p, .section-heading p { margin: 6px 0 0; line-height: 1.5; }
-.section-heading { margin-bottom: 14px; }
-@media (max-width: 900px) { .metric-grid { grid-template-columns: repeat(2, 1fr); } .hero { align-items: flex-start; flex-direction: column; } }
-@media (max-width: 600px) { .metric-grid { grid-template-columns: 1fr; } .policy-panel, .section-heading { align-items: flex-start; flex-direction: column; } }
+.evolution-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1360px;
+  margin: 0 auto;
+  color: var(--admin-ink, #17231e);
+}
+
+.hero,
+.panel,
+.metric-card {
+  border: 1px solid #ddd5c3;
+  border-radius: 4px;
+  background: #fcfaf4;
+  box-shadow: 0 2px 8px rgba(22, 51, 41, 0.04);
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  background: linear-gradient(145deg, #132a22 0%, #1c3d31 58%, #254f40 100%);
+  border-color: #2b5546;
+  border-top: 2px solid #cfa562;
+  color: #f8f4ea;
+}
+
+.hero > div {
+  display: grid;
+  gap: 8px;
+}
+
+.hero h1 {
+  margin: 0;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+}
+
+.hero p {
+  margin: 0;
+  color: rgba(248, 244, 234, 0.78);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #e4bf7c !important;
+  font-size: 11px !important;
+  letter-spacing: 0.16em;
+}
+
+.eyebrow.dark {
+  color: #9e7638 !important;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.metric-card {
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.metric-card span,
+.metric-card small,
+.policy-panel p,
+.section-heading p {
+  color: #5d6c64;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.metric-card strong {
+  color: #163329;
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  min-width: 0;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.policy-panel,
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.policy-panel > div,
+.section-heading > div {
+  display: grid;
+  gap: 8px;
+}
+
+.policy-panel h2,
+.section-heading h2 {
+  margin: 0;
+  color: #163329;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.policy-panel p,
+.section-heading p {
+  margin: 0;
+}
+
+.section-heading {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 900px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .policy-panel,
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
 </style>

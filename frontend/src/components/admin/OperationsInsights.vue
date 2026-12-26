@@ -364,51 +364,52 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.operations { display: grid; gap: 14px; color: var(--admin-ink); }
-.operations-controls, .controls, .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.operations-controls { flex-wrap: wrap; }
-.controls { flex-wrap: wrap; justify-content: flex-start; }
-.operations h2, .operations h3 { margin: 0; }
-.operations h2 { font-size: 17px; }
+/* 4px 基准间距体系：卡片间 16px / 标题与说明 8px / 图文 4px */
+.operations { display: grid; gap: 16px; color: var(--admin-ink); }
+.operations-controls, .controls, .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.operations-controls { flex-wrap: wrap; gap: 12px; }
+.controls { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+.operations h2, .operations h3 { margin: 0; font-family: var(--admin-editorial, inherit); font-weight: 400; color: var(--admin-accent); }
+.operations h2 { font-size: 18px; }
 .operations h3 { font-size: 16px; }
-.operations p { margin: 4px 0; color: var(--admin-muted); font-size: 13px; line-height: 1.6; }
+.operations p { margin: 8px 0 0; color: var(--admin-muted); font-size: 13px; line-height: 1.55; }
 .operations .answer { color: var(--admin-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
-.metrics, .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.metrics, .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .diagnostic-columns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .operations article { padding: var(--admin-card-inset); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: var(--admin-card-radius); min-width: 0; }
 .operations .report-meta { flex-basis: 100%; margin: 0; }
-.metrics article { display: grid; gap: 4px; font-size: 13px; }
-.metrics strong { font-size: 28px; color: var(--admin-accent); }
-.operations small { color: var(--admin-muted); display: block; line-height: 1.6; overflow-wrap: anywhere; }
-.operations button { min-height: 36px; border: 1px solid var(--admin-line); background: var(--admin-surface); color: var(--admin-accent); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.metrics article { display: grid; gap: 8px; font-size: 13px; }
+.metrics strong { font-size: 28px; line-height: 1.1; color: var(--admin-accent); }
+.operations small { color: var(--admin-muted); display: block; line-height: 1.55; overflow-wrap: anywhere; }
+.operations button { min-height: 36px; border: 1px solid var(--admin-line); background: var(--admin-surface); color: var(--admin-accent); border-radius: 2px; padding: 8px 12px; cursor: pointer; }
 .operations button:hover:not(:disabled), .operations button[aria-pressed='true'] { background: var(--admin-selected); }
 .operations button[aria-pressed='true'] { border-color: var(--admin-accent); font-weight: 600; }
 .operations button:disabled { opacity: .6; cursor: wait; }
-.row { width: 100%; text-align: left; min-height: 38px; overflow-wrap: anywhere; }
-.operations .row { position: relative; padding: 7px 8px; border: 0; border-top: 1px solid var(--admin-line); border-radius: 0; }
-.operations .row:first-of-type { margin-top: 8px; }
+.row { width: 100%; text-align: left; min-height: 40px; overflow-wrap: anywhere; }
+.operations .row { position: relative; padding: 8px; border: 0; border-top: 1px solid var(--admin-line); border-radius: 0; }
+.operations .row:first-of-type { margin-top: 12px; }
 .row b { white-space: nowrap; }
 .path-row > :not(.path-fill) { position: relative; }
-.path-fill { position: absolute; inset: 4px auto 4px 0; background: #eff4ef; border-radius: 3px; pointer-events: none; }
-.chart { height: 178px; }
+.path-fill { position: absolute; inset: 4px auto 4px 0; background: var(--admin-selected); border-radius: 2px; pointer-events: none; }
+.chart { height: 184px; margin-top: 12px; }
 .chart-key { display: inline-block; width: 8px; height: 8px; margin: 0 4px 0 0; border-radius: 2px; }
-.chart-key--positive { background: #37705a; }
-.chart-key--negative { background: #a56536; margin-left: 8px; }
-.operations .rule-note { margin-top: 10px; padding: 8px 10px; background: #f6f8f6; border-radius: 5px; }
-.question-list > button:last-child:not(.row) { margin-top: 8px; }
+.chart-key--positive { background: #224b3d; }
+.chart-key--negative { background: #a64032; margin-left: 8px; }
+.operations .rule-note { margin-top: 12px; padding: 8px 12px; background: var(--admin-paper); border-radius: 2px; }
+.question-list > button:last-child:not(.row) { margin-top: 12px; }
 .question-list:focus { outline: 2px solid var(--admin-accent); outline-offset: 2px; }
-.question-detail { width: min(720px, calc(100vw - 28px)); max-height: min(84dvh, 780px); padding: 22px; overflow: auto; color: var(--admin-ink); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: var(--admin-card-radius); }
-.question-detail::backdrop { background: rgb(21 32 27 / 42%); }
-.question-detail p { margin: 10px 0; overflow-wrap: anywhere; }
-.question-detail h4 { margin: 16px 0 4px; }
-.citations { display: grid; gap: 8px; padding: 0 18px; overflow-wrap: anywhere; }
+.question-detail { width: min(720px, calc(100vw - 48px)); max-height: min(84dvh, 780px); padding: 24px; overflow: auto; color: var(--admin-ink); background: var(--admin-surface); border: 1px solid var(--admin-line); border-radius: var(--admin-card-radius); }
+.question-detail::backdrop { background: rgb(16 30 24 / 46%); }
+.question-detail p { margin: 8px 0 0; overflow-wrap: anywhere; }
+.question-detail h4 { margin: 16px 0 8px; }
+.citations { display: grid; gap: 8px; padding: 0 16px; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .metrics { gap: 8px; }
-  .metrics article { padding: 9px; align-content: start; }
-  .metrics strong { font-size: 23px; }
+  .metrics { gap: 12px; }
+  .metrics article { padding: 12px; align-content: start; }
+  .metrics strong { font-size: 24px; }
 }
 </style>

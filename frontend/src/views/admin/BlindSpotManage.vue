@@ -368,8 +368,23 @@ onUnmounted(() => { loadGeneration += 1; verificationGeneration += 1; });
 .pagination-wrap {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
+  margin-top: 16px;
 }
-.handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; background: var(--admin-selected); padding: 8px 12px; border-radius: 6px; margin: 12px 0; }
-.verification-answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.handoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  background: var(--admin-selected, #efeae0);
+  border: 1px solid #ddd5c3;
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin: 12px 0;
+}
+
+.verification-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 </style>
