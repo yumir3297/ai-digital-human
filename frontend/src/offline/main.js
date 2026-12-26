@@ -135,8 +135,8 @@ function initGame(initialBestScore) {
             : status === "PAUSED"
               ? "游戏已暂停，地图与求助仍可使用"
               : coarsePointer
-                ? "点击画面开始跑酷"
-                : "点击画面或按空格开始";
+                ? "轻点画面或按右下角跳跃"
+                : "轻点画面或按空格跳跃";
     },
     onScore: (score, best) => {
       dom.score.textContent = String(score);
@@ -275,9 +275,10 @@ async function loadMap() {
     if (!response.ok) throw new Error(`map-meta-http-${response.status}`);
     applyMapMeta(await response.json());
   } catch (error) {
+    console.warn("[offline] 地图配置读取失败:", error);
     dom.mapWarning.hidden = false;
     dom.mapWarning.textContent = MAP_WARNING_TEXT.missing;
-    showMapEmpty(`地图配置不可用（${String(error?.message || error)}），请以现场指示牌为准。`);
+    showMapEmpty("地图配置暂不可用，请以现场指示牌与工作人员指引为准。");
   }
 }
 
@@ -299,10 +300,11 @@ async function loadContactsPanel() {
     }
     void saveSnapshot({ contactsVersion: data.contactsVersion });
   } catch (error) {
+    console.warn("[offline] 景区联系电话读取失败:", error);
     dom.contacts.replaceChildren();
     const empty = document.createElement("p");
     empty.className = "contact-empty";
-    empty.textContent = `景区联系电话暂不可用（${String(error?.message || error)}）。请向附近工作人员求助。`;
+    empty.textContent = "暂无法获取景区联系电话，请前往就近游客服务中心或向现场工作人员求助。";
     dom.contacts.appendChild(empty);
   }
 }

@@ -77,11 +77,16 @@ defineEmits(["enter"]);
 
 <style scoped>
 .portal-fallback {
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
   position: relative;
   min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 24px 16px;
+  padding: var(--sp-6);
   overflow: hidden;
 }
 
@@ -100,108 +105,171 @@ defineEmits(["enter"]);
   position: relative;
   z-index: 2;
   width: min(560px, 100%);
-  padding: 26px 24px;
-  border-radius: 18px;
-  background: linear-gradient(155deg, #f2f5ec, #e0eae2);
-  border: 1px solid rgba(199, 215, 203, 0.78);
-  box-shadow: 0 24px 54px rgba(13, 27, 22, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
+  border-radius: 4px;
+  background: linear-gradient(160deg, rgba(252, 250, 244, 0.96), rgba(244, 240, 230, 0.94));
+  border: 1px solid rgba(181, 141, 77, 0.42);
+  border-top: 2px solid #b58d4d;
+  box-shadow:
+    0 24px 56px rgba(13, 27, 22, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.fallback-card::before,
+.fallback-card::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border-color: rgba(181, 141, 77, 0.36);
+  border-style: solid;
+}
+
+.fallback-card::before {
+  top: 8px;
+  left: 8px;
+  border-width: 1px 0 0 1px;
+}
+
+.fallback-card::after {
+  right: 8px;
+  bottom: 8px;
+  border-width: 0 1px 1px 0;
 }
 
 .fallback-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--sp-3);
+}
+
+.fallback-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
 }
 
 .fallback-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
   display: grid;
   place-items: center;
-  background: #315d50;
-  color: #f4f6ef;
+  background: #163329;
+  border: 1px solid rgba(207, 165, 98, 0.38);
+  color: #f6eedc;
   flex: 0 0 auto;
 }
 
 .fallback-head h1 {
   margin: 0;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", "Noto Serif SC", serif;
   font-size: 24px;
-  letter-spacing: 0.12em;
-  color: #192d26;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  color: #163329;
 }
 
 .fallback-head p {
-  margin: 4px 0 0;
+  margin: 0;
   font-size: 13px;
-  color: #4f645b;
+  line-height: 1.5;
+  color: #55665d;
 }
 
 .fallback-note {
-  margin: 0 0 14px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(45, 90, 75, 0.08);
-  color: #365046;
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: 4px;
+  border: 1px solid rgba(181, 141, 77, 0.28);
+  background: rgba(22, 51, 41, 0.06);
+  color: #344d42;
   font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .fallback-primary {
   width: 100%;
-  border: 1px solid rgba(226, 186, 102, 0.45);
-  border-radius: 14px;
-  background: linear-gradient(135deg, #1d4034 0%, #2a5647 100%);
+  border: 1px solid rgba(207, 165, 98, 0.48);
+  border-radius: 4px;
+  background: linear-gradient(135deg, #163329 0%, #244d3e 100%);
   color: #faf5ea;
-  padding: 15px 18px;
+  padding: var(--sp-4);
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--sp-3);
   text-align: left;
   cursor: pointer;
-  margin-bottom: 14px;
+  box-shadow: inset 0 1px 0 rgba(236, 206, 148, 0.24);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.fallback-primary:hover {
+  background: linear-gradient(135deg, #1d4235 0%, #2b5a49 100%);
+  border-color: rgba(226, 186, 102, 0.7);
+}
+
+.fallback-primary > span {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }
 
 .fallback-primary strong {
   display: block;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
-  font-size: 17px;
+  font-family: "Folio XiaoWei", "Songti SC", "STSong", "Noto Serif SC", serif;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.25;
   letter-spacing: 0.06em;
 }
 
 .fallback-primary small {
   display: block;
-  margin-top: 3px;
   font-size: 12.5px;
-  color: rgba(244, 224, 180, 0.88);
+  line-height: 1.45;
+  color: rgba(244, 224, 180, 0.9);
 }
 
 .fallback-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .fallback-tile {
-  border: 1px solid rgba(45, 90, 75, 0.16);
-  border-radius: 12px;
-  background: rgba(255, 253, 248, 0.9);
-  padding: 13px 14px;
+  border: 1px solid #d9d1bf;
+  border-radius: 4px;
+  background: rgba(255, 253, 248, 0.92);
+  padding: var(--sp-4);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  color: #1f332b;
+  gap: var(--sp-2);
+  color: #1c2e26;
   cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.fallback-tile:hover {
+  border-color: #b58d4d;
+  background: #ffffff;
 }
 
 .fallback-tile strong {
   font-size: 14.5px;
+  line-height: 1.3;
+  color: #163329;
 }
 
 .fallback-tile small {
   font-size: 12px;
-  color: #63756c;
+  line-height: 1.4;
+  color: #5d6e65;
 }
 </style>

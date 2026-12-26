@@ -101,11 +101,11 @@ const adminLinkGroups = [
 
 <style scoped>
 .admin-layout { display: flex; min-height: 100dvh; }
-.admin-sidebar { flex: 0 0 216px; display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; }
+.admin-sidebar { flex: 0 0 224px; display: flex; flex-direction: column; height: 100dvh; box-sizing: border-box; }
 .sidebar-nav { display: flex; flex-direction: column; }
 .sidebar-nav-link, .sidebar-back-link { align-items: center; text-decoration: none; }
 .sidebar-nav-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.sidebar-back-link { display: flex; gap: 8px; padding: 9px 10px; }
+.sidebar-back-link { display: flex; gap: 4px; padding: 8px 12px; }
 .sidebar-logout { width: 100%; background: transparent; cursor: pointer; }
 .admin-main { flex: 1; min-width: 0; overflow: auto; }
 .login-layout .admin-main { padding: 0; }
@@ -113,18 +113,18 @@ const adminLinkGroups = [
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px 12px;
+  gap: 4px 12px;
   max-width: 1440px;
-  margin: 0 auto 14px;
-  padding: 8px 12px;
+  margin: 0 auto 16px;
+  padding: 12px 16px;
   border: 1px solid var(--admin-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--admin-surface);
-  color: #4b5e50;
+  color: var(--admin-muted);
   font-size: 12px;
 }
-.operations-context[data-status="demo"] { background: #f1f7f2; border-color: #cbded0; }
-.operations-context[data-status="unavailable"] { color: #815019; border-color: #e7d4bd; }
+.operations-context[data-status="demo"] { background: #f2f5ee; border-color: rgba(22, 51, 41, 0.22); }
+.operations-context[data-status="unavailable"] { color: #852e23; border-color: rgba(166, 64, 50, 0.34); background: #fbf3f1; }
 .operations-context button { color: inherit; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
 @media (max-width: 900px) {
   .admin-layout { flex-direction: column; }

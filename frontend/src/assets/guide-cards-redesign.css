@@ -1260,11 +1260,18 @@ section.tourist-page .conversation-header > div {
   min-width: 0;
 }
 
+/* 实时地图工具抽屉采用 16px 画布边轨：顶封头同步对齐 16px，形成笔直垂线 */
+section.tourist-page .tool-sheet:has(.map-tool) .tool-sheet-header,
+section.tourist-page.courtyard-stage .tool-sheet:has(.map-tool) .tool-sheet-header {
+  padding-inline: var(--sp-group) !important;
+}
+
 section.tourist-page .tool-sheet-header h3,
 section.tourist-page .conversation-header h2,
 section.tourist-page .assist-panel-header h3 {
   font-family: var(--font-editorial) !important;
   font-weight: 400 !important;
+  font-synthesis: none !important;
   letter-spacing: 0.12em !important;
   color: var(--cn-ivory) !important;
   margin: 0 !important;
