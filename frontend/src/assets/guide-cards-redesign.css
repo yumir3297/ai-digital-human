@@ -1052,15 +1052,15 @@ section.tourist-page.courtyard-stage .send-btn {
   color: var(--cn-ivory) !important;
 }
 
-/* 离线提示条：对齐 24px 页边线，位于「宁灵」下方 16px 空隙（不遮名字也不遮头顶） */
+/* 离线提示条：全尺寸视口零遮挡数字人（手机顶行纤细条 / 中屏窄左卡避让发际 / 宽屏左栏卡） */
 section.tourist-page .offline-entry-prompt {
-  top: calc(max(var(--sp-4), env(safe-area-inset-top)) + 108px) !important;
+  top: calc(max(var(--sp-4), env(safe-area-inset-top)) + 96px) !important;
   bottom: auto !important;
   left: var(--sp-page) !important;
   right: var(--sp-page) !important;
   transform: none !important;
   width: auto !important;
-  max-width: 342px;
+  max-width: none !important;
   flex-direction: row !important;
   align-items: center !important;
   justify-content: space-between !important;
@@ -1080,6 +1080,7 @@ section.tourist-page .offline-entry-prompt {
 section.tourist-page .offline-entry-prompt .offline-entry-copy {
   min-width: 0 !important;
   flex: 1 1 auto !important;
+  gap: 2px !important;
 }
 
 section.tourist-page .offline-entry-prompt .offline-entry-copy strong {
@@ -1094,24 +1095,75 @@ section.tourist-page .offline-entry-prompt .offline-entry-copy strong {
 
 section.tourist-page .offline-entry-prompt .offline-entry-copy span {
   font-size: 11px !important;
+  line-height: 1.45 !important;
   color: var(--cn-ivory-soft) !important;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1180px) {
   section.tourist-page .offline-entry-prompt .offline-entry-copy span {
     display: none !important;
   }
 }
 
-@media (min-width: 900px) {
+/* 中屏/分屏（如 721px–1180px，含 817×835）：锁死左侧窄卡，确保右侧距居中数字人发丝 ≥ 48px 无遮挡 */
+@media (min-width: 721px) and (max-width: 1180px) {
   section.tourist-page .offline-entry-prompt {
-    top: 144px !important;
+    top: 124px !important;
+    left: var(--sp-page) !important;
+    right: auto !important;
+    width: min(244px, calc(50vw - 144px)) !important;
+    max-width: min(244px, calc(50vw - 144px)) !important;
+    padding: var(--sp-2) var(--sp-3) !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: var(--sp-2) !important;
+    flex-wrap: nowrap !important;
+  }
+
+  section.tourist-page .offline-entry-prompt .offline-entry-copy strong {
+    white-space: normal !important;
+    line-height: 1.4 !important;
+  }
+
+  section.tourist-page .offline-entry-prompt .offline-entry-actions {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+}
+
+/* 宽屏桌面（≥ 1181px）：安全落位于左侧庭院空白区，远离居中数字人 */
+@media (min-width: 1181px) {
+  section.tourist-page .offline-entry-prompt {
+    top: 136px !important;
     left: var(--sp-8) !important;
     right: auto !important;
-    width: 336px !important;
-    max-width: 336px !important;
+    width: 320px !important;
+    max-width: 320px !important;
     padding: var(--sp-3) var(--sp-4) !important;
-    flex-wrap: wrap !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: var(--sp-2) !important;
+    flex-wrap: nowrap !important;
+  }
+
+  section.tourist-page .offline-entry-prompt .offline-entry-copy strong {
+    white-space: normal !important;
+  }
+
+  section.tourist-page .offline-entry-prompt .offline-entry-actions {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+}
+
+/* 三维数字人舞台：底边避让底部屏风坞与动态悬浮条，避免数字人腰结与字幕被底栏压住 */
+section.tourist-page.courtyard-stage .avatar-stage {
+  inset: 0 0 clamp(224px, 29dvh, 264px) !important;
+}
+
+@media (max-width: 720px) {
+  section.tourist-page.courtyard-stage .avatar-stage {
+    inset: 0 0 clamp(208px, 27dvh, 244px) !important;
   }
 }
 
