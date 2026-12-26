@@ -104,7 +104,7 @@
               <span class="quick-float-copy">{{ activeFloatingPrompt }}</span>
             </span>
             <span class="quick-float-cue">
-              <span>{{ (quickTrayExpanded || assistExpanded) ? '收起' : '辅助 · 记录' }}</span>
+              <span>{{ (quickTrayExpanded || assistExpanded) ? '收起' : '展开' }}</span>
               <GuideIcon name="chevron" class="quick-float-chevron" />
             </span>
           </button>
