@@ -485,9 +485,9 @@ section.tourist-page.courtyard-stage .quick-fold-drawer {
   margin-bottom: calc(var(--sp-group) * -1);
   pointer-events: none;
   transition:
-    grid-template-rows 0.42s var(--cn-ease),
-    opacity 0.28s var(--cn-ease),
-    margin-bottom 0.34s var(--cn-ease);
+    grid-template-rows 0.28s var(--cn-ease),
+    opacity 0.22s var(--cn-ease),
+    margin-bottom 0.24s var(--cn-ease);
 }
 
 section.tourist-page.courtyard-stage .quick-fold-drawer.open {
@@ -945,6 +945,79 @@ section.tourist-page.courtyard-stage .dock-pavilion-console .tool-tile.active {
   background: linear-gradient(145deg, rgba(35, 76, 61, 0.72) 0%, rgba(18, 42, 33, 0.78) 100%) !important;
 }
 
+/* 悬浮问问宁灵条平滑折叠壳：键盘/语音确认展开时平滑收拢至 0px，杜绝垂直堆叠遮挡数字人 */
+section.tourist-page.courtyard-stage .quick-pill-fold {
+  width: min(100%, 640px);
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.3s var(--cn-ease), opacity 0.22s var(--cn-ease), margin-bottom 0.28s var(--cn-ease);
+}
+
+section.tourist-page.courtyard-stage .quick-pill-fold.collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  margin-bottom: calc(var(--sp-group) * -1) !important;
+}
+
+section.tourist-page.courtyard-stage .quick-pill-fold-inner {
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+}
+
+/* 智能单行折叠态：当键盘输入、语音确认条或上方快捷抽屉展开时，四宫格平滑收束为 40px 精致单行导览条，瞬时腾出 ~110px 纵向舞台 */
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-dock.tool-dock--bento {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-tile {
+  grid-column: auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 40px !important;
+  padding: var(--sp-2) var(--sp-1) !important;
+  gap: 0 !important;
+  border-bottom: 0 !important;
+  border-right: 1px solid rgba(207, 165, 98, 0.22) !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-tile:last-child {
+  border-right: 0 !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-tile-head {
+  width: auto !important;
+  justify-content: center !important;
+  gap: var(--sp-inline) !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-tile .guide-icon {
+  width: 15px !important;
+  height: 15px !important;
+  padding: 0 !important;
+  background: none !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-dock-title {
+  font-family: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em !important;
+}
+
+section.tourist-page.courtyard-stage .guide-dock.bento-compact .dock-pavilion-console .tool-dock-hint {
+  display: none !important;
+}
+
+section.tourist-page.courtyard-stage .assist-panel {
+  max-height: min(34dvh, 240px) !important;
+  overflow-y: auto !important;
+}
+
 /* ---------- 屏风底座集成：窗槛金线 + 8px 均称内嵌玉金主控 + 4px 图标文字 ---------- */
 section.tourist-page.courtyard-stage .dock-pavilion-console .composer {
   position: relative;
@@ -1041,15 +1114,111 @@ section.tourist-page.courtyard-stage .dock-pavilion-console :is(.image-btn, .key
 
 section.tourist-page.courtyard-stage .dock-pavilion-console .query-form {
   margin: var(--sp-2) var(--sp-2) 0 !important;
-  border-radius: 2px !important;
-  background: rgba(246, 243, 235, 0.96) !important;
-  border: 1px solid var(--cn-gold-dim) !important;
+  padding: var(--sp-1) var(--sp-2) !important;
+  gap: var(--sp-2) !important;
+  align-items: center !important;
+  border-radius: 4px !important;
+  background: rgba(252, 250, 244, 0.96) !important;
+  border: 1px solid rgba(207, 165, 98, 0.52) !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .query-form .input-field {
+  min-height: 36px !important;
+  max-height: 76px !important;
+  padding: var(--sp-1) var(--sp-2) !important;
+  font-size: 14px !important;
+  line-height: 1.45 !important;
+  color: #163329 !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .query-form .input-field::placeholder {
+  color: #6c7a72 !important;
 }
 
 section.tourist-page.courtyard-stage .send-btn {
-  border-radius: 2px !important;
+  min-width: 40px !important;
+  min-height: 36px !important;
+  border-radius: 4px !important;
   background: var(--cn-pine-deep) !important;
   color: var(--cn-ivory) !important;
+}
+
+/* 语音聆听 / 转写确认 / 提示条：统一暖宣纸松烟高对比质感，彻底修复白底白字按钮不可见缺陷 */
+section.tourist-page.courtyard-stage .dock-pavilion-console :is(.speech-bar, .confirm-bar, .voice-error-bar, .browser-hint-bar) {
+  margin: var(--sp-2) var(--sp-2) 0 !important;
+  padding: var(--sp-2) var(--sp-3) !important;
+  border-radius: 4px !important;
+  gap: var(--sp-2) !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  box-shadow: 0 4px 14px rgba(4, 12, 9, 0.16) !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar,
+section.tourist-page.courtyard-stage .dock-pavilion-console .browser-hint-bar {
+  background: rgba(252, 250, 244, 0.97) !important;
+  border: 1px solid rgba(207, 165, 98, 0.56) !important;
+  color: #1a2a23 !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar strong {
+  color: #163329 !important;
+  font-weight: 600 !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar .confirm-btn,
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar .confirm-candidate-chip,
+section.tourist-page.courtyard-stage .dock-pavilion-console .browser-hint-close {
+  min-height: 34px !important;
+  padding: var(--sp-1) var(--sp-3) !important;
+  border-radius: 4px !important;
+  border: 1px solid rgba(22, 51, 41, 0.24) !important;
+  background: #f0ebe0 !important;
+  color: #163329 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar .confirm-btn--yes {
+  background: #163329 !important;
+  border-color: #163329 !important;
+  color: #fffdf6 !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar .confirm-btn:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .confirm-bar .confirm-btn--yes:hover:not(:disabled) {
+  background: #204a3b !important;
+  filter: none;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .speech-bar {
+  background: rgba(14, 34, 27, 0.92) !important;
+  border: 1px solid rgba(207, 165, 98, 0.48) !important;
+  color: #fffdf6 !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .speech-bar .speech-pulse {
+  background: var(--cn-gold) !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .speech-bar .confirm-btn--dismiss {
+  min-height: 30px !important;
+  padding: var(--sp-1) var(--sp-2) !important;
+  border: 1px solid rgba(207, 165, 98, 0.48) !important;
+  border-radius: 4px !important;
+  background: rgba(255, 253, 246, 0.12) !important;
+  color: #fffdf6 !important;
+  font-size: 11.5px !important;
+}
+
+section.tourist-page.courtyard-stage .dock-pavilion-console .voice-error-bar {
+  background: #fff4f1 !important;
+  border: 1px solid rgba(166, 64, 50, 0.36) !important;
+  color: #8b2e22 !important;
 }
 
 /* 离线提示条：全尺寸视口零遮挡数字人（手机顶行纤细条 / 中屏窄左卡避让发际 / 宽屏左栏卡） */
