@@ -4,6 +4,13 @@
 
 ## 环境
 
+| 模板 | 本地配置位置 | 用途 |
+| --- | --- | --- |
+| [评审](../backend/.env.review.example) | `backend/.env` | 空库、合成资料、替身服务；设置数据库连接、管理密码和令牌密钥。 |
+| [开发](../backend/.env.example) | `backend/.env` | 与评审模板二选一。替换示例连接和管理凭据，再按实际提供方填写模型、语音和视觉配置。 |
+| [游客端](../frontend/env/tourist/.env.example) · [管理端](../frontend/env/admin/.env.example) | `frontend/.env.local` | 两站共用文件。默认不需要创建；如需自定义，合并两份模板的变量，同名项只填一次。浏览器可见的变量不得包含密钥。 |
+| [部署](../deploy/runtime.env.example) | `deploy/runtime.env` | 参照[部署手册](deployment/RUNTIME.md)配置网关、数据库和独立 worker。 |
+
 前端使用 Node.js `^20.19.0 || >=22.12.0`；后端使用 Python 3.13、PostgreSQL。需要 FFmpeg 处理非 WAV 语音。后端通过 `backend/.env.example` 配置数据库、模型和语音服务；游客端及管理端可分别参考 `frontend/env/tourist/.env.example` 和 `frontend/env/admin/.env.example`。
 
 准备 PostgreSQL 数据库 `a5_scenic_guide`，并将 `DATABASE_URL` 改为本机连接信息。按实际服务填写 `LLM_API_KEY`、语音供应商凭据；启动前需要准备模型缓存。`ADMIN_PASSWORD` 和 `ADMIN_TOKEN_SECRET` 为本地示例，部署前必须替换为独立的强随机值。不要提交真实 `.env` 或密钥。

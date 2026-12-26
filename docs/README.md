@@ -1,6 +1,7 @@
 # 文档
 
 - [评审运行与体验](REVIEWER.md)
+- [Web 交互与 AI 实现](competition/WEB_GUIDE.md) · [主线实验结果与代码版本](acceptance-audit/mainline.md)
 - [管理端独立演示与评委操作卡](admin-final-demo.md)
 - [运营统计契约](admin-final-metrics.md) · [管理端收尾验收](admin-final-acceptance.md)
 - [管理端第二轮候选验收](admin-round2-acceptance.md)

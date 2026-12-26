@@ -58,6 +58,6 @@
 
 ## 4. 核心资产许可与主线接入/回退
 
-- **资产许可**：100% 项目原创代码生成（几何、飞檐算法、GLSL 着色器、Canvas PBR 纹理、Web Audio 五声音阶古筝/晨钟合成），0 外部受限资源、0 CDN 依赖、0 元费用（见 [LICENSE.md](file:///Users/yumir/RuanJianBei-3d-portal/frontend/public/portal3d/LICENSE.md)）。
+- **资产许可**：三维门户的几何、纹理与音效来源见[门户素材说明](../../../frontend/public/portal3d/LICENSE.md)。
 - **主线首页接入与一键回退**：在 `integration/competition-portal-3d` 中，游客端默认首页 `/` 已直接跳转至 `/portal-3d`（保留 `/tourist` 及全部 `?tool=...` 深链接直达）；如需秒级回退到旧首页，构建或启动时设置 `VITE_ENABLE_PORTAL_3D_HOME=false` 即可恢复 `/` → `/tourist`。
 - **已知局限**：程序化微缩雕刻近景细节不及离线高模 GLB；离线小游戏 `/offline.html` 需在生产构建预览（`npm run build:tourist && vite preview`）下加载完整内联样式；物理低端安卓实机建议现场核查动态降 DPR 表现。
