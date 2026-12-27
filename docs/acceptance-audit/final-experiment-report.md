@@ -4,7 +4,7 @@
 
 ## 版本与评测契约
 
-- 最后发布候选 `delivery/competition-submission-candidate`（本地 `dcf6646`）继承 `release/competition-rc`（`0ad5f67`）；相对 RC 的 `backend/app` 仅改测试，`frontend/src` 只移除四个媒体／字体资源，后端应用逻辑未更改。公开 GitHub 的 `release/competition-rc` 指向 `0ad5f67`，其 `backend/` 和 `frontend/` Git 树与历史实测 `db06e2b` 相同。远端 `master` 是另一开发线，不是这批竞赛运行源码。
+- 历史实测源码为 `db06e2b`。交付提交 `0ad5f67` 的 `backend/` 和 `frontend/` Git 树均与实测源码相同。后续本地候选 `dcf6646` 相对 `0ad5f67` 仅修改 `backend/app` 下的测试并移除 `frontend/src` 中四个媒体或字体资源。各版本的适用范围见[主线对照](mainline.md)。
 - 检索原题 27 道（21 可答、6 无答案），新题 9 道（4 可答、3 无答案、2 歧义）；两道旧题 `o04/o05` 在四阶段验收中作为歧义题单独计算，不从冻结的检索相关性 21 道分母中删掉。
 - v1 在运行前冻结七种**机制**各 3 例（`c2aabf5`）；v1 运行后发现其未按任务要求覆盖七种**任务场景**，另在 v2 运行前冻结七类任务各 3 例（`9723cc1`）。v2 **不是盲测，也不是 v1 的独立验证集**；两套有重复输入，不能合并声称 42 个独立场景成功。
 - 真实路径：历史检索用本地 BGE/Chroma；历史工作流用隔离 PostgreSQL、真实 ASGI 路由／Chroma 和测试嵌入器、数据库回退，生成／视觉为替身；CASS、GuideMatch FAQ 路由、DynEvo 有 RC 同源码隔离复跑；v2 新增项执行当前分支生产函数，没有真实生成或真实视觉识别。历史和当前代码的通过数**不得归因为单一当前完整系统**。

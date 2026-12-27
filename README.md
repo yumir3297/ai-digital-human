@@ -32,8 +32,6 @@
 | 导览与问答 | FastAPI 通过 SSE 推送回答、引用和语音；BGE、Chroma 与 BM25 支持混合检索。 |
 | 运营与行程 | PostgreSQL、SQLAlchemy 与 Alembic 管理知识版本及任务；独立 worker 处理行程提案。 |
 
-**如何看评测结果**：两批受控寄存测试中，8 道可答题均精确引用，8 道缺证题均未错引。通用冻结问答中，14 道无答案题仍有 12 道错引。两组题的适用范围不同，见[复跑条件与逐项结果](docs/acceptance-audit/mainline.md)。
-
 ## 安装与运行
 
 准备 Python 3.13、Node.js `^20.19.0` 或 `>=22.12.0`、npm 和空白 UTF-8 PostgreSQL 数据库。下面以 macOS/Linux 为例。首次安装需要联网；[评审运行指南](docs/REVIEWER.md)包含知识发布、行程 worker 和离线体验的完整步骤。
@@ -67,6 +65,15 @@ python3.13 -m venv .venv
 | 情境导览与降级 | 根据剩余时间等状态选择讲解方式；缺资料时提示核验；断网可访问已缓存的离线资源 | [情境策略](backend/app/services/guide_context/policy.py)、[游客界面](frontend/src/views/tourist)、[离线构建](frontend/scripts/offline-sw-plugin.mjs) |
 
 GuideLoop、GuideMatch 和检索策略预览（DynEvo）是受控的研究功能。参见[主线后端与实验结果对照](docs/acceptance-audit/mainline.md)，核对情境感知（CASS）、问答证据和反馈演化的代码入口、启用条件与复跑结果。合成评测用于验证机制和边界；现有数据不能证明真实游客收益、实际图像识别准确率或检索优于 BM25。
+
+## 工程验证与实验边界
+
+| 验证范围 | 结果与条件 |
+| --- | --- |
+| 前端回归 | 技术文档基线 `07bd8cd` 上，330 项前端测试全部通过，游客站和管理站均构建成功。 |
+| [三维门户](docs/experiments/portal3d/DELIVERY_AND_INTEGRATION.md) | Chrome 历史测试中，5 种视口均记录到 60 FPS。移动尺寸为浏览器视口，不代表手机实机性能。 |
+| [管理端接口](docs/admin-final-acceptance.md) | `0e3b0a4` 在本机 SQLite 合成库上对 9 个场景发起 936 次请求，其中 900 次正式串行采样无错误。 |
+| [问答引用](docs/acceptance-audit/mainline.md) | 两批已审核寄存测试中，8 道可答题均精确引用，8 道缺证题均未错引。通用冻结问答中，14 道无答案题仍有 12 道错引，通用拒答尚未达标。 |
 
 ## 架构与运行入口
 

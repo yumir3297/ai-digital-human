@@ -1,6 +1,6 @@
 # Frozen seven-scenario protocol (v1)
 
-Frozen cases: `cases-v1.json`; frozen scoring contract: `scoring-schema.json`. Both were committed **before any run using this rubric** in `67ab9eb`, based on `origin/release/competition-rc` (`0ad5f67a51426f30a73e8060e757990f10929401`). Do not edit either file after viewing run results. A revision must get a new filename/version, rationale and hashes, keeping the original for comparison. Neither file reports observed performance.
+Frozen cases: `cases-v1.json`; frozen scoring contract: `scoring-schema.json`. Both were committed **before any run using this rubric** in local commit `67ab9eb`, based on `0ad5f67a51426f30a73e8060e757990f10929401`. Public commit `6348d76` contains byte-identical copies. Do not edit either file after viewing run results. A revision must get a new filename/version, rationale and hashes, keeping the original for comparison. Neither file reports observed performance.
 
 ## Runner interface
 
@@ -37,7 +37,12 @@ From the repository root, no dependencies or external calls required:
 ```sh
 python3 eval/scenario_rubric/verify_frozen.py
 shasum -a 256 eval/scenario_rubric/cases-v1.json eval/scenario_rubric/scoring-schema.json
-git rev-parse experiment/scenario-rubric
+```
+
+In a full Git clone, compare the working files with the public baseline (no output and exit code 0 means both match):
+
+```sh
+git diff --exit-code 6348d76 -- eval/scenario_rubric/cases-v1.json eval/scenario_rubric/scoring-schema.json
 ```
 
 The validator checks structure and fixture pointers only. It deliberately does **not** run cases, score observed responses, invoke models or create result files.

@@ -6,7 +6,7 @@
 
 | 来源 | 固定提交／证据 | 此次核查 |
 | --- | --- | --- |
-| `origin/release/competition-rc` | `0ad5f67a51426f30a73e8060e757990f10929401`；`docs/final-delivery/rc-research-evidence.md`；`eval/competition_rc/{retrieval.py,retrieval-fixture.json}` | 这是交付与工具提交；文档指明**实测生产源码**为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。分别核对两提交的 `backend/` 树 `2c113face3814f0509db53b1f38bd04f7f1a3c3a`、`frontend/` 树 `1b05bc8b9ce8d1728b4d65a9263b96118afa8b79`，两对相同。不把交付 HEAD 或当前其他工作树 HEAD 写作实验运行代码。 |
+| 历史交付提交 | `0ad5f67a51426f30a73e8060e757990f10929401`；`docs/final-delivery/rc-research-evidence.md`；`eval/competition_rc/{retrieval.py,retrieval-fixture.json}` | 这是交付与工具提交；文档指明**实测生产源码**为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。分别核对两提交的 `backend/` 树 `2c113face3814f0509db53b1f38bd04f7f1a3c3a`、`frontend/` 树 `1b05bc8b9ce8d1728b4d65a9263b96118afa8b79`，两对相同。不把交付 HEAD 或当前其他工作树 HEAD 写作实验运行代码。 |
 | 标签 `evidence/core-innovation` | `8cb9944e76a4145926e639a8beeb1c38c708640a`；`eval/competition_innovation/README.md`、`README_record.md`、`results*/` | 历史合成规则／仓库机制 runner，不是真实语义模型准确率；后续 RC 在锁定生产源码上执行历史 runner 的失败也必须保留。 |
 | `origin/experiment/evidence-results` | `15d853a798d46886a1c8444367a8b2f77b988fef`，**树中仅 `README.md`** | 可公开的聚合摘要，不含逐例原件、模型、runner 或原始实验分支。公开摘要及 Git 可达性不构成其他私有材料外发许可。 |
 | RC 本机受限原包 | 私有证据包内的 `results/retrieval.json`、`results/historical/`、`results/workflow.json`、`results/guidematch_route.json` | 逐文件复算 `SHA256SUMS` **331/331**，`SOURCE_SHA=db06e2b…`；私有原件留在原处，未复制入本分支。清单一致只证明当前字节与清单一致，不是第三方签名。 |
@@ -29,7 +29,7 @@
 
 ## “23 matching” 消歧：真实 GuideMatch 的另一批私有先导
 
-本地私档 `~/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` 保存 `result.json`、`questions_v2.json`、两份代理双标和清单；输入／输出清单分别核对 **6/6、4/4**。直接联结原题、两份标注及预测：**24 对合成问句；23 对双标一致，其中 14/23 预测等于一致标签；金标非 reuse 的 12 对中 4/12 被预测为 reuse**（`q03`、`q72`、`q53`、`q98`）。`q06` 标签有分歧，未强行纳入 23 对；按两种标签计分别是 **14/24 或 15/24**。单独从逐条 `completed_model_forwards` 求和得到 **23 次真实本地前向**，余下 `q64` 是日期硬规则短路。**23 既不是 23/23 全部正确，也不是 23 个真实用户样本**；14/23 的分母是标签一致对，不是仅模型前向的子集。两份标签是代理盲标而非经授权人工独立金标；本次核算没有再执行前向或检验对游客答复的影响。
+GuideMatch 受限原件目录（复跑说明中的 `$PILOT`） 保存 `result.json`、`questions_v2.json`、两份代理双标和清单；输入／输出清单分别核对 **6/6、4/4**。直接联结原题、两份标注及预测：**24 对合成问句；23 对双标一致，其中 14/23 预测等于一致标签；金标非 reuse 的 12 对中 4/12 被预测为 reuse**（`q03`、`q72`、`q53`、`q98`）。`q06` 标签有分歧，未强行纳入 23 对；按两种标签计分别是 **14/24 或 15/24**。单独从逐条 `completed_model_forwards` 求和得到 **23 次真实本地前向**，余下 `q64` 是日期硬规则短路。**23 既不是 23/23 全部正确，也不是 23 个真实用户样本**；14/23 的分母是标签一致对，不是仅模型前向的子集。两份标签是代理盲标而非经授权人工独立金标；本次核算没有再执行前向或检验对游客答复的影响。
 
 本机两处忽略目录 `.cache/guidematch/seed13/model.pt` 只读重算 SHA-256 均为 `c999999e8f78149bdfdbb9830a4590b43046c0e47e79c05a363cf2c0a0d0842e`；权重存在不等于衍生许可或公开再分发授权。内部 `docs/evidence-closure/guidematch-asset-audit.md` 记载负责人同意**本轮隔离评测**，LCQMC 具体许可和候选权重再分发范围尚未完全核清；这份内部文件不在上述公开分支。
 
