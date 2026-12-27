@@ -1,8 +1,6 @@
 # 灵山入境 3D 功能导览入口 — 前期调研与艺术设计方案
 
-- **独立开发分支**：`feat/antigravity-3d-portal`
-- **交付基线**：`release/competition-rc` (`0ad5f67a51426f30a73e8060e757990f10929401`)
-- **独立预览路由**：`/portal-3d`（默认不改变 `/` 指向 `/tourist`，可通过 `VITE_ENABLE_PORTAL_3D_HOME=true` 受控启用首页接入）
+- **预览路由**：`/portal-3d`，首页配置见[路由与性能记录](DELIVERY_AND_INTEGRATION.md)。
 - **技术栈**：Vue 3 + Three.js `0.184.0` + Custom GLSL + Procedural PBR Canvas Textures（零额外第三方重量依赖、零外部 CDN 依赖）
 
 ---
@@ -11,7 +9,7 @@
 
 | 参考来源 | 提取的核心视觉/工程规律 | 本项目采用方式 |
 | --- | --- | --- |
-| `experiment/minimax-scene` (`LEARNING_AND_IMPLEMENTATION.md`, `VISUAL_REVIEW.md`, `ASSET_LICENSES.md`) | 明确 `NeutralToneMapping` 色彩保真与 sRGB 管理；严控资产许可（区分 `licensed` 与 `internal` 构建）；重视移动端 390×844 构图与 30+ FPS、组件退出时完整释放 WebGL 资源 | 延续 `ACESFilmic` / `Neutral` 实测比对；100% 原创程序化几何与材质确保 `licensed` 构建零泄漏；退出 `/portal-3d` 时同步 `dispose` 与释放上下文 |
+| 早期场景原型 | 明确 `NeutralToneMapping` 色彩保真与 sRGB 管理；严控资产许可（区分 `licensed` 与 `internal` 构建）；重视移动端 390×844 构图与 30+ FPS、组件退出时完整释放 WebGL 资源 | 延续 `ACESFilmic` / `Neutral` 实测比对；100% 原创程序化几何与材质确保 `licensed` 构建零泄漏；退出 `/portal-3d` 时同步 `dispose` 与释放上下文 |
 | Bruno Simon (`bruno-simon.com` / `folio-2025`) | 将功能直接融入三维世界；暖阳冷影的统一色调；以场景焦点为中心的距离雾/大气透视；风动植被与阻尼镜头 | 5 个功能入口分别锚定灵山核心地标；主光暖金+阴影冷青；远景三重山脉平滑溶入晨雾；InstancedMesh 植被风动着色器 |
 | PartJava (`partjava.com`) | 开场镜头穿越前景进入全景的仪式感；平滑缓动曲线与选择后的空间推进切换 | 四段式镜头编排（入境→揭示→交互→推进转场），支持随时跳过与重播 |
 | Japanese Garden (`orlandocarnate/japanese_garden`) | 东方园林的水面反射、石桥建筑群层次与安静留白 | 五明桥、香水海倒影与祥符禅寺/五印坛城的滨水构图 |

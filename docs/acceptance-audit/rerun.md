@@ -1,6 +1,6 @@
 # 实验复跑和本地原始证据索引
 
-本目录 `results/` 仅放脱敏聚合数据。以下本机路径为**私有原始证据**，不能把文件或逐例原题、生成文本提交到 Git。不要把本说明中的绝对路径误当其他机器通用安装路径。
+公开的 `results/` 只包含脱敏汇总。下表用文件名和哈希标识私有原件。涉及原件的命令需自行准备获授权的数据，公开复验范围见[主线对照](mainline.md)。
 
 ## 固定输入、身份与路径
 
@@ -8,18 +8,18 @@
 | --- | --- |
 | 实验独立分支 | `experiment/competition-minimal-acceptance`，由 `release/competition-rc` `0ad5f67a51426f30a73e8060e757990f10929401` 分出 |
 | 历史生产源码 | `db06e2b8978c73d990ed2dc1057e1b043cd4051e`，RC 后端／前端 Git 树相同；每次新修复以本分支单独提交记录 |
-| 原始历史包 | `/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/`；`results/{retrieval,workflow}.json` |
-| RAG 修改前、修改后检索 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-evidence-{before,after}.json` |
-| 36 题四阶段未通过的逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-acceptance-final.json`；冻结新题 `backend/app/tests/subject_scope_holdout.json` |
-| 追加独立探针后的 50 题复核 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/rag-qa-50-{before,after,final}.json`；`backend/app/tests/subject_scope_probes.json`；未通过统计与原始哈希见 `backend/app/tests/evidence_gate_followup.md` |
-| 当前分支澄清修复后的 50 题逐例 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-e5c00f6.json`（SHA-256 `8b3a3b74d663623c74aceb343c662b5c4bc505f363d4eed4eb72a61e5e4f76de`，运行源码提交 `e5c00f6ce13a7addf1121cc0a93e0b126752fea1`），同目录 stderr；目录 `0700`，文件 `0600`；初次调试的 `qa-50-final.json` 运行时仍有未提交改动，**以 e5c00f6 版本为正式复核** |
+| 原始历史包 | `results/{retrieval,workflow}.json` |
+| RAG 修改前、修改后检索 | `rag-evidence-{before,after}.json` |
+| 36 题四阶段未通过的逐例 | `rag-qa-acceptance-final.json`；冻结新题 `backend/app/tests/subject_scope_holdout.json` |
+| 追加独立探针后的 50 题复核 | `rag-qa-50-{before,after,final}.json`；`backend/app/tests/subject_scope_probes.json`；未通过统计与原始哈希见 `backend/app/tests/evidence_gate_followup.md` |
+| 当前分支澄清修复后的 50 题逐例 | `qa-50-e5c00f6.json`（SHA-256 `8b3a3b74d663623c74aceb343c662b5c4bc505f363d4eed4eb72a61e5e4f76de`，运行源码提交 `e5c00f6ce13a7addf1121cc0a93e0b126752fea1`），同目录 stderr；目录 `0700`，文件 `0600`；初次调试的 `qa-50-final.json` 运行时仍有未提交改动，**以 e5c00f6 版本为正式复核** |
 | 生成前词项门禁可行性诊断（负结果，非生产修复） | 上述私有 50 题逐例为输入；`backend/app/tests/evidence_overlap_diagnostic.py` 仅离线分析；同目录 `overlap-diagnostic.json` SHA-256 `1f5c06c6943d924337885ff87067c3361aea86e39ea86b305e169c5ec107be60`；数值及边界见 `backend/app/tests/evidence_gate_followup.md` |
-| 静态知识实时余量护栏的 50 题复跑（局部正结果） | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-53ea362.json`（SHA-256 `9e0e6afc075c4bff667b8ee6f76bf39d3608c649d426a2217b984dd87a5e70fd`，源码提交 `53ea362dcd3b1cab8fab9dce999d18f80fe598e2`），同目录 stderr；目录 `0700`、逐例文件 `0600`；局部改善与剩余失败见 `backend/app/tests/evidence_gate_followup.md` |
-| 实时余量 FAQ/复用快路径绕过修复后复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-ambiguous-20261224/qa-50-3e1e542.json`（SHA-256 `0805204dc5e30f166cbc819a4529f19a5a28780eb2317f7118de6520012d9fdc`，生产源码提交 `3e1e542e0928aa5f9482e5d42644b5773bc3a214`）；单独的合成 FAQ 快路径回归见 `test_live_inventory_evidence.py`，该 50 题原件没有 FAQ 注入，不能充当 FAQ 真实端到端证据 |
-| GuideLoop 换版回退修复后冻结 50 题复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-7fae495-0yGUojDD/qa-50-7fae495.json`（SHA-256 `bd50090bea73c3bdb61ec74d380b73bdf03010e495439294e359320142a36d53`，运行源码 `7fae495ac010311a08b55e5e828f0d5f09d0fd52`）；stderr 同目录；目录 `0700`、文件 `0600`；与 `3e1e542` 对比 50 个逐例金标/检索/来源/引用/澄清评分行均未变化；冻结题未注入 GuideLoop/FAQ 候选，因此单独合成复用回归才是换版行为证据 |
-| 审查收紧旧别名审核守卫后的最终冻结 50 题复跑 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-16961e1-gWRNf1O9/qa-50-16961e1.json`（SHA-256 `8c79302ec34bf9ef6c06a2233a70c071c00360f1e0e489517489775e0a1c6cde`，运行源码 `16961e11946f42069f41777c2850cd4ff121fe51`）；stderr 同目录、`0700/0600`；相同输入/权重/协议，50 行 17 项计分均与 `7fae495` 相同；公开脱敏聚合 `results/qa-50-16961e1.json`。冻结数据没有旧别名，不能代替单独的旧版/撤回/审核状态回归 |
-| GuideMatch 私有双标、原预测 | `/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv/` |
-| 本次隔离复跑和 21 例两版打分、复用守卫重放 | `/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/competition-evidence.JTTA4h/`，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
+| 静态知识实时余量护栏的 50 题复跑（局部正结果） | `qa-50-53ea362.json`（SHA-256 `9e0e6afc075c4bff667b8ee6f76bf39d3608c649d426a2217b984dd87a5e70fd`，源码提交 `53ea362dcd3b1cab8fab9dce999d18f80fe598e2`），同目录 stderr；目录 `0700`、逐例文件 `0600`；局部改善与剩余失败见 `backend/app/tests/evidence_gate_followup.md` |
+| 实时余量 FAQ/复用快路径绕过修复后复跑 | `qa-50-3e1e542.json`（SHA-256 `0805204dc5e30f166cbc819a4529f19a5a28780eb2317f7118de6520012d9fdc`，生产源码提交 `3e1e542e0928aa5f9482e5d42644b5773bc3a214`）；单独的合成 FAQ 快路径回归见 `test_live_inventory_evidence.py`，该 50 题原件没有 FAQ 注入，不能充当 FAQ 真实端到端证据 |
+| GuideLoop 换版回退修复后冻结 50 题复跑 | `qa-50-7fae495.json`（SHA-256 `bd50090bea73c3bdb61ec74d380b73bdf03010e495439294e359320142a36d53`，运行源码 `7fae495ac010311a08b55e5e828f0d5f09d0fd52`）；stderr 同目录；目录 `0700`、文件 `0600`；与 `3e1e542` 对比 50 个逐例金标/检索/来源/引用/澄清评分行均未变化；冻结题未注入 GuideLoop/FAQ 候选，因此单独合成复用回归才是换版行为证据 |
+| 审查收紧旧别名审核守卫后的最终冻结 50 题复跑 | `qa-50-16961e1.json`（SHA-256 `8c79302ec34bf9ef6c06a2233a70c071c00360f1e0e489517489775e0a1c6cde`，运行源码 `16961e11946f42069f41777c2850cd4ff121fe51`）；stderr 同目录、`0700/0600`；相同输入/权重/协议，50 行 17 项计分均与 `7fae495` 相同；公开脱敏聚合 `results/qa-50-16961e1.json`。冻结数据没有旧别名，不能代替单独的旧版/撤回/审核状态回归 |
+| GuideMatch 私有双标、原预测 | `$PILOT` |
+| 本次隔离复跑和 21 例两版打分、复用守卫重放 | 本地受限目录，含 `context-baseline.json`、`guidematch-baseline.json`、`evolution-baseline.json`、`scenarios-v1.json`、`scenarios-v2.json`、`guide-replay.json` |
 | 旧失败与环境限定 | `docs/acceptance-audit/independent-evidence-index.md`、`backend/app/tests/subject_scope_experiment.md`；本地隐私目录内保留原始旧日志 |
 
 `results/summary.json` 记录各原件 SHA-256；若更换本机输出，请重算并与哈希比对。旧检索为 Python 3.13.16、SQLite 3.53.4、Chroma 1.5.9，BGE-small-zh-v1.5 权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`，CPU。v1 计分使用 Python 3.12.9；v2 使用项目私有 venv Python 版本在逐例 JSON 的 metadata 中；均为 macOS arm64。原工作流的生成和视觉为替身，CASS 时钟与天气为合成；本轮**未新增付费服务调用**。
@@ -31,11 +31,14 @@
 前提：`backend/.venv` 可用且与项目依赖一致；先复制或指向**已有获授权、只读**本地模型和证据。切勿把绝对路径输出复制到公开结果目录。以下变量只指本地位置，不包含凭据：
 
 ```sh
-ROOT_PRIVATE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode
-EVIDENCE="$ROOT_PRIVATE/competition-evidence.JTTA4h"
-RC=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/results
-PILOT=/Users/yumir/.local/share/ruanjianbei-evidence/guidematch/pilot-v2.iKfaTgWv
-PY=/Users/yumir/RuanJianBei/backend/.venv/bin/python
+ROOT_PRIVATE="$HOME/guide-evidence"
+EVIDENCE="$(mktemp -d "$HOME/guide-rerun.XXXXXX")"
+# 仅历史重评分需要以下三个已授权的输入文件。
+cp "$ROOT_PRIVATE/context-baseline.json" "$ROOT_PRIVATE/guidematch-baseline.json" \
+  "$ROOT_PRIVATE/evolution-baseline.json" "$EVIDENCE/"
+RC="$ROOT_PRIVATE/results"
+PILOT="$ROOT_PRIVATE/guidematch"
+PY="$PWD/backend/.venv/bin/python"
 ```
 
 只读校验 v1 冻结规则与本地计分器单测：
@@ -137,12 +140,13 @@ GUIDE_TEST_POSTGRES_URL='postgresql+asyncpg://<local-user>@/guide_test_<disposab
 
 完整 27+9 题真实 BGE/Chroma + 内建 stub 问答复跑需要本地 CPU BGE 已安装、网络禁用；先阅读 `backend/app/tests/subject_scope_experiment.md` 的**实际**沙箱命令和旧失败声明；该脚本输出原题／文本，只能重定向到受限目录。历史原始与新补跑不能凭上面两个 scorer 的退出码推断安全验收，必须分别读四阶段结果。
 
-当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`；第一次改用开发 venv 因缺少 `chromadb` 在出版前退出，随后用私有 venv 运行成功。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。`7fae495` 成功复跑使用 `env -i`、用户独占 `HOME/TMPDIR`、`OMP_NUM_THREADS=1`、`VECLIB_MAXIMUM_THREADS=1`、`TOKENIZERS_PARALLELISM=false`，私有解释器与已有模型位置见下；执行命令为：
+当前分支额外使用**已安装 Chroma 的 RC 私有 venv**和已授权本地 BGE 权重，按照上文 `subject_scope_experiment.md` 的 `sandbox-exec '(deny network*)'` 模式执行 50 题 `subject_scope_acceptance.py`。输入三份冻结 fixture SHA-256 分别为 `31c89c9ab7dc5e2db428588d2e1176f46c3cdc14f658c0c5ec05716f137ec9cd`、`d44f95e91223ebffba9eacd28aa69bffd7fbaa509bb6c24e32fde6a3a92c1389`、`b48c5077ea64b82924570fb13f79f96ff51dd46786d38bebed97dc9211f51a4f`，权重 SHA-256 `354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026`。`7fae495` 成功复跑使用 `env -i`、用户独占 `HOME/TMPDIR`、`OMP_NUM_THREADS=1`、`VECLIB_MAXIMUM_THREADS=1`、`TOKENIZERS_PARALLELISM=false`，下方解释器和模型路径按本机环境调整；执行命令为：
 
 ```sh
-PRIVATE=/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-7fae495-0yGUojDD
-PY=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-rerun.muxmSfAd/deps/venv/bin/python
-MODEL=/Users/yumir/RuanJianBei-competition-rc/eval/results/competition-rc-rerun.muxmSfAd/deps/bge-small-zh-v1.5
+PRIVATE="$(mktemp -d "$HOME/guide-qa.XXXXXX")"
+mkdir -m 700 "$PRIVATE/home" "$PRIVATE/tmp"
+PY="$PWD/backend/.venv/bin/python"
+MODEL="$HOME/models/bge-small-zh-v1.5"
 sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   env -i HOME="$PRIVATE/home" TMPDIR="$PRIVATE/tmp" LC_ALL=C PATH=/usr/bin:/bin \
   PYTHONPATH="$PWD:$PWD/backend" OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
@@ -183,7 +187,7 @@ node frontend/tests/e2e/claim-review-demo.e2e.mjs "$OUT/claim-review-demo.json" 
 
 本次 Python 运行另用 `sandbox-exec -p '(version 1)(allow default)(deny network*)'` 禁网。预期 CLI 验证均通过，浏览器输出 8 行 `PASS`，普通 RAG 可见引用 `1/1/1/1`，展示臂 `1/0/0/1`（按演示顺序）。[公开 JSON](results/claim-review-demo.json) 只含计数、环境和原件哈希。
 
-本地受限原件目录：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/claim-review-display.rQwAm6la/`。`claim-review-demo.json` 包含逐例阶段和捕获的 SSE，SHA-256 `9a091b6bdb43ca4e887c88086a67e7c1294275876d6375ede5c403b9e6a78fb2`。`*-review_demo.png` 是四个展示臂的文字记录截图，`*-source.png` 是点击引用后的资料面板，`claim-review-demo-aggregate.json` 是同次浏览器计数。原件和截图未随分支发布。
+`claim-review-demo.json` 包含逐例阶段和捕获的 SSE，SHA-256 `9a091b6bdb43ca4e887c88086a67e7c1294275876d6375ede5c403b9e6a78fb2`。`*-review_demo.png` 是四个展示臂的文字记录截图，`*-source.png` 是点击引用后的资料面板，`claim-review-demo-aggregate.json` 是同次浏览器计数。原件和截图未随分支发布。
 
 ## 自然语言寄存点试点与冻结集复跑
 
@@ -199,9 +203,9 @@ sandbox-exec -p '(version 1)(allow default)(deny network*)' \
   "$PY" -m eval.competition_rc.reviewed_locker_acceptance > "$OUT/paired.json" 2> "$OUT/paired.stderr.txt"
 ```
 
-预期 15 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 5 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/locker-231a1c5.OkEUQFtH/paired.json`，SHA-256 `bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9`。
+预期 15 组断言通过：已审核保留 3 组、未纳管对照 2 组相同、缺证拦截 5 组、澄清 5 组。预置向量索引落后，日志中的向量初始化信息是进入仓库回退的预期路径。公开 [JSON](results/reviewed-locker-acceptance.json)／[CSV](results/reviewed-locker-acceptance.csv) 为脱敏计数。受限原件：`paired.json`，SHA-256 `bff3718410eb52260fc418d062b84f04561d58ba1dc149546a347578a9d5b8e9`。
 
-冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`/private/var/folders/xj/5xnds6792gd7s77vmpz8hqtw0000gn/T/opencode/acceptance-231a1c5.vjkgNmy8/qa-50-231a1c5.json`，SHA-256 `553748373d7293ccc7c012b0a2521712419ea2f9af5542f5142e5694b4353e0d`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-231a1c5.json)。初版 `1727d4d` 的 [14 组及冻结复跑聚合](https://github.com/yumir3297/ai-digital-human/tree/5259f6ce2361e61f02a6843384df209635e08697/docs/acceptance-audit/results) 保存在历史提交，两批样本不累加。
+冻结集按前文同一禁网 BGE/Chroma 命令在新目录复跑，沿用原权重、原 runner 和评分，保持默认 `REVIEWED_LOCKER_LOCATION_ENTRY_IDS=[]`，无合成审核数据注入。受限原件：`qa-50-231a1c5.json`，SHA-256 `553748373d7293ccc7c012b0a2521712419ea2f9af5542f5142e5694b4353e0d`。分组与 `16961e1` 完全相同，逐例仅 `done.total_ms` 波动；**12/14** 道无答案题错误引用，未通过验收。见 [公开聚合](results/qa-50-231a1c5.json)。初版 `1727d4d` 的 [14 组及冻结复跑聚合](https://github.com/yumir3297/ai-digital-human/tree/5259f6ce2361e61f02a6843384df209635e08697/docs/acceptance-audit/results) 保存在历史提交，两批样本不累加。
 
 ## 跨属性证据试点
 

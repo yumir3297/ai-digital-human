@@ -1,6 +1,6 @@
 # 参赛候选实验复跑
 
-实测生产源码：`db06e2b8978c73d990ed2dc1057e1b043cd4051e`。此目录是单独交付的评测工具；运行器和数据分别计算 SHA-256。实验设计、结果和适用边界见 [证据报告](../../docs/final-delivery/rc-research-evidence.md)。
+历史检索与工作流实验使用 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`，运行器和数据分别计算 SHA-256。实验设计、结果和适用边界见[历史报告](../../docs/acceptance-audit/final-experiment-report.md)与[主线复跑对照](../../docs/acceptance-audit/mainline.md)。
 
 ## 准备同源工作树
 

@@ -9,7 +9,7 @@
 | `origin/release/competition-rc` | `0ad5f67a51426f30a73e8060e757990f10929401`；`docs/final-delivery/rc-research-evidence.md`；`eval/competition_rc/{retrieval.py,retrieval-fixture.json}` | 这是交付与工具提交；文档指明**实测生产源码**为 `db06e2b8978c73d990ed2dc1057e1b043cd4051e`。分别核对两提交的 `backend/` 树 `2c113face3814f0509db53b1f38bd04f7f1a3c3a`、`frontend/` 树 `1b05bc8b9ce8d1728b4d65a9263b96118afa8b79`，两对相同。不把交付 HEAD 或当前其他工作树 HEAD 写作实验运行代码。 |
 | `origin/experiment/core-innovation-evaluation` | `8cb9944e76a4145926e639a8beeb1c38c708640a`；`eval/competition_innovation/README.md`、`README_record.md`、`results*/` | 历史合成规则／仓库机制 runner，不是真实语义模型准确率；后续 RC 在锁定生产源码上执行历史 runner 的失败也必须保留。 |
 | `origin/experiment/evidence-results` | `15d853a798d46886a1c8444367a8b2f77b988fef`，**树中仅 `README.md`** | 可公开的聚合摘要，不含逐例原件、模型、runner 或原始实验分支。公开摘要及 Git 可达性不构成其他私有材料外发许可。 |
-| RC 本机受限原包 | `RuanJianBei-competition-rc/eval/results/competition-rc-db06e2b-handoff/private-evidence/`，特别是 `results/retrieval.json`、`results/historical/`、`results/workflow.json`、`results/guidematch_route.json` | 逐文件复算 `SHA256SUMS` **331/331**，`SOURCE_SHA=db06e2b…`；私有原件留在原处，未复制入本分支。清单一致只证明当前字节与清单一致，不是第三方签名。 |
+| RC 本机受限原包 | 私有证据包内的 `results/retrieval.json`、`results/historical/`、`results/workflow.json`、`results/guidematch_route.json` | 逐文件复算 `SHA256SUMS` **331/331**，`SOURCE_SHA=db06e2b…`；私有原件留在原处，未复制入本分支。清单一致只证明当前字节与清单一致，不是第三方签名。 |
 | 独立存放的同源复跑 | 私有 `rc-offline-20261223/{retrieval.json,workflow.final.json,SHA256.json,*.exit}` | 清单 **15/15**、检索与最终工作流退出码均 0；两次前置工作流退出 1（沙箱拒绝 Git `/dev/null`；失败报告缺 `head` 触发 runner 错误）不能删改为成功。 |
 
 ## 27 题检索：直接重算

@@ -1,6 +1,6 @@
 # 主线后端与实验结果对照
 
-实测提交为 `6348d76f81e3240ca515bd1ceb7066dc31e6cb97`，基于 `d5a6cbf` 的管理端和运营服务，整合 `4fff119` 的问答实现与评测脚本。`backend/` Git 树为 `376f25a0e941164df99e7aea1d6c67ac93da362c`。在仓库根目录运行 `git rev-parse HEAD:backend` 可核对当前后端是否与实测版本完全一致。
+实测提交为 `6348d76f81e3240ca515bd1ceb7066dc31e6cb97`，基于 `d5a6cbf` 的管理端和运营服务，整合 `4fff119` 的问答实现与评测脚本。技术文档基线 `07bd8cd` 与实测提交的 `backend/` Git 树均为 `376f25a0e941164df99e7aea1d6c67ac93da362c`。后续文档整理移除了测试说明中的本机路径，因此目录哈希会变化。可在完整克隆中运行 `git diff 07bd8cd HEAD -- backend` 查看差异，或用 `git rev-parse 07bd8cd:backend` 核对原始基线。
 
 ## 代码入口和启用条件
 
