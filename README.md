@@ -1,8 +1,10 @@
 # AI 数字人智能导览平台
 
-第九届传智杯全国大学生数智创新与 AI 应用大赛 · AI WEB 网页开发挑战赛
+**第九届传智杯全国大学生数智创新与 AI 应用大赛 · AI WEB 网页开发挑战赛**
 
-[安装与运行](#安装与运行) · [前端交互与 AI 实现](docs/competition/WEB_GUIDE.md) · [实验结果](docs/acceptance-audit/mainline.md) · [团队信息](#团队信息)
+[快速体验](#评委快速体验) · [安装与运行](#安装与运行) · [技术栈](#技术栈) · [交互与 AI 实现](docs/competition/WEB_GUIDE.md) · [实验结果](docs/acceptance-audit/mainline.md) · [团队信息](#团队信息)
+
+![三维导览门户：从景区地标进入数字人讲解、景点探索、实时地图、智能路线、文化故事或离线伴游](docs/review/portal3d-desktop.png)
 
 景区公告更新后，游客怎么知道回答用的是哪一版资料？临时想多休息十分钟，AI 会不会直接改掉原行程？本项目把这两个问题放在游客端解决：回答附带可展开的出处，行程调整先展示差异，游客确认后才保存。运营人员在独立管理端审核、发布和撤回资料，还能从游客问答中追踪知识盲区。
 
@@ -14,9 +16,23 @@
 2. **提案 → 确认 → 读回新版本**：启动本地模拟行程服务，提交休息请求，观察确认前后的版本差异，刷新后再打开行程。
 3. **情境切换与离线提示**：观察剩余时间变化时的讲解建议；静态站缓存就绪后可断网查看离线页。示意地图不可作实地导航，离线页不提供完整 AI 问答。
 
-![游客从文字记录打开合成景点的参考资料](docs/review/reference.png)
+| 游客端 · 核对回答出处 | 管理端 · 查看运营概况 |
+| --- | --- |
+| ![游客从文字记录打开合成景点的参考资料](docs/review/reference.png) | ![管理总览中的问答趋势与待处理事项](docs/review/admin-dashboard.png) |
+| **问答分析 · 查看回答路径** | **知识盲区 · 追踪待补录问题** |
+| ![问答分析页面](docs/review/admin-analytics.png) | ![知识盲区处理列表](docs/review/admin-blindspots.png) |
 
-[查看离线伴游界面](docs/review/offline.png)
+管理端截图使用合成演示数据。公开版默认展示二维导游；完整演示中的 VRM、动作与庭院素材需另行授权。详见[素材说明](docs/ASSETS.md) · [离线伴游截图](docs/review/offline.png) · [管理端操作卡](docs/admin-final-demo.md)。
+
+## 技术栈
+
+| 模块 | 技术与用途 |
+| --- | --- |
+| 三维门户与双站 | Vue 3、Vite、Pinia；Three.js 与 GLSL 绘制地标，Service Worker 缓存离线页。 |
+| 导览与问答 | FastAPI 通过 SSE 推送回答、引用和语音；BGE、Chroma 与 BM25 支持混合检索。 |
+| 运营与行程 | PostgreSQL、SQLAlchemy 与 Alembic 管理知识版本及任务；独立 worker 处理行程提案。 |
+
+**如何看评测结果**：两批受控寄存测试中，8 道可答题均精确引用，8 道缺证题均未错引。通用冻结问答中，14 道无答案题仍有 12 道错引。两组题的适用范围不同，见[复跑条件与逐项结果](docs/acceptance-audit/mainline.md)。
 
 ## 安装与运行
 

@@ -6,7 +6,7 @@
 
 | 项目 | 本机位置或身份 |
 | --- | --- |
-| 实验独立分支 | `experiment/competition-minimal-acceptance`，由 `release/competition-rc` `0ad5f67a51426f30a73e8060e757990f10929401` 分出 |
+| 实验历史 | 标签 `evidence/acceptance` 固定在 `4fff119`，实验起点为 `0ad5f67a51426f30a73e8060e757990f10929401` |
 | 历史生产源码 | `db06e2b8978c73d990ed2dc1057e1b043cd4051e`，RC 后端／前端 Git 树相同；每次新修复以本分支单独提交记录 |
 | 原始历史包 | `results/{retrieval,workflow}.json` |
 | RAG 修改前、修改后检索 | `rag-evidence-{before,after}.json` |
